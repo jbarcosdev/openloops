@@ -5860,6 +5860,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"nanosaas@npm:0.1.0-beta.2":
+  version: 0.1.0-beta.2
+  resolution: "nanosaas@npm:0.1.0-beta.2"
+  dependencies:
+    bcryptjs: "npm:^3.0.3"
+    iso-data: "npm:^0.1.0"
+    jsonwebtoken: "npm:^9.0.3"
+    mongodb: "npm:^7.8.0"
+    pino: "npm:^10.4.0"
+  checksum: 10c0/4be6d6b54aaa109d471467b76caa49cfb2651b774526461aec40387a94dfe2693733fcf5353f1edd30f11fa9f311ca7978c2dcc3dd1c0ad86798c5a888946e4a
+  languageName: node
+  linkType: hard
+
 "napi-postinstall@npm:^0.3.4":
   version: 0.3.4
   resolution: "napi-postinstall@npm:0.3.4"
@@ -6078,6 +6091,7 @@ __metadata:
     jsonwebtoken: "npm:^9.0.3"
     langfuse: "npm:^3.39.2"
     mongodb: "npm:^7.8.0"
+    nanosaas: "npm:0.1.0-beta.2"
     pino: "npm:^10.4.0"
     pino-pretty: "npm:^13.2.0"
     ts-jest: "npm:^29.4.15"
