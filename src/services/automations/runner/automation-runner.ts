@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { hostname } from 'node:os'
-import { Logger, reportError, CurrentUser, CurrentSession } from 'nanosaas/common'
+import { Logger, reportError, Actor, ActorLike, RequestContext } from 'nanosaas/common'
+import { profileOf } from 'nanosaas/users'
 import { Agent, AgentOptions } from '@harness/agent'
 import { AgiLoop } from '@loops/agi/loop'
 import { createChat } from '@services/chats'
@@ -23,7 +24,7 @@ const PAUSED_STATUSES = ['awaiting_user_confirmation', 'awaiting_user_input']
 
 export interface AutomationContext {
 	automation: AutomationProps
-	currentUser: CurrentUser
+	actor: ActorLike
 }
 
 export type AutomationAgentConfig = Partial<AgentOptions> | ((context: AutomationContext) => Partial<AgentOptions> | Promise<Partial<AgentOptions>>)
@@ -114,8 +115,8 @@ export class AutomationRunner {
 		for (const { automation, run } of queued.claimed) this.track(this.execute(automation, run))
 	}
 
-	async runNow (params: { automationId: string, currentUser?: CurrentUser, scope?: Scope }): Promise<{ run: AutomationRunProps }> {
-		const data = await new StartAutomationRunUseCase().execute({ automationId: params.automationId, currentUser: params.currentUser, scope: params.scope, workerId: this.workerId, leaseMs: this.options.leaseMs ?? defaultLeaseMs() })
+	async runNow (params: { automationId: string, actor?: ActorLike, scope?: Scope }): Promise<{ run: AutomationRunProps }> {
+		const data = await new StartAutomationRunUseCase().execute({ automationId: params.automationId, actor: params.actor, scope: params.scope, workerId: this.workerId, leaseMs: this.options.leaseMs ?? defaultLeaseMs() })
 
 		this.track(this.execute(data.automation, data.run))
 
@@ -182,10 +183,12 @@ export class AutomationRunner {
 	}
 
 	private async runAgent (automation: AutomationProps, run: AutomationRunProps): Promise<{ status: 'completed' | 'paused' | 'failed', error?: AutomationRunError, chat?: Chat }> {
-		const currentUser = await CurrentUser.asyncFromDB(String(automation.ownerId))
-		if (!currentUser) return { status: 'failed', error: { code: 'OWNER_NOT_FOUND', message: 'The owner of the automation does not exist' } }
+		const owner = Actor.fromClaims({ userId: String(automation.ownerId) })
+		const profile = await profileOf(owner).catch(() => undefined)
+		if (!profile) return { status: 'failed', error: { code: 'OWNER_NOT_FOUND', message: 'The owner of the automation does not exist' } }
+		const actor = owner.withProfile(profile)
 
-		const configured = typeof this.options.agent === 'function' ? await this.options.agent({ automation, currentUser }) : this.options.agent ?? {}
+		const configured = typeof this.options.agent === 'function' ? await this.options.agent({ automation, actor }) : this.options.agent ?? {}
 		const loop = configured.loop ?? new AgiLoop()
 		const agent = new Agent({ ...configured, loop })
 
@@ -197,7 +200,7 @@ export class AutomationRunner {
 		if (model.modelProvider) draft.settings?.setModelProvider(model.modelProvider)
 		if (model.modelName) draft.settings?.setModelName(model.modelName)
 
-		const created = await createChat({ payload: draft.toJSON(), currentUser })
+		const created = await createChat({ payload: draft.toJSON(), actor })
 		const chatId = String(created?._id)
 
 		await new AttachAutomationRunChatUseCase().execute({ runId: String(run._id), chatId })
@@ -205,8 +208,8 @@ export class AutomationRunner {
 		const result = await agent.run({
 			input: { message: buildMessage(automation.instructions as string, run.payload), chatId },
 			options: { executionMode: 'autonomous', ...model },
-			currentUser,
-			currentSession: CurrentSession.fromJSON({ location: { timezone: currentUser.preferences?.timezone?.ianaIdentifier } } as any),
+			actor,
+			requestContext: RequestContext.fromJSON({ situation: { timezone: profile.preferences?.timezone?.ianaIdentifier } }),
 		})
 
 		const chat = result.data as Chat | undefined

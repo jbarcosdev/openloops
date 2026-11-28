@@ -16,15 +16,15 @@ export class GetLLMUsageByChatUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { chatId, currentUser } = params
+		const { chatId, actor } = params
 
-		if (!currentUser?.userId) throw new Error('CurrentUser is required to get the usage of a chat')
+		if (!actor?.userId) throw new Error('actor is required to get the usage of a chat')
 		if (!chatId || !ObjectId.isValid(chatId)) throw new Error('chatId is required and must be a valid id')
 
 		const rows = await this.llmCallRepository._.aggregate(usageReportPipeline({
-			ownerId: new ObjectId(currentUser.userId),
+			ownerId: new ObjectId(actor.userId),
 			sessionId: new ObjectId(chatId),
-		}) as any[], params.scope ?? Scope.canView(currentUser))
+		}) as any[], params.scope ?? Scope.canView(actor))
 
 		return toUsageReport(rows as any[])
 	}

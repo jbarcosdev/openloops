@@ -1,6 +1,6 @@
 import { Agent } from 'openloops/core'
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { AgiLoop } from 'openloops/loops'
 import { webSearchTool, sendSlackMessageTool } from 'openloops/tools'
 
@@ -9,9 +9,9 @@ import { webSearchTool, sendSlackMessageTool } from 'openloops/tools'
  */
 async function runAgentWithSlack () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
-    if (!currentUser) throw new Error('[Demo] current user is not defined')
+    if (!actor) throw new Error('[Demo] current user is not defined')
 
     const loop = new AgiLoop()
     const agent = new Agent({ loop })
@@ -23,7 +23,7 @@ async function runAgentWithSlack () {
             input: {
                 message: 'search the price of the bitcoin and send it to the #general channel on slack',
             },
-            currentUser,
+            actor,
         })
 
         logger.debug(result, '[Demo] Result')

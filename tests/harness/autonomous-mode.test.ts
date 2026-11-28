@@ -225,7 +225,7 @@ describe('autonomous mode', () => {
     describe('listing the chats of a user', () => {
         const list = async (executionMode?: 'interactive' | 'autonomous') => {
             const findManyPaginated = jest.fn(async () => ({ items: [], hasMore: false }))
-            await new ListChatsByUserUseCase({ _: { findManyPaginated } } as any).execute({ executionMode, currentUser: env.user })
+            await new ListChatsByUserUseCase({ _: { findManyPaginated } } as any).execute({ executionMode, actor: env.user })
             return (findManyPaginated.mock.calls[0] as any[])[0].where
         }
 

@@ -16,7 +16,7 @@ export class GetChatByIdUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, select, currentUser } = params
-		return await this.chatRepository.findById(id, params.scope ?? Scope.canView(currentUser), select)
+		const { id, select, actor } = params
+		return await this.chatRepository.findById(id, params.scope ?? Scope.canView(actor), select)
 	}
 }

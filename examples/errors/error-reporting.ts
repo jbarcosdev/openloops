@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/node'
 import { Agent } from 'openloops/core'
 import { Logger, setErrorReporter } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { AgiLoop } from 'openloops/loops'
 import { listChatsByUser } from 'openloops/chats'
 
@@ -36,9 +36,9 @@ setErrorReporter((error, details) => {
  */
 async function main () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
-    if (!currentUser) throw new Error('[Demo] current user is not defined')
+    if (!actor) throw new Error('[Demo] current user is not defined')
 
     const agent = new Agent({ loop: new AgiLoop() })
 
@@ -46,7 +46,7 @@ async function main () {
         input: {
             message: 'hi, how are you?',
         },
-        currentUser,
+        actor,
     })
 
     /**
@@ -64,7 +64,7 @@ async function main () {
      * Sentry would get it twice, so report the errors of the database in one of the two places.
      */
     try {
-        const chats = await listChatsByUser({ options: { page: 1, limit: 10 }, currentUser })
+        const chats = await listChatsByUser({ options: { page: 1, limit: 10 }, actor })
 
         logger.info(chats.items.map(chat => ({ id: chat._id, status: chat.state?.status })), '[Demo] Chats')
     } catch (error: any) {

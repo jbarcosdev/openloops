@@ -16,15 +16,15 @@ export class DeleteLLMCallUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, hardDelete, currentUser } = params
+		const { id, hardDelete, actor } = params
 		if (!id) throw new Error('Missing id')
 
 		if (hardDelete) {
-			const result = await this.llmCallRepository.deleteById(id, params.scope ?? Scope.asAdmin(currentUser))
+			const result = await this.llmCallRepository.deleteById(id, params.scope ?? Scope.asAdmin(actor))
 			return { deletedCount: result }
 		}
 
-		const result = await this.llmCallRepository.softDeleteById(id, params.scope ?? Scope.canManage(currentUser))
+		const result = await this.llmCallRepository.softDeleteById(id, params.scope ?? Scope.canManage(actor))
 		if (!result) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 
 		return result

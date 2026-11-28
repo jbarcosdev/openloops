@@ -21,15 +21,15 @@ export class ListAgentTasksByChatUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { chatId, options, currentUser } = params
+		const { chatId, options, actor } = params
 
 		if (!chatId) throw new Error('chatId is required')
-		if (!currentUser) this.throwError403()
+		if (!actor) this.throwError403()
 
 		const result = await this.agentTaskRepository.findByProps(
-			{ ownerId: BaseEntity.toObjectId(currentUser?.userId), chatId: BaseEntity.toObjectId(chatId) },
+			{ ownerId: BaseEntity.toObjectId(actor?.userId), chatId: BaseEntity.toObjectId(chatId) },
 			{ limit: DEFAULT_LIMIT, sortBy: { _id: -1 }, ...options },
-			params.scope ?? Scope.canView(currentUser),
+			params.scope ?? Scope.canView(actor),
 		)
 
 		return { items: result?.items ?? [], hasMore: result?.hasMore ?? false }

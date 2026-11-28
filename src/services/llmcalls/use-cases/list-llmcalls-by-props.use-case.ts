@@ -19,8 +19,8 @@ export class ListLLMCallsByPropsUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { where, options, currentUser } = params
-		const result = await this.llmCallRepository.findByProps(where, params.scope ?? Scope.asAdmin(currentUser), options)
+		const { where, options, actor } = params
+		const result = await this.llmCallRepository.findByProps(where, params.scope ?? Scope.asAdmin(actor), options)
 
 		return { items: result?.items ?? [], hasMore: result?.hasMore ?? false }
 	}

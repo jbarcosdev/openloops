@@ -16,9 +16,9 @@ export class IssueAutomationEventTokenUseCase extends BaseUseCase<Params, Output
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, expiresIn, currentUser } = params
+		const { id, expiresIn, actor } = params
 
-		const automation = await this.automationRepository.findById(id, params.scope ?? Scope.canManage(currentUser))
+		const automation = await this.automationRepository.findById(id, params.scope ?? Scope.canManage(actor))
 		if (!automation) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 
 		if (!automation.triggers?.event) throw new Error('Only an automation with an event trigger has a token')

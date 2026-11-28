@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { createAutomation, issueAutomationEventToken } from 'openloops/automations'
 
 /**
@@ -9,7 +9,7 @@ import { createAutomation, issueAutomationEventToken } from 'openloops/automatio
  */
 async function createEventAutomation () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const created = await createAutomation({
         payload: {
@@ -17,11 +17,11 @@ async function createEventAutomation () {
             instructions: 'Find the cause of the cost alert in AWS and send a short summary to the channel #costs',
             triggers: { event: {} },
         },
-        currentUser,
+        actor,
     })
 
     const id = String(created._id)
-    const issued = await issueAutomationEventToken({ id, expiresIn: '90d', currentUser })
+    const issued = await issueAutomationEventToken({ id, expiresIn: '90d', actor })
 
     logger.info({ id, token: issued.token, expiresAt: issued.expiresAt }, '[Demo] Created automation, send events to it with this token')
 }

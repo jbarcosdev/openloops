@@ -124,19 +124,19 @@ export class GetLLMUsageStatsUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { filters, currentUser } = params
+		const { filters, actor } = params
 		const { fromDate, toDate, provider, model, groupBy = 'day' } = filters ?? {}
-		const ownerId = currentUser?.userId
+		const ownerId = actor?.userId
 
-		if (!ownerId) throw new Error('CurrentUser is required to get the usage stats')
+		if (!ownerId) throw new Error('actor is required to get the usage stats')
 
-		const profile = await profileOf(currentUser)
+		const profile = await profileOf(actor)
 		const timezone = resolveTimezone(profile.preferences?.timezone?.ianaIdentifier)
 		const { from, to } = resolveRange({ fromDate, toDate }, timezone)
 		const periods = enumeratePeriods(groupBy, from, to)
 
 		const pipeline = buildUsageStatsPipeline({ ownerId: new ObjectId(ownerId), timezone, from, to, groupBy, provider, model })
-		const [facets] = await this.llmCallRepository._.aggregate(pipeline, params.scope ?? Scope.canView(currentUser)) as Partial<Facets>[]
+		const [facets] = await this.llmCallRepository._.aggregate(pipeline, params.scope ?? Scope.canView(actor)) as Partial<Facets>[]
 
 		return shapeUsageStats(facets, periods)
 	}

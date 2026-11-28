@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { listMcpServersByUser } from 'openloops/mcps'
 
 /**
@@ -7,7 +7,7 @@ import { listMcpServersByUser } from 'openloops/mcps'
  */
 async function getMcpById () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await listMcpServersByUser({
         options: {
@@ -17,7 +17,7 @@ async function getMcpById () {
                 createdAt: -1 // optional
             }
         },
-        currentUser, // required
+        actor, // required
     })
 
     logger.info(result, '[Demo] MCP Server')

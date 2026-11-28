@@ -1,6 +1,6 @@
 import { Agent } from 'openloops/core'
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { AgiLoop } from 'openloops/loops'
 import { fetchUrlTool } from 'openloops/tools'
 
@@ -9,9 +9,9 @@ import { fetchUrlTool } from 'openloops/tools'
  */
 async function runAgentWithFetchUrl () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
-    if (!currentUser) throw new Error('[Demo] current user is not defined')
+    if (!actor) throw new Error('[Demo] current user is not defined')
 
     const loop = new AgiLoop()
     const agent = new Agent({ loop })
@@ -22,7 +22,7 @@ async function runAgentWithFetchUrl () {
             input: {
                 message: 'read https://example.com and tell me what the page says',
             },
-            currentUser,
+            actor,
         })
 
         logger.debug(result, '[Demo] Result')

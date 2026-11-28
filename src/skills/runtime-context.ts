@@ -1,52 +1,53 @@
-import { CurrentUser, CurrentSession } from 'nanosaas/common'
+import { ActorLike, RequestContext, localeOf } from 'nanosaas/common'
+import { buildUserContext } from 'nanosaas/users'
 import type { Chat } from '@services/chats/entities/chat.entity'
 
 export interface RuntimeContextParams {
-    currentUser?: CurrentUser
-    currentSession?: CurrentSession
+    actor?: ActorLike
+    requestContext?: RequestContext
     chat?: Chat
 }
 
 export function buildRuntimeContext (params: RuntimeContextParams): Record<string, any> {
-    const { currentUser, currentSession, chat } = params
-
-    const currentCountryCode = currentSession?.location?.country
-    const currentCurrencyCode = currentSession?.currencyCode
+    const { actor, requestContext, chat } = params
 
     const now = new Date()
-    const timezone = currentSession?.location?.timezone
-    const nowLocal = timezone ? now.toLocaleString('sv-SE', { timeZone: timezone }) : undefined
+    const profile = actor?.profile
+    const context = buildUserContext(profile?.preferences, requestContext, now)
+    const here = localeOf(requestContext)
 
     return {
-        now_utc: now.toISOString(),
-        now_local: nowLocal,
-        timezone,
+        now_utc: context.now.utcNow,
+        now_local: context.now.localTime,
+        timezone: context.now.timezone,
         day_of_week: now.toLocaleDateString('en-US', { weekday: 'long' }),
         ...(chat?.state?.language ? { detected_language: chat.state.language } : {}),
-        ...(currentUser ?
+        ...(actor ?
             {
                 user_details: {
-                    first_name: currentUser?.firstName,
-                    last_name: currentUser?.lastName,
+                    first_name: profile?.firstName,
+                    last_name: profile?.lastName,
 
-                    preferred_language: currentUser?.language,
-                    residence_country_code: currentUser?.preferences?.country?.isoCode,
-                    preferred_currency_code: currentUser?.preferences?.currency?.isoCode,
+                    preferred_language: context.home.language,
+                    residence_country_code: context.home.country,
+                    residence_timezone: context.home.timezone,
+                    preferred_currency_code: context.home.currency,
                 }
             } : {}
         ),
-        ...(currentSession ?
+        ...(requestContext ?
             {
                 session_details: {
                     current_location: {
-                        country_code: currentCountryCode,
-                        currency_code: currentCurrencyCode,
-                        timezone_offset: currentSession?.timezoneOffset,
+                        country_code: context.now.country,
+                        currency_code: here.currency?.isoCode,
+                        timezone_offset: requestContext.timezoneOffset,
+                        away_from_home: context.away,
                     },
                     client_info: {
-                        platform: currentSession?.device?.os,
-                        brand: currentSession?.device?.brand,
-                        model: currentSession?.device?.model,
+                        platform: requestContext.client.device?.os,
+                        brand: requestContext.client.device?.brand,
+                        model: requestContext.client.device?.model,
                     }
                 }
             } : {}

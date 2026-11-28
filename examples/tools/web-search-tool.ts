@@ -31,7 +31,7 @@ export const webSearchTool = new Tool({
     handler: async (params: Params): Promise<Output> => {
         if (!params) throw new Error('[web_search] params is required')
 
-        const { currentUser, sessionId, answerId, ...rest } = params
+        const { actor, sessionId, answerId, ...rest } = params
 
         const serperClient = new SerperClient()
         const results = await serperClient.searchOnGoogle(rest)

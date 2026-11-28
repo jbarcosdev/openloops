@@ -15,9 +15,9 @@ export class RotateAutomationEventTokensUseCase extends BaseUseCase<Params, Outp
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, currentUser } = params
+		const { id, actor } = params
 
-		const scope = params.scope ?? Scope.canManage(currentUser)
+		const scope = params.scope ?? Scope.canManage(actor)
 		const existing = await this.automationRepository.findById(id, scope)
 		if (!existing) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 

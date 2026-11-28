@@ -16,9 +16,9 @@ export class CreateAutomationUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, currentUser } = params
+		const { payload, actor } = params
 
-		if (!currentUser?.userId) throw new Error('CurrentUser is required to create an automation')
+		if (!actor?.userId) throw new Error('actor is required to create an automation')
 
 		const fields = readAutomationFields(payload as Record<string, any>, { complete: true })
 		assertModel(fields.modelProvider, fields.modelName)
@@ -37,7 +37,7 @@ export class CreateAutomationUseCase extends BaseUseCase<Params, Output> {
 		const schedule = automation.triggers?.schedule
 		if (schedule?.enabled && !schedule.nextRunAt) throw new Error('The date of the recurrence has already passed')
 
-		await this.automationRepository.create(automation, params.scope ?? Scope.canEdit(currentUser))
+		await this.automationRepository.create(automation, params.scope ?? Scope.canEdit(actor))
 
 		return automation.toJSON()
 	}

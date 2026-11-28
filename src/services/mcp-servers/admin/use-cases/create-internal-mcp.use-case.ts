@@ -15,8 +15,8 @@ export class CreateInternalMcpUseCase extends BaseUseCase<Params, Output> {
     }
 
     async execute (params: Params): Promise<Output> {
-        const { payload, currentUser } = params
-        const scope = params.scope ?? Scope.asAdmin(currentUser)
+        const { payload, actor } = params
+        const scope = params.scope ?? Scope.asAdmin(actor)
 
         if (!payload?.name || !payload?.url) this.throwHttpError({ statusCode: 400, errorMessage: 'An internal MCP needs a name and a url' })
 

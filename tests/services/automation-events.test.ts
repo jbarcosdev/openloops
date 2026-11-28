@@ -30,14 +30,14 @@ const revoked = () => fakeMongo.collection('revoked_tokens')
 const createEvent = async (extra: Record<string, any> = {}) => {
     const data = await new CreateAutomationUseCase().execute({
         payload: { name: 'Cost alerts', instructions: 'Analyze the cost alert', triggers: { event: {} }, ...extra } as any,
-        currentUser: user,
+        actor: user,
     })
 
     return String(data._id)
 }
 
-const issue = async (id: string, expiresIn?: string, currentUser = user) =>
-    (await new IssueAutomationEventTokenUseCase().execute({ id, expiresIn, currentUser }))
+const issue = async (id: string, expiresIn?: string, actor = user) =>
+    (await new IssueAutomationEventTokenUseCase().execute({ id, expiresIn, actor }))
 
 const receive = (automationId: string, token: string, extra: Record<string, any> = {}) =>
     new ReceiveAutomationEventUseCase().execute({ automationId, token, ...extra })
@@ -72,8 +72,8 @@ describe('automations with an event trigger', () => {
             const id = await createEvent()
             const update = new UpdateAutomationUseCase()
 
-            const off = await update.execute({ id, payload: { triggers: { event: { enabled: false } } }, currentUser: user })
-            const on = await update.execute({ id, payload: { triggers: { event: { enabled: true } } }, currentUser: user })
+            const off = await update.execute({ id, payload: { triggers: { event: { enabled: false } } }, actor: user })
+            const on = await update.execute({ id, payload: { triggers: { event: { enabled: true } } }, actor: user })
 
             expect(off.triggers?.event?.enabled).toBe(false)
             expect(on.triggers).toEqual({ event: { enabled: true } })
@@ -83,7 +83,7 @@ describe('automations with an event trigger', () => {
 
     describe('next to a schedule', () => {
         const both = { triggers: { schedule: { recurrence: { type: 'daily', time: '08:00' }, timezone: 'UTC' }, event: {} } }
-        const update = (id: string, payload: Record<string, any>) => new UpdateAutomationUseCase().execute({ id, payload, currentUser: user })
+        const update = (id: string, payload: Record<string, any>) => new UpdateAutomationUseCase().execute({ id, payload, actor: user })
 
         it('keeps receiving events when the schedule is turned off', async () => {
             const id = await createEvent(both)
@@ -128,7 +128,7 @@ describe('automations with an event trigger', () => {
         it('keeps rejecting the old tokens when the event is added again', async () => {
             const id = await createEvent(both)
             const old = await issue(id)
-            await new RotateAutomationEventTokensUseCase().execute({ id, currentUser: user })
+            await new RotateAutomationEventTokensUseCase().execute({ id, actor: user })
             const rotated = await issue(id)
 
             await update(id, { triggers: { event: null } })
@@ -145,7 +145,7 @@ describe('automations with an event trigger', () => {
             const id = await createEvent(both)
             const before = automations().docs[0].triggers.schedule
 
-            const data = await new RotateAutomationEventTokensUseCase().execute({ id, currentUser: user })
+            const data = await new RotateAutomationEventTokensUseCase().execute({ id, actor: user })
 
             expect(data.eventTokenVersion).toBe(2)
             expect(automations().docs[0].triggers.schedule).toEqual(before)
@@ -195,11 +195,11 @@ describe('automations with an event trigger', () => {
 
             await expect(issue(id, undefined, stranger)).rejects.toMatchObject({ statusCode: 404 })
             await expect(issue(id, undefined, admin)).rejects.toMatchObject({ statusCode: 404 })
-            await expect(new IssueAutomationEventTokenUseCase().execute({ id, currentUser: admin, scope: Scope.asAdmin(admin) })).resolves.toMatchObject({ token: expect.any(String) })
+            await expect(new IssueAutomationEventTokenUseCase().execute({ id, actor: admin, scope: Scope.asAdmin(admin) })).resolves.toMatchObject({ token: expect.any(String) })
 
             const data = await new CreateAutomationUseCase().execute({
                 payload: { name: 'Daily', instructions: 'Do it', triggers: { schedule: { recurrence: { type: 'daily', time: '08:00' }, timezone: 'UTC' } } } as any,
-                currentUser: user,
+                actor: user,
             })
 
             await expect(issue(String(data._id))).rejects.toThrow(/event trigger/)
@@ -317,7 +317,7 @@ describe('automations with an event trigger', () => {
             const id = await createEvent()
             const { token } = await issue(id)
 
-            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { event: { enabled: false } } }, currentUser: user })
+            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { event: { enabled: false } } }, actor: user })
             expect(await rejection(receive(id, token))).toBe('disabled')
 
             const missing = new ObjectId().toHexString()
@@ -332,7 +332,7 @@ describe('automations with an event trigger', () => {
             const leaked = await issue(id)
             const healthy = await issue(id)
 
-            await new RevokeAutomationEventTokenUseCase().execute({ id, token: leaked.token, currentUser: user })
+            await new RevokeAutomationEventTokenUseCase().execute({ id, token: leaked.token, actor: user })
 
             expect(await rejection(receive(id, leaked.token))).toBe('revoked')
             expect((await receive(id, healthy.token)).status).toBe('queued')
@@ -344,8 +344,8 @@ describe('automations with an event trigger', () => {
             const { token } = await issue(id)
             const revoke = new RevokeAutomationEventTokenUseCase()
 
-            await revoke.execute({ id, token, currentUser: user })
-            await revoke.execute({ id, token, currentUser: user })
+            await revoke.execute({ id, token, actor: user })
+            await revoke.execute({ id, token, actor: user })
 
             expect(revoked().docs).toHaveLength(1)
         })
@@ -354,7 +354,7 @@ describe('automations with an event trigger', () => {
             const id = await createEvent()
             const { token, expiresAt } = await issue(id, '1d')
 
-            await new RevokeAutomationEventTokenUseCase().execute({ id, token, currentUser: user })
+            await new RevokeAutomationEventTokenUseCase().execute({ id, token, actor: user })
 
             expect(new Date(revoked().docs[0].expiresAt).toISOString()).toBe(expiresAt?.toISOString())
         })
@@ -365,9 +365,9 @@ describe('automations with an event trigger', () => {
             const { token } = await issue(other)
             const revoke = new RevokeAutomationEventTokenUseCase()
 
-            await expect(revoke.execute({ id, token, currentUser: user })).rejects.toThrow(/does not belong/)
-            await expect(revoke.execute({ id: other, token, currentUser: stranger })).rejects.toMatchObject({ statusCode: 404 })
-            await expect(revoke.execute({ id: other, token: 'junk', currentUser: user })).rejects.toBeInstanceOf(AutomationEventError)
+            await expect(revoke.execute({ id, token, actor: user })).rejects.toThrow(/does not belong/)
+            await expect(revoke.execute({ id: other, token, actor: stranger })).rejects.toMatchObject({ statusCode: 404 })
+            await expect(revoke.execute({ id: other, token: 'junk', actor: user })).rejects.toBeInstanceOf(AutomationEventError)
         })
     })
 
@@ -376,7 +376,7 @@ describe('automations with an event trigger', () => {
             const id = await createEvent()
             const before = await issue(id)
 
-            const data = await new RotateAutomationEventTokensUseCase().execute({ id, currentUser: user })
+            const data = await new RotateAutomationEventTokensUseCase().execute({ id, actor: user })
             const after = await issue(id)
 
             expect(data.triggers?.event).toEqual({ enabled: true })
@@ -388,7 +388,7 @@ describe('automations with an event trigger', () => {
         it('is only for the owner', async () => {
             const id = await createEvent()
 
-            await expect(new RotateAutomationEventTokensUseCase().execute({ id, currentUser: stranger })).rejects.toMatchObject({ statusCode: 404 })
+            await expect(new RotateAutomationEventTokensUseCase().execute({ id, actor: stranger })).rejects.toMatchObject({ statusCode: 404 })
         })
     })
 
@@ -457,7 +457,7 @@ describe('automations with an event trigger', () => {
         it('skips what was queued for an automation whose event trigger was removed', async () => {
             const id = await createEvent({ triggers: { schedule: { recurrence: { type: 'daily', time: '08:00' }, timezone: 'UTC' }, event: {} } })
             await receive(id, (await issue(id)).token)
-            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { event: null } } as any, currentUser: user })
+            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { event: null } } as any, actor: user })
 
             const data = await claim()
 
@@ -468,7 +468,7 @@ describe('automations with an event trigger', () => {
         it('skips what was queued for an automation that was turned off', async () => {
             const id = await createEvent()
             await receive(id, (await issue(id)).token)
-            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { event: { enabled: false } } }, currentUser: user })
+            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { event: { enabled: false } } }, actor: user })
 
             const data = await claim()
 

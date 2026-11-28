@@ -16,10 +16,10 @@ export class DeleteInternalMcpUseCase extends BaseUseCase<Params, Output> {
     }
 
     async execute (params: Params): Promise<Output> {
-        const { id, currentUser } = params
+        const { id, actor } = params
         if (!id) throw new Error('Missing id')
 
-        const deletedCount = await this.mcpServerRepository.deleteInternalById(id, params.scope ?? Scope.asAdmin(currentUser))
+        const deletedCount = await this.mcpServerRepository.deleteInternalById(id, params.scope ?? Scope.asAdmin(actor))
         if (!deletedCount) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 
         return { deletedCount }

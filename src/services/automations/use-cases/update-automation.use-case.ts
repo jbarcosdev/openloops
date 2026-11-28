@@ -17,11 +17,11 @@ export class UpdateAutomationUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, payload, currentUser } = params
+		const { id, payload, actor } = params
 
 		if (!payload || Object.keys(payload).length === 0) throw new Error('Payload is required for updating an automation')
 
-		const scope = params.scope ?? Scope.canEdit(currentUser)
+		const scope = params.scope ?? Scope.canEdit(actor)
 		const existing = await this.automationRepository.findById(id, scope)
 		if (!existing) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 

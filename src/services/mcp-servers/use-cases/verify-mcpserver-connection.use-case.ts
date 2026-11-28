@@ -17,8 +17,8 @@ export class VerifyMcpServerConnectionUseCase extends BaseUseCase<Params, Output
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, currentUser } = params
-		const scope = params.scope ?? Scope.canEdit(currentUser)
+		const { id, actor } = params
+		const scope = params.scope ?? Scope.canEdit(actor)
 
 		const found = await this.mcpServerRepository.findById(id, scope)
 

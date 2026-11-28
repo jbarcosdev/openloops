@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { getChatById } from 'openloops/chats'
 
 /**
@@ -7,11 +7,11 @@ import { getChatById } from 'openloops/chats'
  */
 async function getChat () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await getChatById({
         id: '6abc454162624f9e01929cd8',
-        currentUser,
+        actor,
     })
 
     logger.info(result?.messages, '[Demo] Messages')
@@ -22,12 +22,12 @@ async function getChat () {
  */
 async function getChatStatus () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await getChatById({
         id: '6abc454162624f9e01929cd8',
         select: { state: 1 },
-        currentUser,
+        actor,
     })
 
     logger.info(result?.state, '[Demo] Chat state')

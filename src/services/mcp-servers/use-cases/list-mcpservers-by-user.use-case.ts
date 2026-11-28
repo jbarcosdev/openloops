@@ -20,13 +20,13 @@ export class ListMcpServersByUserUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { options, currentUser } = params
+		const { options, actor } = params
 		const { page = 1, limit: pageSize = 10 } = options || {}
 
 		const result = await this.mcpServerRepository._.findManyPaginated({
-			scope: params.scope ?? Scope.canView(currentUser),
+			scope: params.scope ?? Scope.canView(actor),
 			where: { 
-				ownerId: new ObjectId(currentUser?.userId),
+				ownerId: new ObjectId(actor?.userId),
 			},
 			options: { page, limit: pageSize, sortBy: { updatedAt: -1 } },
 		})

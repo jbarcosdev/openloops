@@ -16,7 +16,7 @@ export class UpdateAgentActionUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, id, currentUser } = params
+		const { payload, id, actor } = params
 
 		if (!id) {
 			throw new Error('Id is required for updating AgentAction')
@@ -28,7 +28,7 @@ export class UpdateAgentActionUseCase extends BaseUseCase<Params, Output> {
 
 		const action = AgentAction.fromJSON({ ...payload, _id: id })
 
-		const result = await this.agentActionRepository.update(action, params.scope ?? Scope.canEdit(currentUser))
+		const result = await this.agentActionRepository.update(action, params.scope ?? Scope.canEdit(actor))
 
 		if (!result) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 

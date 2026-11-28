@@ -16,15 +16,15 @@ export class GetLLMUsageByMessageUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { messageId, currentUser } = params
+		const { messageId, actor } = params
 
-		if (!currentUser?.userId) throw new Error('CurrentUser is required to get the usage of a message')
+		if (!actor?.userId) throw new Error('actor is required to get the usage of a message')
 		if (!messageId || !ObjectId.isValid(messageId)) throw new Error('messageId is required and must be a valid id')
 
 		const rows = await this.llmCallRepository._.aggregate(usageReportPipeline({
-			ownerId: new ObjectId(currentUser.userId),
+			ownerId: new ObjectId(actor.userId),
 			answerId: new ObjectId(messageId),
-		}) as any[], params.scope ?? Scope.canView(currentUser))
+		}) as any[], params.scope ?? Scope.canView(actor))
 
 		return toUsageReport(rows as any[])
 	}

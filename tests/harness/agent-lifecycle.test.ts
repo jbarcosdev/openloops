@@ -12,8 +12,8 @@ describe('Agent lifecycle', () => {
     it('requires a message and a user', async () => {
         const agent = new Agent({ loop: makeLoop({ initialNode: 'a', nodes: { a: async () => {} } }) })
 
-        expect((await agent.run({ input: { message: '' }, currentUser: env.user })).error).toContain('Message is required')
-        expect((await agent.run({ input: { message: 'x' }, currentUser: undefined as any })).error).toContain('CurrentUser is required')
+        expect((await agent.run({ input: { message: '' }, actor: env.user })).error).toContain('Message is required')
+        expect((await agent.run({ input: { message: 'x' }, actor: undefined as any })).error).toContain('actor is required')
     })
 
     it('creates a chat, stores both messages and goes idle after a reply', async () => {

@@ -30,7 +30,7 @@ const admin: any = { userId: new ObjectId().toHexString(), isAdmin: () => true }
 const payload: any = { name: 'crm', url: 'http://fake/crm', headers: { Authorization: 'Bearer {{token}}' } }
 
 describe('internal MCP servers of the back office', () => {
-    const createInternal = (body = payload, currentUser = admin) => new CreateInternalMcpUseCase().execute({ payload: body, currentUser })
+    const createInternal = (body = payload, actor = admin) => new CreateInternalMcpUseCase().execute({ payload: body, actor })
     const stored = () => collection().docs[0]
 
     beforeEach(() => {
@@ -46,10 +46,10 @@ describe('internal MCP servers of the back office', () => {
             const id = String(created._id)
             const calls = [
                 () => createInternal(payload, regular),
-                () => new UpdateInternalMcpUseCase().execute({ id, payload: { enabled: false }, currentUser: regular }),
-                () => new GetInternalMcpByIdUseCase().execute({ id, currentUser: regular }),
-                () => new ListInternalMcpsUseCase().execute({ currentUser: regular }),
-                () => new DeleteInternalMcpUseCase().execute({ id, currentUser: regular }),
+                () => new UpdateInternalMcpUseCase().execute({ id, payload: { enabled: false }, actor: regular }),
+                () => new GetInternalMcpByIdUseCase().execute({ id, actor: regular }),
+                () => new ListInternalMcpsUseCase().execute({ actor: regular }),
+                () => new DeleteInternalMcpUseCase().execute({ id, actor: regular }),
             ]
 
             for (const call of calls) await expect(call()).rejects.toMatchObject({ statusCode: 403 })
@@ -76,7 +76,7 @@ describe('internal MCP servers of the back office', () => {
             const created = await createInternal({ ...payload, environment: 'staging' })
             expect(created.environment).toBe('staging')
 
-            const updated = await new UpdateInternalMcpUseCase().execute({ id: String(created._id), payload: { environment: 'production', __v: stored().__v }, currentUser: admin })
+            const updated = await new UpdateInternalMcpUseCase().execute({ id: String(created._id), payload: { environment: 'production', __v: stored().__v }, actor: admin })
             expect(updated.environment).toBe('production')
             expect(stored().environment).toBe('production')
         })
@@ -96,10 +96,10 @@ describe('internal MCP servers of the back office', () => {
             const created = await createInternal()
             const id = String(created._id)
 
-            const updated = await new UpdateInternalMcpUseCase().execute({ id, payload: { enabled: false, name: 'crm2', __v: stored().__v }, currentUser: admin })
+            const updated = await new UpdateInternalMcpUseCase().execute({ id, payload: { enabled: false, name: 'crm2', __v: stored().__v }, actor: admin })
             expect(updated).toMatchObject({ name: 'crm2', enabled: false, internal: true })
 
-            await expect(new UpdateInternalMcpUseCase().execute({ id, payload: { enabled: true, __v: stored().__v - 1 }, currentUser: admin }))
+            await expect(new UpdateInternalMcpUseCase().execute({ id, payload: { enabled: true, __v: stored().__v - 1 }, actor: admin }))
                 .rejects.toMatchObject({ code: 'VERSION_CONFLICT', statusCode: 409 })
         })
 
@@ -108,42 +108,42 @@ describe('internal MCP servers of the back office', () => {
             const other = await createInternal({ name: 'erp', url: 'http://fake/erp' } as any)
             const id = String(other._id)
 
-            await expect(new UpdateInternalMcpUseCase().execute({ id, payload: { name: 'crm' }, currentUser: admin })).rejects.toMatchObject({ statusCode: 409 })
-            await expect(new UpdateInternalMcpUseCase().execute({ id, payload: { url: '' }, currentUser: admin })).rejects.toMatchObject({ statusCode: 400 })
+            await expect(new UpdateInternalMcpUseCase().execute({ id, payload: { name: 'crm' }, actor: admin })).rejects.toMatchObject({ statusCode: 409 })
+            await expect(new UpdateInternalMcpUseCase().execute({ id, payload: { url: '' }, actor: admin })).rejects.toMatchObject({ statusCode: 400 })
         })
 
         it('lists and gets only internal servers', async () => {
             await createInternal()
-            await new CreateMcpServerUseCase().execute({ payload: { name: 'mine', url: 'http://fake/mine', type: 'http' }, currentUser: admin })
+            await new CreateMcpServerUseCase().execute({ payload: { name: 'mine', url: 'http://fake/mine', type: 'http' }, actor: admin })
             const mine = collection().docs.find((doc: any) => doc.name === 'mine')!
 
-            const page = await new ListInternalMcpsUseCase().execute({ currentUser: admin })
+            const page = await new ListInternalMcpsUseCase().execute({ actor: admin })
 
             expect(page.items.map(item => item.name)).toEqual(['crm'])
-            expect(await new GetInternalMcpByIdUseCase().execute({ id: String(mine._id), currentUser: admin })).toBeNull()
+            expect(await new GetInternalMcpByIdUseCase().execute({ id: String(mine._id), actor: admin })).toBeNull()
         })
 
         it('deletes for good, and answers 404 when it does not exist', async () => {
             const created = await createInternal()
 
-            await new DeleteInternalMcpUseCase().execute({ id: String(created._id), currentUser: admin })
+            await new DeleteInternalMcpUseCase().execute({ id: String(created._id), actor: admin })
             expect(collection().docs).toHaveLength(0)
-            await expect(new DeleteInternalMcpUseCase().execute({ id: String(created._id), currentUser: admin })).rejects.toMatchObject({ statusCode: 404 })
+            await expect(new DeleteInternalMcpUseCase().execute({ id: String(created._id), actor: admin })).rejects.toMatchObject({ statusCode: 404 })
         })
     })
 
     describe('what the users can do with them', () => {
         const withExternal = async () => {
             const created = await createInternal()
-            await new CreateMcpServerUseCase().execute({ payload: { name: 'mine', url: 'http://fake/mine', type: 'http' }, currentUser: regular })
+            await new CreateMcpServerUseCase().execute({ payload: { name: 'mine', url: 'http://fake/mine', type: 'http' }, actor: regular })
             return String(created._id)
         }
 
         it('never list them', async () => {
             await withExternal()
 
-            const all = await new ListAllMcpServersByUserUseCase().execute({ currentUser: regular })
-            const page = await new ListMcpServersByUserUseCase().execute({ currentUser: regular })
+            const all = await new ListAllMcpServersByUserUseCase().execute({ actor: regular })
+            const page = await new ListMcpServersByUserUseCase().execute({ actor: regular })
 
             expect(all.items.map(item => item.name)).toEqual(['mine'])
             expect(page.items.map(item => item.name)).toEqual(['mine'])
@@ -152,23 +152,23 @@ describe('internal MCP servers of the back office', () => {
         it('cannot read, update, decide or delete them, not even an admin with the normal use cases', async () => {
             const id = await withExternal()
 
-            for (const currentUser of [regular, admin]) {
-                expect(await new GetMcpServerByIdUseCase().execute({ id, currentUser })).toBeNull()
-                await expect(new UpdateMcpServerUseCase().execute({ id, payload: { name: 'x' }, currentUser })).rejects.toMatchObject({ statusCode: 404 })
-                await expect(new DecideMcpServerTrustUseCase().execute({ id, decision: 'block', currentUser })).rejects.toMatchObject({ statusCode: 404 })
-                await expect(new DeleteMcpServerUseCase().execute({ id, currentUser })).rejects.toMatchObject({ statusCode: 404 })
+            for (const actor of [regular, admin]) {
+                expect(await new GetMcpServerByIdUseCase().execute({ id, actor })).toBeNull()
+                await expect(new UpdateMcpServerUseCase().execute({ id, payload: { name: 'x' }, actor })).rejects.toMatchObject({ statusCode: 404 })
+                await expect(new DecideMcpServerTrustUseCase().execute({ id, decision: 'block', actor })).rejects.toMatchObject({ statusCode: 404 })
+                await expect(new DeleteMcpServerUseCase().execute({ id, actor })).rejects.toMatchObject({ statusCode: 404 })
             }
 
-            expect(await new DeleteMcpServerUseCase().execute({ id, hardDelete: true, currentUser: admin })).toEqual({ deletedCount: 0 })
+            expect(await new DeleteMcpServerUseCase().execute({ id, hardDelete: true, actor: admin })).toEqual({ deletedCount: 0 })
             expect(collection().docs.some((doc: any) => doc.internal)).toBe(true)
         })
 
         it('cannot mark their own server as internal, when creating or updating', async () => {
-            const created = await new CreateMcpServerUseCase().execute({ payload: { name: 'mine', url: 'http://fake/mine', type: 'http', internal: true, enabled: true }, currentUser: regular })
+            const created = await new CreateMcpServerUseCase().execute({ payload: { name: 'mine', url: 'http://fake/mine', type: 'http', internal: true, enabled: true }, actor: regular })
             expect(created?.internal).toBeUndefined()
             expect(stored().internal).toBeUndefined()
 
-            await new UpdateMcpServerUseCase().execute({ id: String(stored()._id), payload: { internal: true, enabled: true, __v: stored().__v }, currentUser: regular })
+            await new UpdateMcpServerUseCase().execute({ id: String(stored()._id), payload: { internal: true, enabled: true, __v: stored().__v }, actor: regular })
             expect(stored().internal).toBeUndefined()
             expect(stored().enabled).toBeUndefined()
         })
@@ -178,7 +178,7 @@ describe('internal MCP servers of the back office', () => {
         it('returns only the enabled internal servers, with what is needed to connect', async () => {
             await createInternal()
             await createInternal({ name: 'off', url: 'http://fake/off', enabled: false } as any)
-            await new CreateMcpServerUseCase().execute({ payload: { name: 'mine', url: 'http://fake/mine', type: 'http' }, currentUser: regular })
+            await new CreateMcpServerUseCase().execute({ payload: { name: 'mine', url: 'http://fake/mine', type: 'http' }, actor: regular })
 
             expect(await listActiveInternalMcps()).toEqual([{ name: 'crm', url: 'http://fake/crm', headers: { Authorization: 'Bearer {{token}}' } }])
         })

@@ -15,13 +15,13 @@ export class CreateAgentTaskUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, currentUser } = params
+		const { payload, actor } = params
 
 		if (!payload?.chatId) throw new Error('chatId is required to create a task')
 
 		const task = AgentTask.fromJSON({ ...payload })
 
-		const result = await this.agentTaskRepository.create(task, params.scope ?? Scope.canEdit(currentUser))
+		const result = await this.agentTaskRepository.create(task, params.scope ?? Scope.canEdit(actor))
 
 		return result.toJSON()
 	}

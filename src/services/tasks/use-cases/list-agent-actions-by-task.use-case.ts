@@ -21,15 +21,15 @@ export class ListAgentActionsByTaskUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { taskId, options, currentUser } = params
+		const { taskId, options, actor } = params
 
 		if (!taskId) throw new Error('taskId is required')
-		if (!currentUser) this.throwError403()
+		if (!actor) this.throwError403()
 
 		const result = await this.agentActionRepository.findByProps(
-			{ ownerId: BaseEntity.toObjectId(currentUser?.userId), taskId: BaseEntity.toObjectId(taskId) },
+			{ ownerId: BaseEntity.toObjectId(actor?.userId), taskId: BaseEntity.toObjectId(taskId) },
 			{ limit: DEFAULT_LIMIT, sortBy: { _id: 1 }, ...options },
-			params.scope ?? Scope.canView(currentUser),
+			params.scope ?? Scope.canView(actor),
 		)
 
 		return { items: result?.items ?? [], hasMore: result?.hasMore ?? false }

@@ -19,13 +19,13 @@ export class CreateMcpServerUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, currentUser } = params
+		const { payload, actor } = params
 
 		const mcpServer = McpServer.fromJSON({ ...payload })
 		mcpServer.initialize()
 
-		await this.mcpServerRepository.create(mcpServer, params.scope ?? Scope.canEdit(currentUser))
+		await this.mcpServerRepository.create(mcpServer, params.scope ?? Scope.canEdit(actor))
 
-		return await this.verifyConnection.execute({ id: String(mcpServer._id), currentUser })
+		return await this.verifyConnection.execute({ id: String(mcpServer._id), actor })
 	}
 }

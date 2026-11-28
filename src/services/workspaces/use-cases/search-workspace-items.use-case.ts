@@ -25,16 +25,16 @@ export class SearchWorkspaceItemsUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { chatId, query, taskId, kind, options, currentUser } = params
+		const { chatId, query, taskId, kind, options, actor } = params
 
 		if (!chatId) throw new Error('chatId is required')
 		if (!query?.trim()) throw new Error('query is required')
-		if (!currentUser) this.throwError403()
+		if (!actor) this.throwError403()
 
 		const pattern = { $regex: escapeRegex(query.trim()), $options: 'i' }
 
 		const where = {
-			ownerId: BaseEntity.toObjectId(currentUser?.userId),
+			ownerId: BaseEntity.toObjectId(actor?.userId),
 			chatId: BaseEntity.toObjectId(chatId),
 			...(taskId ? { taskId: BaseEntity.toObjectId(taskId) } : {}),
 			...(kind ? { kind } : {}),
@@ -43,7 +43,7 @@ export class SearchWorkspaceItemsUseCase extends BaseUseCase<Params, Output> {
 
 		const result = await this.workspaceItemRepository.findManyPaginated(
 			where,
-			params.scope ?? Scope.canView(currentUser),
+			params.scope ?? Scope.canView(actor),
 			{ content: 0 },
 			{ limit: DEFAULT_LIMIT, sortBy: { _id: -1 }, ...options },
 		)

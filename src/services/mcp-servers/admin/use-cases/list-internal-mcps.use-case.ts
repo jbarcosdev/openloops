@@ -18,9 +18,9 @@ export class ListInternalMcpsUseCase extends BaseUseCase<Params, Output> {
     }
 
     async execute (params: Params): Promise<Output> {
-        const { options, currentUser } = params
+        const { options, actor } = params
         const { page = 1, limit = 10 } = options || {}
 
-        return await this.mcpServerRepository.findInternalPage(params.scope ?? Scope.asAdmin(currentUser), { page, limit, sortBy: { updatedAt: -1 } })
+        return await this.mcpServerRepository.findInternalPage(params.scope ?? Scope.asAdmin(actor), { page, limit, sortBy: { updatedAt: -1 } })
     }
 }

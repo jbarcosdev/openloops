@@ -1,5 +1,5 @@
 import { createHash } from 'crypto'
-import type { CurrentUser, CurrentSession } from 'nanosaas/common'
+import type { ActorLike, RequestContext } from 'nanosaas/common'
 import type { Logger } from 'nanosaas/common'
 import type { Chat } from '@services/chats/entities/chat.entity'
 import type { RunContext } from '@harness/agent-loop'
@@ -9,8 +9,8 @@ export type GuardType = 'input'
 export interface InputGuardContext {
     message: string
     chat: Chat
-    currentUser: CurrentUser
-    currentSession?: CurrentSession
+    actor: ActorLike
+    requestContext?: RequestContext
     skillParams: RunContext['skillParams']
     logger: Logger
 }

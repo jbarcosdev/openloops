@@ -17,7 +17,7 @@ export class UpdateChatUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, unset, id, currentUser } = params
+		const { payload, unset, id, actor } = params
 
 		if (!id) {
 			throw new Error('Id is required for updating Chat')
@@ -31,7 +31,7 @@ export class UpdateChatUseCase extends BaseUseCase<Params, Output> {
 
 		Object.assign(chat.clearedFields, unset)
 
-		const result = await this.chatRepository.update(chat, params.scope ?? Scope.canEdit(currentUser))
+		const result = await this.chatRepository.update(chat, params.scope ?? Scope.canEdit(actor))
 
 		if (!result) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 

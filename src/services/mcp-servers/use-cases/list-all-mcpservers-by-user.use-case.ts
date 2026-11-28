@@ -16,11 +16,11 @@ export class ListAllMcpServersByUserUseCase extends BaseUseCase<Params, Output> 
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { currentUser } = params
+		const { actor } = params
 
-		if (!currentUser?.userId) throw new Error('CurrentUser is required to list the Mcp Servers')
+		if (!actor?.userId) throw new Error('actor is required to list the Mcp Servers')
 
-		const results = await this.mcpServerRepository.findAllByOwner(currentUser.userId, params.scope ?? Scope.canView(currentUser))
+		const results = await this.mcpServerRepository.findAllByOwner(actor.userId, params.scope ?? Scope.canView(actor))
 
 		return { items: results ?? [], hasMore: false }
 	}

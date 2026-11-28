@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { revokeAutomationEventToken, rotateAutomationEventTokens } from 'openloops/automations'
 
 /**
@@ -7,9 +7,9 @@ import { revokeAutomationEventToken, rotateAutomationEventTokens } from 'openloo
  */
 async function revokeLeakedToken () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
-    const result = await revokeAutomationEventToken({ id: '6ad0c9a6d3ea4199c9b7ba10', token: 'eyJ...', currentUser })
+    const result = await revokeAutomationEventToken({ id: '6ad0c9a6d3ea4199c9b7ba10', token: 'eyJ...', actor })
 
     logger.info({ jti: result.jti }, '[Demo] That token no longer works, the others still do')
 }
@@ -19,9 +19,9 @@ async function revokeLeakedToken () {
  */
 async function rotateAll () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
-    const result = await rotateAutomationEventTokens({ id: '6ad0c9a6d3ea4199c9b7ba10', currentUser })
+    const result = await rotateAutomationEventTokens({ id: '6ad0c9a6d3ea4199c9b7ba10', actor })
 
     logger.info({ eventTokenVersion: result.eventTokenVersion }, '[Demo] Every token issued before stopped working, issue a new one')
 }

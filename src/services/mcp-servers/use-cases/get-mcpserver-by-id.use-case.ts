@@ -15,8 +15,8 @@ export class GetMcpServerByIdUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, currentUser } = params
-		const result = await this.mcpServerRepository.findById(id, params.scope ?? Scope.canView(currentUser))
+		const { id, actor } = params
+		const result = await this.mcpServerRepository.findById(id, params.scope ?? Scope.canView(actor))
 
 		return result
 	}

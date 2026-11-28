@@ -23,13 +23,13 @@ export class ListWorkspaceItemsUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { chatId, taskId, kind, options, currentUser } = params
+		const { chatId, taskId, kind, options, actor } = params
 
 		if (!chatId) throw new Error('chatId is required')
-		if (!currentUser) this.throwError403()
+		if (!actor) this.throwError403()
 
 		const where = {
-			ownerId: BaseEntity.toObjectId(currentUser?.userId),
+			ownerId: BaseEntity.toObjectId(actor?.userId),
 			chatId: BaseEntity.toObjectId(chatId),
 			...(taskId ? { taskId: BaseEntity.toObjectId(taskId) } : {}),
 			...(kind ? { kind } : {}),
@@ -37,7 +37,7 @@ export class ListWorkspaceItemsUseCase extends BaseUseCase<Params, Output> {
 
 		const result = await this.workspaceItemRepository.findManyPaginated(
 			where,
-			params.scope ?? Scope.canView(currentUser),
+			params.scope ?? Scope.canView(actor),
 			{ content: 0 },
 			{ limit: DEFAULT_LIMIT, sortBy: { _id: -1 }, ...options },
 		)

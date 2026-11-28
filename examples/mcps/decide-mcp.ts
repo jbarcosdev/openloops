@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { getMcpServerById, decideMcpServerTrust } from 'openloops/mcps'
 
 /**
@@ -7,10 +7,10 @@ import { getMcpServerById, decideMcpServerTrust } from 'openloops/mcps'
  */
 async function approveMcp () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
     const id = '6ab59c88d3ea4199c9b7ba09'
 
-    const server = await getMcpServerById({ id, currentUser })
+    const server = await getMcpServerById({ id, actor })
     const latest = server?.history?.[0]
 
     if (!latest) throw new Error('[Demo] the server has no manifest yet, verify its connection first')
@@ -19,7 +19,7 @@ async function approveMcp () {
         id,
         decision: 'approve',
         manifestHash: latest.hash,
-        currentUser,
+        actor,
     })
 
     logger.info({ trust: result.trust, approvedHash: result.approvedHash }, '[Demo] Approved mcp')
@@ -30,12 +30,12 @@ async function approveMcp () {
  */
 async function blockMcp () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await decideMcpServerTrust({
         id: '6ab59c88d3ea4199c9b7ba09',
         decision: 'block',
-        currentUser,
+        actor,
     })
 
     logger.info({ trust: result.trust }, '[Demo] Blocked mcp')

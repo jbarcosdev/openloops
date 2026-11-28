@@ -78,13 +78,13 @@ describe('the model of the client', () => {
     }
 
     it('uses the preference of the user when no model is given', async () => {
-        await chat({ currentUser: { preferences: { defaultModel: GEMINI } } })
+        await chat({ actor: { userId: 'u1', profile: { preferences: { defaultModel: GEMINI } } } })
 
         expect(models.getModel).toHaveBeenCalledWith('google', 'gemini-2.5-flash')
     })
 
     it('prefers the model that is given to the preference', async () => {
-        await chat({ provider: 'openai', modelName: 'gpt-4o-mini', currentUser: { preferences: { defaultModel: GEMINI } } })
+        await chat({ provider: 'openai', modelName: 'gpt-4o-mini', actor: { userId: 'u1', profile: { preferences: { defaultModel: GEMINI } } } })
 
         expect(models.getModel).toHaveBeenCalledWith('openai', 'gpt-4o-mini')
     })
@@ -109,14 +109,14 @@ describe('the model of a run', () => {
         agent.run({
             input: { message, ...(chatId ? { chatId } : {}) },
             ...(model ? { options: { modelProvider: model.provider, modelName: model.model } } : {}),
-            currentUser: env.user,
+            actor: env.user,
         }) as Promise<{ data: any, error?: string }>
 
     const agent = (fallbackModel?: { provider: string, model: string }) => new Agent({ loop: new AgiLoop(), ...(fallbackModel ? { fallbackModel } : {}) })
     const used = (index: number) => ({ provider: env.llm.call(index).provider, model: env.llm.call(index).modelName })
 
     beforeEach(() => {
-        ;(env.user as any).preferences = undefined
+        ;(env.user as any).profile.preferences = undefined
     })
 
     afterEach(() => jest.restoreAllMocks())
@@ -148,21 +148,21 @@ describe('the model of a run', () => {
     })
 
     it('uses the preference of the user the first time and saves it', async () => {
-        ;(env.user as any).preferences = { defaultModel: SONNET }
+        ;(env.user as any).profile.preferences = { defaultModel: SONNET }
         env.llm.script(say('one'), say('two'))
         const first = await run(agent(HAIKU))
 
         expect(used(0)).toEqual(SONNET)
         expect(first.data.settings).toMatchObject({ modelProvider: 'anthropic', modelName: 'claude-sonnet-5-5' })
 
-        ;(env.user as any).preferences = { defaultModel: GEMINI }
+        ;(env.user as any).profile.preferences = { defaultModel: GEMINI }
         await run(agent(HAIKU), first.data._id.toString())
 
         expect(used(1)).toEqual(SONNET)
     })
 
     it('uses the new preference in a chat that starts after it changed', async () => {
-        ;(env.user as any).preferences = { defaultModel: GEMINI }
+        ;(env.user as any).profile.preferences = { defaultModel: GEMINI }
         env.llm.script(say('one'))
         await run(agent())
 
@@ -190,15 +190,15 @@ describe('the model of a run', () => {
     })
 
     it('gives the model to every skill that runs, not only to the reasoning engine', async () => {
-        ;(env.user as any).preferences = { defaultModel: SONNET }
+        ;(env.user as any).profile.preferences = { defaultModel: SONNET }
         env.llm.script({ actions: [act('ask_user', { question: 'Which color?' })] }, say('done'))
-        await env.agent().run({ input: { message: 'paint it' }, options: { executionMode: 'autonomous' }, currentUser: env.user })
+        await env.agent().run({ input: { message: 'paint it' }, options: { executionMode: 'autonomous' }, actor: env.user })
 
         expect(env.autonomy.calls[0]).toMatchObject({ provider: 'anthropic', modelName: 'claude-sonnet-5-5' })
     })
 
     it('refuses a run that sends only one of the two', async () => {
-        const result = await agent().run({ input: { message: 'hi' }, options: { modelName: 'gpt-4o-mini' }, currentUser: env.user }) as any
+        const result = await agent().run({ input: { message: 'hi' }, options: { modelName: 'gpt-4o-mini' }, actor: env.user }) as any
 
         expect(result.error).toMatch(/both modelProvider and modelName/)
         expect(env.llm.calls).toHaveLength(0)

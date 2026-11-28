@@ -18,12 +18,12 @@ export class GetWorkspaceItemUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { chatId, name, taskId, includeContent = true, currentUser } = params
+		const { chatId, name, taskId, includeContent = true, actor } = params
 
 		if (!chatId || !name) throw new Error('chatId and name are required')
-		if (!currentUser) this.throwError403()
+		if (!actor) this.throwError403()
 
-		const ownerId = BaseEntity.toObjectId(currentUser?.userId)
+		const ownerId = BaseEntity.toObjectId(actor?.userId)
 		const select = includeContent ? undefined : { content: 0 as const }
 
 		const lookups = [
@@ -32,7 +32,7 @@ export class GetWorkspaceItemUseCase extends BaseUseCase<Params, Output> {
 		]
 
 		for (const lookup of lookups) {
-			const data = await this.workspaceItemRepository.findByName(lookup, params.scope ?? Scope.canView(currentUser), select)
+			const data = await this.workspaceItemRepository.findByName(lookup, params.scope ?? Scope.canView(actor), select)
 			if (data) return data
 		}
 

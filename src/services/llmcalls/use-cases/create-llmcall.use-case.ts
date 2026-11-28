@@ -15,11 +15,11 @@ export class CreateLLMCallUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, currentUser } = params
+		const { payload, actor } = params
 
 		const llmCall = LLMCall.fromJSON({ ...payload })
 
-		const result = await this.llmCallRepository.create(llmCall, params.scope ?? Scope.canEdit(currentUser))
+		const result = await this.llmCallRepository.create(llmCall, params.scope ?? Scope.canEdit(actor))
 
 		return llmCall.toJSON()
 	}

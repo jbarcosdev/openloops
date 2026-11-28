@@ -19,8 +19,8 @@ export class ListChatsByPropsUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { where, options, currentUser } = params
-		const result = await this.chatRepository.findByProps(where, options || {}, params.scope ?? Scope.asAdmin(currentUser))
+		const { where, options, actor } = params
+		const result = await this.chatRepository.findByProps(where, options || {}, params.scope ?? Scope.asAdmin(actor))
 
 		return { items: result?.items ?? [], hasMore: result?.hasMore ?? false }
 	}

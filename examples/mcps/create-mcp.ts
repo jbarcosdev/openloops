@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { createMcpServer } from 'openloops/mcps'
 
 /**
@@ -9,7 +9,7 @@ import { createMcpServer } from 'openloops/mcps'
  */
 async function createMcp () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await createMcpServer({
         payload: {
@@ -21,7 +21,7 @@ async function createMcp () {
                 'Accept': 'text/event-stream'
             }
         },
-        currentUser,
+        actor,
     })
 
     logger.info(result, '[Demo] Created mcp:')

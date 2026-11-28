@@ -16,8 +16,8 @@ export class UpdateInternalMcpUseCase extends BaseUseCase<Params, Output> {
     }
 
     async execute (params: Params): Promise<Output> {
-        const { id, payload, currentUser } = params
-        const scope = params.scope ?? Scope.asAdmin(currentUser)
+        const { id, payload, actor } = params
+        const scope = params.scope ?? Scope.asAdmin(actor)
 
         if (!payload || Object.keys(payload).length === 0) this.throwHttpError({ statusCode: 400, errorMessage: 'Payload is required for updating an internal MCP' })
 

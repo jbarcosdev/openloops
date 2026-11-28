@@ -15,8 +15,8 @@ export class GetAgentTaskByIdUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, currentUser } = params
-		const data = await this.agentTaskRepository.findById(id, params.scope ?? Scope.canView(currentUser)) ?? null
+		const { id, actor } = params
+		const data = await this.agentTaskRepository.findById(id, params.scope ?? Scope.canView(actor)) ?? null
 
 		return data
 	}

@@ -24,11 +24,11 @@ export class StartAutomationRunUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { automationId, workerId, currentUser } = params
+		const { automationId, workerId, actor } = params
 		if (!automationId || !workerId) throw new Error('The automation and the worker are required')
 
 		const now = params.now ?? new Date()
-		const existing = await this.automationRepository!.findById(automationId, params.scope ?? Scope.canEdit(currentUser))
+		const existing = await this.automationRepository!.findById(automationId, params.scope ?? Scope.canEdit(actor))
 		if (!existing) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 
 		const automation = await this.automationRepository!.claimManual({ id: automationId, workerId, now, leaseMs: params.leaseMs ?? defaultLeaseMs() }, runnerScope)

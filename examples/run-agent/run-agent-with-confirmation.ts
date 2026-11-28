@@ -1,6 +1,6 @@
 import { Agent, AgentStatus } from 'openloops/core'
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { AgiLoop } from 'openloops/loops'
 import { Tool } from 'openloops/tools'
 
@@ -26,15 +26,15 @@ const deleteNoteTool = new Tool({
  */
 async function runAgentWithConfirmation () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
-    if (!currentUser) throw new Error('[Demo] current user is not defined')
+    if (!actor) throw new Error('[Demo] current user is not defined')
 
     const agent = new Agent({ loop: new AgiLoop(), tools: [deleteNoteTool] })
 
     const first = await agent.run({
         input: { message: 'delete the note 6ab59c88d3ea4199c9b7ba09' },
-        currentUser,
+        actor,
     })
 
     logger.info(first.data?.lastAnswer, '[Demo] Question for the user')
@@ -46,7 +46,7 @@ async function runAgentWithConfirmation () {
             chatId: String(first.data._id),
             message: 'yes, go ahead',
         },
-        currentUser,
+        actor,
     })
 
     logger.info(second.data?.lastAnswer, '[Demo] Final answer')

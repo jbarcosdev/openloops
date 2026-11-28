@@ -6,7 +6,7 @@ import { confirmationGate, approvalRequest, mcpChangeReview, autonomousAnswer } 
 import type { InternalMcp } from '@harness/index'
 import type { Tool } from '@tools/tool'
 import type { Guard } from '@guardrails/guard'
-import type { CurrentUser } from 'nanosaas/common'
+import type { ActorLike } from 'nanosaas/common'
 import { MemoryDb } from './memory-db'
 import { ScriptedLLM } from './scripted-llm'
 import { fakeMcp } from './fake-mcp'
@@ -19,7 +19,7 @@ export interface RunResult {
 export class HarnessEnv {
     readonly db = new MemoryDb()
     readonly llm = new ScriptedLLM()
-    readonly user = { userId: new ObjectId().toString(), email: 'tester@example.com', isAdmin: () => false } as unknown as CurrentUser
+    readonly user = { userId: new ObjectId().toString(), profile: { email: 'tester@example.com' }, isAdmin: () => false } as unknown as ActorLike
     readonly fast = { canAnswer: false, calls: 0, activity: undefined as unknown, title: undefined as unknown, contexts: [] as any[] }
     readonly gate = { decision: 'CONFIRMED', calls: [] as Record<string, any>[] }
     readonly approval = { question: 'Do you confirm?', calls: [] as Record<string, any>[] }
@@ -87,7 +87,7 @@ export class HarnessEnv {
     }
 
     async send (agent: Agent, message: string, chatId?: string, options?: { executionMode?: 'interactive' | 'autonomous' }, credentials: { mcpTokens?: Record<string, string> } = {}): Promise<RunResult> {
-        return agent.run({ input: { message, ...(chatId ? { chatId } : {}) }, ...(options ? { options } : {}), currentUser: this.user, ...credentials }) as Promise<RunResult>
+        return agent.run({ input: { message, ...(chatId ? { chatId } : {}) }, ...(options ? { options } : {}), actor: this.user, ...credentials }) as Promise<RunResult>
     }
 
     tasks (): Record<string, any>[] {

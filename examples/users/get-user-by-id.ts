@@ -1,6 +1,6 @@
 import { Logger } from 'openloops/common'
 import { getUserById } from 'openloops/users'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 
 // Note: return the user without the password field
 /**
@@ -8,11 +8,11 @@ import { CurrentUser } from 'openloops/base'
  */
 async function getUserByIdExample () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await getUserById({
         id: '6ab56894eb20887d1ef7942c',
-        currentUser,
+        actor,
     })
 
     logger.info(result, '[Demo] User:')

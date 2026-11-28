@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { listAutomationRunsByAutomation, listAutomationRunsByUser } from 'openloops/automations'
 
 /**
@@ -7,12 +7,12 @@ import { listAutomationRunsByAutomation, listAutomationRunsByUser } from 'openlo
  */
 async function listRunsOfAnAutomation () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await listAutomationRunsByAutomation({
         automationId: '6ad0c9a6d3ea4199c9b7ba10',
         options: { page: 1, limit: 20 },
-        currentUser,
+        actor,
     })
 
     logger.info(result.items.map(run => ({ status: run.status, startedAt: run.startedAt, chatId: run.chatId, error: run.error })), '[Demo] Runs of the automation')
@@ -23,10 +23,10 @@ async function listRunsOfAnAutomation () {
  */
 async function listRunsThatNeedAttention () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
-    const paused = await listAutomationRunsByUser({ status: 'paused', currentUser })
-    const failed = await listAutomationRunsByUser({ status: 'failed', currentUser })
+    const paused = await listAutomationRunsByUser({ status: 'paused', actor })
+    const failed = await listAutomationRunsByUser({ status: 'failed', actor })
 
     logger.info({ paused: paused.items.length, failed: failed.items.length }, '[Demo] Runs that need attention')
 }

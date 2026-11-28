@@ -1,5 +1,6 @@
+import { withProfile } from './actor-profile'
 import { ObjectId } from 'mongodb'
-import { Logger, reportError, CurrentUser, CurrentSession } from 'nanosaas/common'
+import { Logger, reportError, ActorLike, RequestContext } from 'nanosaas/common'
 import { McpServer, McpServerProps, McpManifest, McpManifestDiff, needsUserReview } from '@services/mcp-servers/entities'
 import { createChat, updateChat, getChatById } from '@services/chats'
 import { Chat, ChatProps } from '@services/chats/entities/chat.entity'
@@ -132,8 +133,8 @@ export class Agent {
 
     private currentChat: Chat
     private chatOptions?: ChatSettingsProps
-    private currentUser?: CurrentUser
-    private currentSession?: CurrentSession
+    private actor?: ActorLike
+    private requestContext?: RequestContext
     private currentMessage: string = ''
     private answerId: string = ''
     private userMessageId?: string
@@ -147,7 +148,7 @@ export class Agent {
 
     private pendingNextNode?: string
 
-    static async interruptExecution (chatId: string, currentUser: CurrentUser): Promise<void> {
+    static async interruptExecution (chatId: string, actor: ActorLike): Promise<void> {
         const logger = new Logger()
 
         logger.debug('[AGENT] Interrupt execution triggered')
@@ -155,18 +156,18 @@ export class Agent {
         await updateChat({
             id: chatId,
             payload: { state: { stopRequested: true } },
-            currentUser,
+            actor,
         })
     }
 
-    static async createChatSession (currentUser: CurrentUser, loop?: AgentLoop): Promise<Chat> {
-        if (!currentUser) throw new Error('[AGENT] CurrentUser is required to create a new chat')
+    static async createChatSession (actor: ActorLike, loop?: AgentLoop): Promise<Chat> {
+        if (!actor) throw new Error('[AGENT] actor is required to create a new chat')
 
         const newChat = Chat.withDefaults(loop?.name)
 
         const data = await createChat({
             payload: newChat.toJSON(),
-            currentUser,
+            actor,
         })
 
         if (!data) throw new Error('[AGENT] There was an error creating the chat')
@@ -220,16 +221,16 @@ export class Agent {
         return this.currentChat.lastAnswer
     }
 
-    async run (props: { input: ChatInput; options?: ChatSettingsProps; currentUser: CurrentUser; currentSession?: CurrentSession; mcpTokens?: Record<string, string>; usageLimit?: UsageLimit }): Promise<AgentRunResult> {
+    async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; mcpTokens?: Record<string, string>; usageLimit?: UsageLimit }): Promise<AgentRunResult> {
         try {
-            const { input, options, currentUser, currentSession, mcpTokens, usageLimit } = props || {}
+            const { input, options, actor, requestContext, mcpTokens, usageLimit } = props || {}
             const { chatId, message } = input || {}
 
             this.logger.debug(input, '[AGENT] Agent started')
 
             if (!this._loop?.nodes || !this._loop?.initialNode) throw new Error('[AGENT] Loop is missing')
             if (!message) throw new Error('[AGENT] Message is required')
-            if (!currentUser) throw new Error('[AGENT] CurrentUser is required')
+            if (!actor) throw new Error('[AGENT] actor is required')
 
             this.stopLoop = false
             this.stopRequested = false
@@ -245,8 +246,8 @@ export class Agent {
             this.userMessageId = undefined
             this.awaitingConfirmation = false
 
-            this.currentUser = currentUser
-            this.currentSession = currentSession
+            this.actor = await withProfile(actor)
+            this.requestContext = requestContext
             this.currentMessage = message
             this.chatOptions = options
             this.mcpTokens = mcpTokens ?? {}
@@ -261,7 +262,7 @@ export class Agent {
 
             if (usageLimit) {
                 try {
-                    await checkUsageLimit(usageLimit, currentUser)
+                    await checkUsageLimit(usageLimit, actor)
                 } catch (error: any) {
                     if (error instanceof UsageLimitError) return this.usageLimitResult(error, await this.saveBlockedMessage(chatId))
                     throw error
@@ -345,16 +346,16 @@ export class Agent {
         let chatData: ChatProps | undefined | null
 
         if (chatId) {
-            const data = await getChatById({ id: chatId, currentUser: this.currentUser })
+            const data = await getChatById({ id: chatId, actor: this.actor })
             chatData = data?._id ? data : undefined
         }
 
         if (!chatData) {
             this.logger.debug('[AGENT] Not existing chat found')
 
-            if (!this.currentUser) throw new Error('[AGENT] CurrentUser params is required')
+            if (!this.actor) throw new Error('[AGENT] ActorLike params is required')
 
-            this.currentChat = await Agent.createChatSession(this.currentUser, this._loop)
+            this.currentChat = await Agent.createChatSession(this.actor, this._loop)
             this.currentChat.settings?.setExecutionMode(this.executionMode)
         } else {
             this.logger.debug('[AGENT] Existing chat found')
@@ -381,7 +382,7 @@ export class Agent {
         this.model = resolveModel({
             run: toModelRef({ provider: this.chatOptions?.modelProvider, model: this.chatOptions?.modelName }),
             chat: toModelRef({ provider: this.currentChat.settings?.modelProvider, model: this.currentChat.settings?.modelName }),
-            user: toModelRef(this.currentUser?.preferences?.defaultModel),
+            user: toModelRef(this.actor?.profile?.preferences?.defaultModel),
             agent: this.fallbackModel,
         })
 
@@ -416,8 +417,8 @@ export class Agent {
         const context: InputGuardContext = {
             message: this.currentMessage,
             chat: ctx.chat,
-            currentUser: ctx.currentUser,
-            currentSession: ctx.currentSession,
+            actor: ctx.actor,
+            requestContext: ctx.requestContext,
             skillParams: ctx.skillParams,
             logger: ctx.logger,
         }
@@ -541,14 +542,14 @@ export class Agent {
     }
 
     private async reportFailure (error: unknown, details: Record<string, unknown> = {}): Promise<void> {
-        await reportError(error as Error, { source: 'agent', chatId: this.currentChat?._id?.toString(), userId: this.currentUser?.userId, ...details })
+        await reportError(error as Error, { source: 'agent', chatId: this.currentChat?._id?.toString(), userId: this.actor?.userId, ...details })
     }
 
     private async saveBlockedMessage (chatId?: string): Promise<Chat | undefined> {
         if (!chatId) return undefined
 
         try {
-            const data = await getChatById({ id: chatId, currentUser: this.currentUser })
+            const data = await getChatById({ id: chatId, actor: this.actor })
             if (!data?._id) return undefined
 
             this.currentChat = Chat.fromJSON(data)
@@ -592,13 +593,13 @@ export class Agent {
         const chatId = this.currentChat._id?.toString()
         if (!chatId) return
 
-        const { items: taskDocs } = await listAgentTasksByChat({ chatId, currentUser: this.currentUser })
+        const { items: taskDocs } = await listAgentTasksByChat({ chatId, actor: this.actor })
         const tasks = taskDocs.map(doc => AgentTask.fromJSON(doc)).reverse()
 
         const activeTaskId = this.currentChat.state?.activeTaskId
 
         if (activeTaskId && !tasks.some(task => task.id === activeTaskId)) {
-            const data = await getAgentTaskById({ id: activeTaskId, currentUser: this.currentUser })
+            const data = await getAgentTaskById({ id: activeTaskId, actor: this.actor })
             if (data) tasks.push(AgentTask.fromJSON(data))
         }
 
@@ -619,7 +620,7 @@ export class Agent {
     private async hydrateTask (task: AgentTask): Promise<void> {
         if (task.hydrated) return
 
-        const { items } = await listAgentActionsByTask({ taskId: task.id, currentUser: this.currentUser })
+        const { items } = await listAgentActionsByTask({ taskId: task.id, actor: this.actor })
         const actions = items.map(doc => AgentAction.fromJSON(doc))
 
         for (const action of actions) this.snapshots.set(`action:${action.id}`, this.fingerprint(action))
@@ -635,9 +636,9 @@ export class Agent {
         if (previous === current) return
 
         if (previous === undefined) {
-            await createAgentTask({ payload: task.toJSON(), currentUser: this.currentUser })
+            await createAgentTask({ payload: task.toJSON(), actor: this.actor })
         } else {
-            await updateAgentTask({ id: task.id, payload: task.toJSON(), currentUser: this.currentUser })
+            await updateAgentTask({ id: task.id, payload: task.toJSON(), actor: this.actor })
         }
 
         this.snapshots.set(key, current)
@@ -651,9 +652,9 @@ export class Agent {
         if (previous === current) return
 
         if (previous === undefined) {
-            await createAgentAction({ payload: action.toJSON(), currentUser: this.currentUser })
+            await createAgentAction({ payload: action.toJSON(), actor: this.actor })
         } else {
-            await updateAgentAction({ id: action.id, payload: action.toJSON(), currentUser: this.currentUser })
+            await updateAgentAction({ id: action.id, payload: action.toJSON(), actor: this.actor })
         }
 
         this.snapshots.set(key, current)
@@ -689,7 +690,7 @@ export class Agent {
                     iteration: trace.iteration ?? this.iteration,
                     durationMs: trace.durationMs,
                 })),
-                currentUser: this.currentUser,
+                actor: this.actor,
             })
         } catch (error: any) {
             this.logger.error({ error: error?.message ?? error }, '[AGENT] Failed to persist traces')
@@ -709,7 +710,7 @@ export class Agent {
     }
 
     private async listMcps (): Promise<void> {
-        if (!this.currentUser) return
+        if (!this.actor) return
 
         const internals = [...this._internalMcps]
 
@@ -723,7 +724,7 @@ export class Agent {
         this._mcps = internals.map(mcp => this.toInternalEntry(mcp))
 
         try {
-            const response = await listAllMcpServersByUser({ currentUser: this.currentUser })
+            const response = await listAllMcpServersByUser({ actor: this.actor })
             const reserved = new Set(internals.map(mcp => mcp.name))
             const stored = response.items.filter(props => {
                 if (!reserved.has(props.name as string)) return true
@@ -767,7 +768,7 @@ export class Agent {
 
         const own = this.mcpTokens[mcp.name]
         const token = own || (this.executionMode === 'autonomous' ? mcp.autonomousToken : undefined)
-        const userId = this.currentUser?.userId
+        const userId = this.actor?.userId
         if (!token || !userId) return undefined
 
         for (const [name, value] of Object.entries(headers)) headers[name] = value.split(TOKEN_PLACEHOLDER).join(token)
@@ -865,7 +866,7 @@ export class Agent {
 
         if (entry.server.latest?.hash !== live.hash) {
             try {
-                const data = await verifyMcpServerConnection({ id: entry.id, currentUser: this.currentUser })
+                const data = await verifyMcpServerConnection({ id: entry.id, actor: this.actor })
                 this.refreshMcpServer(entry, data)
             } catch (error: any) {
                 this.logger.error({ error: error?.message ?? error, mcpServer: entry.name }, '[AGENT] Failed to verify MCP server')
@@ -971,7 +972,7 @@ export class Agent {
 
     private async decideMcp (entry: McpEntry, decision: 'approve' | 'block', manifestHash?: string): Promise<boolean> {
         try {
-            const data = await decideMcpServerTrust({ id: entry.id, decision, manifestHash, currentUser: this.currentUser })
+            const data = await decideMcpServerTrust({ id: entry.id, decision, manifestHash, actor: this.actor })
             this.refreshMcpServer(entry, data)
             return true
         } catch (error: any) {
@@ -1041,7 +1042,7 @@ export class Agent {
 
         this.logger.debug('[AGENT] Updating chat...')
 
-        await updateChat({ id, payload, unset, currentUser: this.currentUser })
+        await updateChat({ id, payload, unset, actor: this.actor })
 
         this.snapshots.set(key, current)
     }
@@ -1050,7 +1051,7 @@ export class Agent {
         const chatId = this.currentChat?._id?.toString()
         if (!chatId) return
 
-        const data = await getChatById({ id: chatId, select: { state: 1 }, currentUser: this.currentUser })
+        const data = await getChatById({ id: chatId, select: { state: 1 }, actor: this.actor })
 
         if (data?.state?.stopRequested) this.stopRequested = true
     }
@@ -1078,7 +1079,7 @@ export class Agent {
                 break
             }
 
-            if (iterations > 0 && this.stopOnUsageLimit && this.usageLimit) await checkUsageLimit(this.usageLimit, this.currentUser!)
+            if (iterations > 0 && this.stopOnUsageLimit && this.usageLimit) await checkUsageLimit(this.usageLimit, this.actor!)
 
             iterations++
             this.iteration = iterations
@@ -1188,14 +1189,14 @@ export class Agent {
 
     private get baseParams () {
         return {
-            currentUser: this.currentUser!,
+            actor: this.actor!,
             sessionId: this.currentChat._id?.toString() ?? '',
             answerId: this.answerId,
         }
     }
 
     private getWorkspace (): AgentWorkspace {
-        this.workspace ??= new AgentWorkspace(this.currentChat._id!.toString(), this.currentUser!, this.answerId)
+        this.workspace ??= new AgentWorkspace(this.currentChat._id!.toString(), this.actor!, this.answerId)
         return this.workspace
     }
 
@@ -1234,8 +1235,8 @@ export class Agent {
             chat: this.currentChat,
             chatOptions: this.chatOptions,
             thinkingEffort: this.thinkingEffort,
-            currentUser: this.currentUser!,
-            currentSession: this.currentSession,
+            actor: this.actor!,
+            requestContext: this.requestContext,
             currentMessage: this.currentMessage,
             answerId: this.answerId,
             get tools () {
@@ -1248,8 +1249,8 @@ export class Agent {
                 sessionId,
                 answerId: this.answerId,
                 userMessage: this.currentMessage,
-                currentUser: this.currentUser,
-                currentSession: this.currentSession,
+                actor: this.actor,
+                requestContext: this.requestContext,
                 chat: this.currentChat,
             },
             logger: this.logger,

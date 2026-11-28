@@ -1,6 +1,6 @@
 import { Agent, AgentLoop, AgentStatus, Harness, RunContext } from 'openloops/core'
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { fastResponder } from 'openloops/loops'
 
 /**
@@ -45,12 +45,12 @@ export class EchoLoop extends AgentLoop {
  */
 async function runCustomLoop () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
-    if (!currentUser) throw new Error('[Demo] current user is not defined')
+    if (!actor) throw new Error('[Demo] current user is not defined')
 
     const agent = new Agent({ loop: new EchoLoop() })
-    const result = await agent.run({ input: { message: 'hi, how are you?' }, currentUser })
+    const result = await agent.run({ input: { message: 'hi, how are you?' }, actor })
 
     logger.info(result.data?.lastAnswer, '[Demo] Result')
 }

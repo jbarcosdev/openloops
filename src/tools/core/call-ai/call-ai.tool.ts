@@ -35,7 +35,7 @@ export const callAiTool = new Tool({
         required: ['instructions', 'input_data'],
     },
     handler: async (params: Params): Promise<Output> => {
-        const { payload, currentUser, sessionId, answerId } = params
+        const { payload, actor, sessionId, answerId } = params
         const { instructions, input_data } = payload
 
         if (!instructions) throw new Error('[call_ai_tool] Param instructions is required')
@@ -48,7 +48,7 @@ export const callAiTool = new Tool({
             contextInjection: {
                 systemPrompt: instructions,
             },
-            currentUser: currentUser,
+            actor: actor,
         })
 
         return { data: result }

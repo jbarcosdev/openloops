@@ -24,15 +24,15 @@ export class ListChatsByUserUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { options, executionMode, search, select, currentUser } = params
+		const { options, executionMode, search, select, actor } = params
 		const { page = 1, limit: pageSize = 10 } = options || {}
 
 		const term = escapeRegex(search?.trim())
 
 		const result = await this.chatRepository._.findManyPaginated({
-			scope: params.scope ?? Scope.canView(currentUser),
+			scope: params.scope ?? Scope.canView(actor),
 			where: { 
-				ownerId: new ObjectId(currentUser?.userId),
+				ownerId: new ObjectId(actor?.userId),
 				...(executionMode === 'autonomous' ? { 'settings.executionMode': 'autonomous' } : {}),
 				...(executionMode === 'interactive' ? { 'settings.executionMode': { $ne: 'autonomous' } } : {}),
 				...(term ? { $or: [{ title: { $regex: term, $options: 'i' } }, { 'messages.content': { $regex: term, $options: 'i' } }] } : {}),

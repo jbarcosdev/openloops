@@ -15,11 +15,11 @@ export class CreateAgentTracesUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, currentUser } = params
+		const { payload, actor } = params
 
 		const entries = (payload ?? []).map(props => AgentTraceEntry.fromJSON({ ...props }))
 
-		const insertedCount = await this.agentTraceRepository.createMany(entries, params.scope ?? Scope.canEdit(currentUser)) ?? 0
+		const insertedCount = await this.agentTraceRepository.createMany(entries, params.scope ?? Scope.canEdit(actor)) ?? 0
 
 		return { insertedCount }
 	}

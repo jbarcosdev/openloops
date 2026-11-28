@@ -1,7 +1,7 @@
 import { extractJSON } from '@common/helpers'
 import { LLMClient } from '@clients/llm/llm-client'
 import { LLMMessage, LLMToolDefinition, ThinkingEffort } from '@clients/llm/llm-types'
-import { CurrentUser, CurrentSession, Logger } from 'nanosaas/common'
+import { ActorLike, RequestContext, Logger } from 'nanosaas/common'
 import type { Chat } from '@services/chats/entities/chat.entity'
 import { buildRuntimeContext } from './runtime-context'
 import { SkillMode, DEFAULT_SKILL_MODE, buildModeCall, readModeResponse } from './call-modes'
@@ -36,8 +36,8 @@ export interface SkillRunOptions<TInput = Record<string, any>> {
     sessionId: string
     answerId: string
     userMessage?: string // cuando es una skill tipo extracción o planner no tiene userMessage
-    currentUser?: CurrentUser
-    currentSession?: CurrentSession
+    actor?: ActorLike
+    requestContext?: RequestContext
     contextInjection?: Record<string, any>
     input?: TInput
     chat?: Chat
@@ -85,7 +85,7 @@ export class Skill<TResponse = Record<string, any>> {
     }
 
     async run (options: SkillRunOptions): Promise<TResponse & { responseId: string, costInUsd: number, opening?: string, callInfo: SkillCallInfo }> {
-        const { provider, modelName, sessionId, answerId, userMessage, currentUser, currentSession, contextInjection = {}, input = {}, chat, history = [], chatHistory = [], tools, mode = this.mode, thinking = this.thinking } = options
+        const { provider, modelName, sessionId, answerId, userMessage, actor, requestContext, contextInjection = {}, input = {}, chat, history = [], chatHistory = [], tools, mode = this.mode, thinking = this.thinking } = options
 
         const misplaced = RESERVED_CONTEXT_KEYS.filter(key => key in contextInjection)
         if (misplaced.length) throw new Error(`[SKILL:${this.name}] ${misplaced.join(', ')} must be passed as run options, not inside contextInjection`)
@@ -95,7 +95,7 @@ export class Skill<TResponse = Record<string, any>> {
             const llmClient = new LLMClient()
 
             const context = {
-                ...buildRuntimeContext({ currentUser, currentSession, chat }),
+                ...buildRuntimeContext({ actor, requestContext, chat }),
                 ...contextInjection,
             }
 
@@ -122,7 +122,7 @@ export class Skill<TResponse = Record<string, any>> {
                 sessionId,
                 answerId,
                 origin: this.name,
-                currentUser,
+                actor,
                 messages: call.messages,
                 tools: call.tools,
                 toolChoice: call.toolChoice,

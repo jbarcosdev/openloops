@@ -12,7 +12,7 @@ function build (tools: Tool[], workspace = new MemoryWorkspace(), options?: Cons
         searchTools: async () => [],
         searchEnabled: () => false,
         isGated,
-        baseParams: { answerId: new ObjectId().toString(), sessionId: 's', currentUser: undefined as any },
+        baseParams: { answerId: new ObjectId().toString(), sessionId: 's', actor: undefined as any },
         logger,
     }, options)
     const task = newTask()

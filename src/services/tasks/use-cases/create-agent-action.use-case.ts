@@ -15,13 +15,13 @@ export class CreateAgentActionUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, currentUser } = params
+		const { payload, actor } = params
 
 		if (!payload?.taskId || !payload?.chatId) throw new Error('chatId and taskId are required to create an action')
 
 		const action = AgentAction.fromJSON({ ...payload })
 
-		const result = await this.agentActionRepository.create(action, params.scope ?? Scope.canEdit(currentUser))
+		const result = await this.agentActionRepository.create(action, params.scope ?? Scope.canEdit(actor))
 
 		return result.toJSON()
 	}

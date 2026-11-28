@@ -1,19 +1,19 @@
 import { Logger } from 'openloops/common'
 import { deleteUser } from 'openloops/users'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 
 /**
  * Deletes the account of a user without removing it from the database. The reason is optional.
  */
 async function softDeleteUser () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
     
 
     const result = await deleteUser({
         id: '6ab56894eb20887d1ef7942c',
         accountDeletionReason: 'Just a demo', // optional
-        currentUser,
+        actor,
     })
 
     logger.info(result, '[Demo] Deleted user')
@@ -24,14 +24,14 @@ async function softDeleteUser () {
  */
 async function hardDeleteUser () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
     
 
     const result = await deleteUser({
         id: '6ab56894eb20887d1ef7942c',
         accountDeletionReason: 'Just a demo', // optional
         hardDelete: true, // only admins can perfomr this action
-        currentUser,
+        actor,
     })
 
     logger.info('[Demo] User removed from DB')

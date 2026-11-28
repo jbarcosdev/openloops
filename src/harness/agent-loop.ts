@@ -1,4 +1,4 @@
-import { CurrentUser, CurrentSession, Logger } from 'nanosaas/common'
+import { ActorLike, RequestContext, Logger } from 'nanosaas/common'
 import { Chat } from '@services/chats/entities/chat.entity'
 import { ChatSettingsProps, ExecutionMode } from '@services/chats/entities/chat-settings.entity'
 import { AgentTask } from '@services/tasks/entities/agent-task.entity'
@@ -18,13 +18,13 @@ export interface RunContext {
     chat: Chat
     chatOptions?: ChatSettingsProps
     thinkingEffort?: SelectableThinkingEffort
-    currentUser: CurrentUser
-    currentSession?: CurrentSession
+    actor: ActorLike
+    requestContext?: RequestContext
     currentMessage: string
     answerId: string
     tools: Tool[]
     baseParams: BaseParams
-    skillParams: Pick<SkillRunOptions, 'provider' | 'modelName' | 'sessionId' | 'answerId' | 'userMessage' | 'currentUser' | 'currentSession' | 'chat'>
+    skillParams: Pick<SkillRunOptions, 'provider' | 'modelName' | 'sessionId' | 'answerId' | 'userMessage' | 'actor' | 'requestContext' | 'chat'>
     logger: Logger
 }
 

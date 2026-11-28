@@ -1,6 +1,6 @@
 import { Agent, UsageLimit } from 'openloops/core'
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { AgiLoop } from 'openloops/loops'
 
 /**
@@ -14,9 +14,9 @@ const PAID_LIMIT: UsageLimit = { maxCostUsd: 1, period: 'month' }
 
 async function runAgentWithUsageLimit () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
-    if (!currentUser) throw new Error('[Demo] current user is not defined')
+    if (!actor) throw new Error('[Demo] current user is not defined')
 
     const isPaying = false
     const agent = new Agent({ loop: new AgiLoop() })
@@ -31,7 +31,7 @@ async function runAgentWithUsageLimit () {
      */
     const result = await agent.run({
         input: { message: 'hi, how are you?' },
-        currentUser,
+        actor,
         usageLimit: isPaying ? PAID_LIMIT : FREE_LIMIT,
     })
 

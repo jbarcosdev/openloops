@@ -15,11 +15,11 @@ export class CreateChatUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, currentUser } = params
+		const { payload, actor } = params
 
 		const chat = Chat.fromJSON({ ...payload })
 
-		const result = await this.chatRepository.create(chat, params.scope ?? Scope.canEdit(currentUser))
+		const result = await this.chatRepository.create(chat, params.scope ?? Scope.canEdit(actor))
 
 		return result.toJSON()
 	}

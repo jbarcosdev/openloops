@@ -9,7 +9,7 @@ describe('the thinking effort of a run', () => {
         new Agent({ loop: new AgiLoop() }).run({
             input: { message, ...(chatId ? { chatId } : {}) },
             ...(thinkingEffort ? { options: { thinkingEffort: thinkingEffort as never } } : {}),
-            currentUser: env.user,
+            actor: env.user,
         }) as Promise<{ data: any, error?: string }>
 
     it('uses the effort of the reasoning engine when none is sent, and saves nothing in the chat', async () => {
@@ -46,7 +46,7 @@ describe('the thinking effort of a run', () => {
     })
 
     it.each([['off'], ['max'], ['HIGH'], ['']])('rejects the value "%s" before calling the model', async value => {
-        const result = await new Agent({ loop: new AgiLoop() }).run({ input: { message: 'hello' }, options: { thinkingEffort: value as never }, currentUser: env.user }) as { error?: string }
+        const result = await new Agent({ loop: new AgiLoop() }).run({ input: { message: 'hello' }, options: { thinkingEffort: value as never }, actor: env.user }) as { error?: string }
 
         expect(result.error).toMatch(/thinkingEffort must be one of low, medium, high/)
         expect(env.llm.calls).toHaveLength(0)

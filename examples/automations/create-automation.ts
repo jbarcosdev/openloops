@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { createAutomation } from 'openloops/automations'
 
 /**
@@ -9,7 +9,7 @@ import { createAutomation } from 'openloops/automations'
  */
 async function createSchedule () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await createAutomation({
         payload: {
@@ -24,7 +24,7 @@ async function createSchedule () {
             modelProvider: 'anthropic',
             modelName: 'claude-haiku-5-5',
         },
-        currentUser,
+        actor,
     })
 
     logger.info({ id: result._id, nextRunAt: result.triggers?.schedule?.nextRunAt }, '[Demo] Created automation')

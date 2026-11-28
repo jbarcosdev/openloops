@@ -20,13 +20,13 @@ export class UpdateMcpServerUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, id, currentUser } = params
+		const { payload, id, actor } = params
 
 		if (!payload || Object.keys(payload).length === 0) {
 			throw new Error('Payload is required for updating Mcp Server')
 		}
 
-		const scope = params.scope ?? Scope.canEdit(currentUser)
+		const scope = params.scope ?? Scope.canEdit(actor)
 		const existing = await this.mcpServerRepository.findById(id, scope)
 
 		if (!existing) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
@@ -49,7 +49,7 @@ export class UpdateMcpServerUseCase extends BaseUseCase<Params, Output> {
 		if (!result) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 
 		if (endpointChanged || headersChanged) {
-			return await this.verifyConnection.execute({ id, currentUser })
+			return await this.verifyConnection.execute({ id, actor })
 		}
 
 		return result

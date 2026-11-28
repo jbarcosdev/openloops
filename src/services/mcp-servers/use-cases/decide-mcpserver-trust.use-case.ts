@@ -17,8 +17,8 @@ export class DecideMcpServerTrustUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, decision, manifestHash, currentUser } = params
-		const scope = params.scope ?? Scope.canEdit(currentUser)
+		const { id, decision, manifestHash, actor } = params
+		const scope = params.scope ?? Scope.canEdit(actor)
 
 		if (decision === 'approve' && !manifestHash) {
 			throw new Error('The reviewed manifest hash is required to approve a Mcp Server')

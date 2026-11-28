@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { deleteMcpServer } from 'openloops/mcps'
 
 /**
@@ -7,11 +7,11 @@ import { deleteMcpServer } from 'openloops/mcps'
  */
 async function softDeleteMcp () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await deleteMcpServer({
         id: '6ab59c88d3ea4199c9b7ba09',
-        currentUser,
+        actor,
     })
 
     logger.info(result, '[Demo] Deleted mcp result')
@@ -22,12 +22,12 @@ async function softDeleteMcp () {
  */
 async function hardDeleteMcp () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await deleteMcpServer({
         id: '6ab59c88d3ea4199c9b7ba09',
         hardDelete: true, // only admins can perfomr this action
-        currentUser,
+        actor,
     })
 
     logger.info(result, '[Demo] Deleted mcp result')

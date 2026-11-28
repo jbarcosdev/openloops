@@ -1,6 +1,6 @@
 import { Agent } from 'openloops/core'
 import { Logger, runWithConfigs, SecretManager } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { AgiLoop } from 'openloops/loops'
 
 /**
@@ -24,13 +24,13 @@ const agents: Record<string, Record<string, string>> = {
 
 async function handleRequest (agentName: string, userId: string, message: string) {
     return runWithConfigs(agents[agentName], async () => {
-        const currentUser = await CurrentUser.asyncFromDB(userId)
+        const actor = await ActorLike.asyncFromDB(userId)
 
-        if (!currentUser) throw new Error('[Demo] current user is not defined')
+        if (!actor) throw new Error('[Demo] current user is not defined')
 
         const agent = new Agent({ loop: new AgiLoop() })
 
-        return agent.run({ input: { message }, currentUser })
+        return agent.run({ input: { message }, actor })
     })
 }
 

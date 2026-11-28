@@ -39,7 +39,7 @@ describe('running automations', () => {
     const createAutomationFixture = async (recurrence: any = { type: 'daily', time: '08:00' }) => {
         const data = await new CreateAutomationUseCase().execute({
             payload: { name: 'Report', instructions: 'Summarize', triggers: { schedule: { recurrence, timezone: 'UTC' } }, modelProvider: 'anthropic', modelName: 'claude-haiku-5-5' } as any,
-            currentUser: user,
+            actor: user,
         })
         id = String(data._id)
         return data
@@ -103,7 +103,7 @@ describe('running automations', () => {
         })
 
         it('does not take an automation that is off', async () => {
-            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { schedule: { enabled: false } } }, currentUser: user })
+            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { schedule: { enabled: false } } }, actor: user })
 
             expect((await claim('w1', new Date('2026-10-14T09:00:00Z'))).claimed).toHaveLength(0)
         })
@@ -153,7 +153,7 @@ describe('running automations', () => {
 
         it('does not turn on again an automation that the user turned off while it was running', async () => {
             const data = await claim('w1', new Date('2026-10-14T08:00:00Z'))
-            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { schedule: { enabled: false } } }, currentUser: user })
+            await new UpdateAutomationUseCase().execute({ id, payload: { triggers: { schedule: { enabled: false } } }, actor: user })
             await finish(data.claimed[0].run._id, 'w1', 'completed', new Date('2026-10-14T08:03:00Z'))
 
             expect(schedule().enabled).toBe(false)
@@ -295,7 +295,7 @@ describe('running automations', () => {
     })
 
     describe('running by hand', () => {
-        const start = (now: Date, worker = 'w1') => new StartAutomationRunUseCase().execute({ automationId: id, workerId: worker, now, leaseMs: LEASE, currentUser: user })
+        const start = (now: Date, worker = 'w1') => new StartAutomationRunUseCase().execute({ automationId: id, workerId: worker, now, leaseMs: LEASE, actor: user })
 
         it('runs at once without moving the next run', async () => {
             const before = at(schedule().nextRunAt)
@@ -324,7 +324,7 @@ describe('running automations', () => {
         })
 
         it('fails for an automation that does not exist', async () => {
-            await expect(new StartAutomationRunUseCase().execute({ automationId: new ObjectId().toHexString(), workerId: 'w1', currentUser: user })).rejects.toMatchObject({ statusCode: 404 })
+            await expect(new StartAutomationRunUseCase().execute({ automationId: new ObjectId().toHexString(), workerId: 'w1', actor: user })).rejects.toMatchObject({ statusCode: 404 })
         })
     })
 

@@ -1,4 +1,4 @@
-import type { CurrentUser } from 'nanosaas/common'
+import type { ActorLike } from 'nanosaas/common'
 
 export interface LLMToolCall {
     id: string
@@ -57,7 +57,7 @@ export interface LLMChatParams {
     origin: string
     sessionId: string
     answerId: string
-    currentUser?: CurrentUser
+    actor?: ActorLike
     messages: LLMMessage[]
     tools?: LLMToolDefinition[]
     toolChoice?: LLMToolChoice

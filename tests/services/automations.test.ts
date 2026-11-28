@@ -31,11 +31,11 @@ const valid = (extra: Record<string, any> = {}) => ({
     ...extra,
 })
 
-const create = (payload: Record<string, any> = valid(), currentUser = user) =>
-    new CreateAutomationUseCase().execute({ payload, currentUser })
+const create = (payload: Record<string, any> = valid(), actor = user) =>
+    new CreateAutomationUseCase().execute({ payload, actor })
 
-const update = (id: string, payload: Record<string, any>, currentUser = user) =>
-    new UpdateAutomationUseCase().execute({ id, payload, currentUser })
+const update = (id: string, payload: Record<string, any>, actor = user) =>
+    new UpdateAutomationUseCase().execute({ id, payload, actor })
 
 describe('automations', () => {
     beforeEach(() => {
@@ -93,7 +93,7 @@ describe('automations', () => {
         })
 
         it('needs a user', async () => {
-            await expect(new CreateAutomationUseCase().execute({ payload: valid() as any })).rejects.toThrow(/CurrentUser/)
+            await expect(new CreateAutomationUseCase().execute({ payload: valid() as any })).rejects.toThrow(/actor/)
         })
 
         it('keeps the model chosen for the automation', async () => {
@@ -307,8 +307,8 @@ describe('automations', () => {
             const automation = await create()
             const get = new GetAutomationByIdUseCase()
 
-            expect((await get.execute({ id: String(automation._id), currentUser: user }))?.name).toBe('Morning report')
-            expect((await get.execute({ id: new ObjectId().toHexString(), currentUser: user }))).toBeNull()
+            expect((await get.execute({ id: String(automation._id), actor: user }))?.name).toBe('Morning report')
+            expect((await get.execute({ id: new ObjectId().toHexString(), actor: user }))).toBeNull()
         })
 
         it('lists the automations of the user, newest first, with pagination', async () => {
@@ -319,8 +319,8 @@ describe('automations', () => {
             await create(valid({ name: 'someone else' }), { userId: new ObjectId().toHexString(), isAdmin: () => false })
 
             const list = new ListAutomationsByUserUseCase()
-            const first = await list.execute({ currentUser: user, options: { page: 1, limit: 2 } })
-            const second = await list.execute({ currentUser: user, options: { page: 2, limit: 2 } })
+            const first = await list.execute({ actor: user, options: { page: 1, limit: 2 } })
+            const second = await list.execute({ actor: user, options: { page: 2, limit: 2 } })
 
             expect(first.items.map(automation => automation.name)).toEqual(['c', 'b'])
             expect(second.items.map(automation => automation.name)).toEqual(['a'])
@@ -332,21 +332,21 @@ describe('automations', () => {
             const automation = await create()
             const remove = new DeleteAutomationUseCase()
 
-            await remove.execute({ id: String(automation._id), currentUser: user })
+            await remove.execute({ id: String(automation._id), actor: user })
 
             expect(stored().deletedAt).toBeInstanceOf(Date)
             expect(stored().triggers.schedule.nextRunAt).toBeUndefined()
-            expect((await new ListAutomationsByUserUseCase().execute({ currentUser: user })).items).toHaveLength(0)
+            expect((await new ListAutomationsByUserUseCase().execute({ actor: user })).items).toHaveLength(0)
         })
 
         it('only lets an admin delete it for good', async () => {
             const automation = await create()
             const remove = new DeleteAutomationUseCase()
 
-            await expect(remove.execute({ id: String(automation._id), hardDelete: true, currentUser: user })).rejects.toBeDefined()
+            await expect(remove.execute({ id: String(automation._id), hardDelete: true, actor: user })).rejects.toBeDefined()
             expect(automations().docs).toHaveLength(1)
 
-            await remove.execute({ id: String(automation._id), hardDelete: true, currentUser: admin })
+            await remove.execute({ id: String(automation._id), hardDelete: true, actor: admin })
             expect(automations().docs).toHaveLength(0)
         })
     })
@@ -384,7 +384,7 @@ describe('automations', () => {
 
         it('lists the runs of an automation, newest first', async () => {
             const { automationId } = await seed()
-            const { items: data } = await new ListAutomationRunsByAutomationUseCase().execute({ automationId: String(automationId), currentUser: user })
+            const { items: data } = await new ListAutomationRunsByAutomationUseCase().execute({ automationId: String(automationId), actor: user })
 
             expect(data.map(run => run.status)).toEqual(['failed', 'completed'])
         })
@@ -393,20 +393,20 @@ describe('automations', () => {
             const { automationId } = await seed()
             const list = new ListAutomationRunsByAutomationUseCase()
 
-            expect((await list.execute({ automationId: String(automationId), status: 'failed', currentUser: user })).items.map(run => run.status)).toEqual(['failed'])
-            expect((await list.execute({ automationId: String(automationId), status: 'paused', currentUser: user })).items).toHaveLength(0)
+            expect((await list.execute({ automationId: String(automationId), status: 'failed', actor: user })).items.map(run => run.status)).toEqual(['failed'])
+            expect((await list.execute({ automationId: String(automationId), status: 'paused', actor: user })).items).toHaveLength(0)
         })
 
         it('lists the runs of a user and can filter by status', async () => {
             await seed()
             const list = new ListAutomationRunsByUserUseCase()
 
-            expect((await list.execute({ currentUser: user })).items.map(run => run.status)).toEqual(['paused', 'failed', 'completed'])
-            expect((await list.execute({ currentUser: user, status: 'paused' })).items).toHaveLength(1)
+            expect((await list.execute({ actor: user })).items.map(run => run.status)).toEqual(['paused', 'failed', 'completed'])
+            expect((await list.execute({ actor: user, status: 'paused' })).items).toHaveLength(1)
         })
 
         it('needs a user and an automation', async () => {
-            await expect(new ListAutomationRunsByUserUseCase().execute({})).rejects.toThrow(/CurrentUser/)
+            await expect(new ListAutomationRunsByUserUseCase().execute({})).rejects.toThrow(/actor/)
             await expect(new ListAutomationRunsByAutomationUseCase().execute({ automationId: '' })).rejects.toThrow(/automationId/)
         })
     })

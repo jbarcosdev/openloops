@@ -15,8 +15,8 @@ export class GetInternalMcpByIdUseCase extends BaseUseCase<Params, Output> {
     }
 
     async execute (params: Params): Promise<Output> {
-        const { id, currentUser } = params
+        const { id, actor } = params
 
-        return await this.mcpServerRepository.findInternalById(id, params.scope ?? Scope.asAdmin(currentUser))
+        return await this.mcpServerRepository.findInternalById(id, params.scope ?? Scope.asAdmin(actor))
     }
 }

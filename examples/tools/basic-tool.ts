@@ -30,7 +30,7 @@ export const greetUserTool = new Tool({
     handler: async (params: Params): Promise<Output> => {
         if (!params) throw new Error('[greet_user] params is required')
 
-        const { currentUser, sessionId, answerId, firstName } = params
+        const { actor, sessionId, answerId, firstName } = params
 
         const greeting = `Hi ${firstName}`
         return { data: { greeting } }

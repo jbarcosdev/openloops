@@ -20,14 +20,14 @@ export class ListAutomationRunsByUserUseCase extends BaseUseCase<Params, Output>
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { status, options, currentUser } = params
+		const { status, options, actor } = params
 
-		if (!currentUser?.userId) throw new Error('CurrentUser is required to list the runs of the automations')
+		if (!actor?.userId) throw new Error('actor is required to list the runs of the automations')
 
 		const { page = 1, limit = 10, sortBy = { createdAt: -1 } } = options || {}
 		const result = await this.automationRunRepository._.findManyPaginated({
-			scope: params.scope ?? Scope.canView(currentUser),
-			where: { ownerId: new ObjectId(currentUser.userId), ...(status ? { status } : {}) },
+			scope: params.scope ?? Scope.canView(actor),
+			where: { ownerId: new ObjectId(actor.userId), ...(status ? { status } : {}) },
 			options: { page, limit, sortBy },
 		})
 

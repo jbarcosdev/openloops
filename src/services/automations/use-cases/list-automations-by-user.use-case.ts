@@ -19,14 +19,14 @@ export class ListAutomationsByUserUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { options, currentUser } = params
+		const { options, actor } = params
 
-		if (!currentUser?.userId) throw new Error('CurrentUser is required to list the automations')
+		if (!actor?.userId) throw new Error('actor is required to list the automations')
 
 		const { page = 1, limit = 10, sortBy = { createdAt: -1 } } = options || {}
 		const result = await this.automationRepository._.findManyPaginated({
-			scope: params.scope ?? Scope.canView(currentUser),
-			where: { ownerId: new ObjectId(currentUser.userId) },
+			scope: params.scope ?? Scope.canView(actor),
+			where: { ownerId: new ObjectId(actor.userId) },
 			options: { page, limit, sortBy },
 		})
 

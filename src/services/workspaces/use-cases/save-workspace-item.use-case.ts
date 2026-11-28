@@ -15,18 +15,18 @@ export class SaveWorkspaceItemUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, currentUser } = params
+		const { payload, actor } = params
 
 		if (!payload?.chatId) throw new Error('chatId is required to save a workspace item')
 		if (!payload?.name) throw new Error('name is required to save a workspace item')
-		if (!currentUser) this.throwError403()
+		if (!actor) this.throwError403()
 
-		const ownerId = BaseEntity.toObjectId(currentUser?.userId)
+		const ownerId = BaseEntity.toObjectId(actor?.userId)
 
 		const item = WorkspaceItem.fromJSON({ ...payload })
 		item.refreshSize()
 
-		const scope = params.scope ?? Scope.canEdit(currentUser)
+		const scope = params.scope ?? Scope.canEdit(actor)
 
 		const existing = await this.workspaceItemRepository.findByName(
 			{ ownerId, chatId: item.chatId!, taskId: item.taskId, name: item.name! },

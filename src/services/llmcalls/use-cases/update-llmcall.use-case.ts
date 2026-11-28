@@ -16,7 +16,7 @@ export class UpdateLLMCallUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { payload, id, currentUser } = params
+		const { payload, id, actor } = params
 
 		if (!payload || Object.keys(payload).length === 0) {
 			throw new Error('Payload is required for updating LLMCall')
@@ -26,7 +26,7 @@ export class UpdateLLMCallUseCase extends BaseUseCase<Params, Output> {
 
 		this.logger.info({ llmCallId: id }, '[LLMCalls] Updating LLMCall')
 
-		const result = await this.llmCallRepository.update(llmCall, params.scope ?? Scope.canEdit(currentUser))
+		const result = await this.llmCallRepository.update(llmCall, params.scope ?? Scope.canEdit(actor))
 
 		if (!result) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 

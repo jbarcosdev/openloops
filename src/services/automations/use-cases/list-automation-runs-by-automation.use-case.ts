@@ -21,12 +21,12 @@ export class ListAutomationRunsByAutomationUseCase extends BaseUseCase<Params, O
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { automationId, status, options, currentUser } = params
+		const { automationId, status, options, actor } = params
 		if (!automationId) throw new Error('Missing automationId')
 
 		const { page = 1, limit = 10, sortBy = { createdAt: -1 } } = options || {}
 		const result = await this.automationRunRepository._.findManyPaginated({
-			scope: params.scope ?? Scope.canView(currentUser),
+			scope: params.scope ?? Scope.canView(actor),
 			where: { automationId: new ObjectId(automationId), ...(status ? { status } : {}) },
 			options: { page, limit, sortBy },
 		})

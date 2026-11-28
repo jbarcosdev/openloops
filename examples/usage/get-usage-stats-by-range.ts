@@ -1,5 +1,5 @@
 import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { ActorLike } from 'openloops/base'
 import { getLLMUsageStats } from 'openloops/llmcalls'
 
 /**
@@ -7,7 +7,7 @@ import { getLLMUsageStats } from 'openloops/llmcalls'
  */
 async function getRangeStats () {
     const logger = new Logger()
-    const currentUser = await CurrentUser.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
 
     const result = await getLLMUsageStats({
         filters: {
@@ -17,7 +17,7 @@ async function getRangeStats () {
             provider: 'anthropic',
             model: 'claude-haiku-5-5',
         },
-        currentUser,
+        actor,
     })
 
     logger.info(result, '[Demo] Usage by month for one model')

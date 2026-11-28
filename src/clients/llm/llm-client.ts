@@ -6,7 +6,7 @@ import type {
     Context
 } from '@earendil-works/pi-ai'
 
-import { secretManager, CurrentUser, Logger } from 'nanosaas/common'
+import { secretManager, ActorLike, Logger } from 'nanosaas/common'
 import { numberSetting } from '@common/utils/number-setting'
 import { extractJSON } from '@common/helpers'
 import { createLLMCall } from '@services/llmcalls'
@@ -40,7 +40,7 @@ interface TracedCall {
     origin: string
     sessionId: string
     answerId: string
-    currentUser?: CurrentUser
+    actor?: ActorLike
     modelName: string
     provider: string
     temperature: number
@@ -76,7 +76,7 @@ export class LLMClient {
             origin,
             sessionId,
             answerId,
-            currentUser,
+            actor,
             messages,
             tools,
             toolChoice,
@@ -108,7 +108,7 @@ export class LLMClient {
         })
 
         const raw = await this.traced(
-            { origin, sessionId, answerId, currentUser, modelName, provider, temperature },
+            { origin, sessionId, answerId, actor, modelName, provider, temperature },
             context,
             () => this.withoutRejectedTemperature({ provider, model: modelName, thinking: Boolean(reasoning) }, send),
         )
@@ -125,14 +125,14 @@ export class LLMClient {
         return secretManager.get(name) || undefined
     }
 
-    private chooseModel (params: { provider?: string, modelName?: string, currentUser?: CurrentUser }) {
-        const { provider, modelName, currentUser } = params ?? {}
+    private chooseModel (params: { provider?: string, modelName?: string, actor?: ActorLike }) {
+        const { provider, modelName, actor } = params ?? {}
 
         if (Boolean(provider) !== Boolean(modelName)) throw new Error('[LLM Client] provider and modelName must be given together')
 
         return resolveModel({
             run: toModelRef({ provider, model: modelName }),
-            user: toModelRef(currentUser?.preferences?.defaultModel),
+            user: toModelRef(actor?.profile?.preferences?.defaultModel),
         })
     }
 
@@ -208,7 +208,7 @@ export class LLMClient {
     }
 
     private async traced (call: TracedCall, context: Context, run: () => Promise<AssistantMessage>): Promise<AssistantMessage> {
-        const { origin, sessionId, answerId, currentUser, modelName, provider, temperature } = call
+        const { origin, sessionId, answerId, actor, modelName, provider, temperature } = call
 
         this.logger.debug({
             origin,
@@ -222,10 +222,10 @@ export class LLMClient {
         const trace = this.langfuseEnabled ? this.langfuse!.trace({
             sessionId,
             name: origin,
-            userId: currentUser?.userId,
+            userId: actor?.userId,
             metadata: {
                 origin,
-                email: currentUser?.email,
+                email: actor?.profile?.email,
                 sessionId,
             },
         }) : undefined
@@ -259,7 +259,7 @@ export class LLMClient {
                 }
             }, '[LLM Service] Response')
 
-            await this.postResponse({ origin, sessionId, answerId, currentUser, response })
+            await this.postResponse({ origin, sessionId, answerId, actor, response })
 
             return response
         } catch (error) {
@@ -273,7 +273,7 @@ export class LLMClient {
     }
 
     private async postResponse (params: LLMPostResponseParams): Promise<any>  {
-        const { origin, sessionId, answerId, currentUser, response } = params ?? {}
+        const { origin, sessionId, answerId, actor, response } = params ?? {}
 
         await createLLMCall({
             payload: {
@@ -283,7 +283,7 @@ export class LLMClient {
                 response,
                 costInUsd: response?.usage?.cost?.total,
             },
-            currentUser
+            actor
         })
     }
 
@@ -322,6 +322,6 @@ export interface LLMPostResponseParams {
     origin: string
     sessionId: string
     answerId: string
-    currentUser?: CurrentUser
+    actor?: ActorLike
     response: AssistantMessage
 }

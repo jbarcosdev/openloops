@@ -23,20 +23,20 @@ export class ListAgentTracesByChatUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { chatId, taskId, answerId, options, currentUser } = params
+		const { chatId, taskId, answerId, options, actor } = params
 
 		if (!chatId) throw new Error('chatId is required')
-		if (!currentUser) this.throwError403()
+		if (!actor) this.throwError403()
 
 		const result = await this.agentTraceRepository.findByProps(
 			{
-				ownerId: BaseEntity.toObjectId(currentUser?.userId),
+				ownerId: BaseEntity.toObjectId(actor?.userId),
 				chatId: BaseEntity.toObjectId(chatId),
 				...(taskId ? { taskId: BaseEntity.toObjectId(taskId) } : {}),
 				...(answerId ? { answerId: BaseEntity.toObjectId(answerId) } : {}),
 			},
 			{ limit: DEFAULT_LIMIT, sortBy: { _id: 1 }, ...options },
-			params.scope ?? Scope.canView(currentUser),
+			params.scope ?? Scope.canView(actor),
 		)
 
 		return { items: result?.items ?? [], hasMore: result?.hasMore ?? false }

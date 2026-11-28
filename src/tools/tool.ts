@@ -1,6 +1,6 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { Tool as McpTool } from '@modelcontextprotocol/sdk/types.js'
-import { CurrentUser } from 'nanosaas/common'
+import { ActorLike } from 'nanosaas/common'
 import { numberSetting } from '@common/utils/number-setting'
 
 interface InputSchema {
@@ -15,7 +15,7 @@ interface Output {
 }
 
 export interface BaseParams {
-    currentUser: CurrentUser
+    actor: ActorLike
     sessionId: string
     answerId: string
 }
@@ -142,7 +142,7 @@ export class Tool {
             server: opts.namespace,
             notice: opts.internal ? undefined : externalToolNotice(opts.namespace),
             handler: async (params: any = {}) => {
-                const { currentUser, sessionId, answerId, ...args } = params
+                const { actor, sessionId, answerId, ...args } = params
                 const timeoutMs = numberSetting('MCP_TOOL_TIMEOUT_MS', DEFAULT_MCP_TOOL_TIMEOUT_MS)
                 let result: any
 

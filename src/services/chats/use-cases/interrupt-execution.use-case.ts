@@ -15,7 +15,7 @@ export class InterruptExecutionUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, currentUser } = params
+		const { id, actor } = params
 
 		if (!id) {
 			throw new Error('Id is required for updating Chat')
@@ -26,7 +26,7 @@ export class InterruptExecutionUseCase extends BaseUseCase<Params, Output> {
 		chat.state?.interruptExecution()
 
 		this.logger.debug(chat, '[AGENT] Interrupting execution...')
-		const result = await this.chatRepository.update(chat, params.scope ?? Scope.canEdit(currentUser))
+		const result = await this.chatRepository.update(chat, params.scope ?? Scope.canEdit(actor))
 
 		if (!result) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 

@@ -17,9 +17,9 @@ export class RevokeAutomationEventTokenUseCase extends BaseUseCase<Params, Outpu
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, token, currentUser } = params
+		const { id, token, actor } = params
 
-		const automation = await this.automationRepository.findById(id, params.scope ?? Scope.canManage(currentUser))
+		const automation = await this.automationRepository.findById(id, params.scope ?? Scope.canManage(actor))
 		if (!automation) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 
 		const claims = readEventToken(token, { ignoreExpiration: true })
@@ -27,7 +27,7 @@ export class RevokeAutomationEventTokenUseCase extends BaseUseCase<Params, Outpu
 
 		await revokeToken({
 			payload: { jti: claims.jti, audience: AUTOMATION_EVENT_AUDIENCE, subject: id, expiresAt: claims.expiresAt },
-			currentUser,
+			actor,
 		})
 
 		return { jti: claims.jti }

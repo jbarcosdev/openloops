@@ -17,7 +17,7 @@ describe('getChatById and the activity of a chat', () => {
             description: 'reads the chat the way a polling client does',
             handler: async () => {
                 const id = env.db.chats.all()[0]._id.toString()
-                during = await getChatById({ id, currentUser: env.user })
+                during = await getChatById({ id, actor: env.user })
                 return { ok: true }
             },
         })

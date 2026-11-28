@@ -73,7 +73,7 @@ describe('the usage of a message and of a chat', () => {
             const { repository: fake, aggregate } = repository([])
             const id = new ObjectId()
 
-            await make(fake).execute({ [param]: id.toHexString(), currentUser: user() } as any)
+            await make(fake).execute({ [param]: id.toHexString(), actor: user() } as any)
 
             const [match, group, sort] = aggregate.mock.calls[0][0] as any[]
             expect(match.$match).toEqual({ deletedAt: null, ownerId: new ObjectId(OWNER), [field]: id })
@@ -85,7 +85,7 @@ describe('the usage of a message and of a chat', () => {
         it('reads everything from the stored response', async () => {
             const { repository: fake, aggregate } = repository([])
 
-            await make(fake).execute({ [param]: new ObjectId().toHexString(), currentUser: user() } as any)
+            await make(fake).execute({ [param]: new ObjectId().toHexString(), actor: user() } as any)
 
             const [, group] = aggregate.mock.calls[0][0] as any[]
             expect(group.$group.totalCost).toEqual({ $sum: { $ifNull: ['$response.usage.cost.total', 0] } })
@@ -99,7 +99,7 @@ describe('the usage of a message and of a chat', () => {
                 row('anthropic', 'claude-haiku-5-5', { calls: 3, input: 10, output: 5, cacheRead: 2, cacheWrite: 1, reasoning: 3, totalTokens: 18, totalCost: 0.0012345678 }),
             ])
 
-            const data = await make(fake).execute({ [param]: new ObjectId().toHexString(), currentUser: user() } as any)
+            const data = await make(fake).execute({ [param]: new ObjectId().toHexString(), actor: user() } as any)
 
             expect(data.models).toEqual([{ provider: 'anthropic', model: 'claude-haiku-5-5', calls: 3, input: 10, output: 5, cacheRead: 2, cacheWrite: 1, reasoning: 3, totalTokens: 18, totalCost: 0.001235 }])
             expect(data.summary).toEqual({ calls: 3, input: 10, output: 5, cacheRead: 2, cacheWrite: 1, reasoning: 3, totalTokens: 18, totalCost: 0.001235 })
@@ -108,7 +108,7 @@ describe('the usage of a message and of a chat', () => {
         it('returns zeros and no models when there are no calls', async () => {
             const { repository: fake } = repository([])
 
-            const data = await make(fake).execute({ [param]: new ObjectId().toHexString(), currentUser: user() } as any)
+            const data = await make(fake).execute({ [param]: new ObjectId().toHexString(), actor: user() } as any)
 
             expect(data.models).toEqual([])
             expect(data.summary).toEqual({ calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, totalTokens: 0, totalCost: 0 })
@@ -117,9 +117,9 @@ describe('the usage of a message and of a chat', () => {
         it('needs a user and a valid id, and does not query without them', async () => {
             const { repository: fake, aggregate } = repository([])
 
-            await expect(make(fake).execute({ [param]: new ObjectId().toHexString() } as any)).rejects.toThrow(/CurrentUser/)
-            await expect(make(fake).execute({ [param]: 'nope', currentUser: user() } as any)).rejects.toThrow(/valid id/)
-            await expect(make(fake).execute({ currentUser: user() } as any)).rejects.toThrow(/valid id/)
+            await expect(make(fake).execute({ [param]: new ObjectId().toHexString() } as any)).rejects.toThrow(/actor/)
+            await expect(make(fake).execute({ [param]: 'nope', actor: user() } as any)).rejects.toThrow(/valid id/)
+            await expect(make(fake).execute({ actor: user() } as any)).rejects.toThrow(/valid id/)
             expect(aggregate).not.toHaveBeenCalled()
         })
     })
@@ -194,7 +194,7 @@ describe('getLLMUsageStats', () => {
     it('uses the time zone of the user and groups by day by default', async () => {
         const { repository: fake, aggregate } = repository([{ summary: [], models: [], series: [] }])
 
-        await new GetLLMUsageStatsUseCase(fake).execute({ filters: { fromDate: '2026-10-01', toDate: '2026-10-03' }, currentUser: user('America/Lima') })
+        await new GetLLMUsageStatsUseCase(fake).execute({ filters: { fromDate: '2026-10-01', toDate: '2026-10-03' }, actor: user('America/Lima') })
 
         const [match, facet] = aggregate.mock.calls[0][0]
         expect(match.$match.$expr.$and[0].$gte[1].$dateFromString.timezone).toBe('America/Lima')
@@ -205,8 +205,8 @@ describe('getLLMUsageStats', () => {
         const { repository: fake, aggregate } = repository()
         const useCase = new GetLLMUsageStatsUseCase(fake)
 
-        await expect(useCase.execute({ currentUser: undefined })).rejects.toThrow(/CurrentUser/)
-        await expect(useCase.execute({ filters: { fromDate: '2020-01-01', toDate: '2026-01-01' }, currentUser: user() })).rejects.toThrow(/more than 366/)
+        await expect(useCase.execute({ actor: undefined })).rejects.toThrow(/actor/)
+        await expect(useCase.execute({ filters: { fromDate: '2020-01-01', toDate: '2026-01-01' }, actor: user() })).rejects.toThrow(/more than 366/)
         expect(aggregate).not.toHaveBeenCalled()
     })
 })

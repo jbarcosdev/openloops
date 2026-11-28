@@ -21,10 +21,10 @@ const admin: any = { userId: OWNER_ID, isAdmin: () => true }
 
 const manifestOf = (...names: string[]) => buildManifest({ tools: names.map(name => ({ name, description: name, inputSchema: { type: 'object', properties: {} } })) })
 
-describe.each([['regular user', regular], ['admin', admin]])('MCP server use cases as a %s', (_label, currentUser) => {
+describe.each([['regular user', regular], ['admin', admin]])('MCP server use cases as a %s', (_label, actor) => {
     let live = manifestOf('ping')
 
-    const create = (name = 'srv') => new CreateMcpServerUseCase().execute({ payload: { name, url: `http://fake/${name}`, type: 'http' }, currentUser })
+    const create = (name = 'srv') => new CreateMcpServerUseCase().execute({ payload: { name, url: `http://fake/${name}`, type: 'http' }, actor })
     const stored = () => collection().docs[0]
 
     beforeEach(() => {
@@ -45,18 +45,18 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
     })
 
     it('stores the environment, changes it and removes it with a blank text', async () => {
-        const created = await new CreateMcpServerUseCase().execute({ payload: { name: 'srv', url: 'http://fake/srv', type: 'http', environment: 'staging' }, currentUser })
+        const created = await new CreateMcpServerUseCase().execute({ payload: { name: 'srv', url: 'http://fake/srv', type: 'http', environment: 'staging' }, actor })
         const id = String(stored()._id)
         expect(created?.environment).toBe('staging')
         expect(stored().environment).toBe('staging')
 
-        await new UpdateMcpServerUseCase().execute({ id, payload: { environment: 'production', __v: stored().__v }, currentUser })
+        await new UpdateMcpServerUseCase().execute({ id, payload: { environment: 'production', __v: stored().__v }, actor })
         expect(stored().environment).toBe('production')
 
-        await new UpdateMcpServerUseCase().execute({ id, payload: { name: 'srv2', __v: stored().__v }, currentUser })
+        await new UpdateMcpServerUseCase().execute({ id, payload: { name: 'srv2', __v: stored().__v }, actor })
         expect(stored().environment).toBe('production')
 
-        await new UpdateMcpServerUseCase().execute({ id, payload: { environment: '', __v: stored().__v }, currentUser })
+        await new UpdateMcpServerUseCase().execute({ id, payload: { environment: '', __v: stored().__v }, actor })
         expect(stored().environment).toBeUndefined()
     })
 
@@ -64,7 +64,7 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
         await create()
         const before = stored().__v
 
-        const data = await new UpdateMcpServerUseCase().execute({ id: String(stored()._id), payload: { name: 'renamed', __v: before }, currentUser })
+        const data = await new UpdateMcpServerUseCase().execute({ id: String(stored()._id), payload: { name: 'renamed', __v: before }, actor })
 
         expect(data.name).toBe('renamed')
         expect(stored().__v).toBe(before + 1)
@@ -74,12 +74,12 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
         await create()
         const id = String(stored()._id)
 
-        await new UpdateMcpServerUseCase().execute({ id, payload: { name: 'renamed', trust: 'approved', approvedHash: live.hash, __v: stored().__v }, currentUser })
+        await new UpdateMcpServerUseCase().execute({ id, payload: { name: 'renamed', trust: 'approved', approvedHash: live.hash, __v: stored().__v }, actor })
         expect(stored().trust).toBe('locked')
         expect(stored().approvedHash).toBeUndefined()
 
-        await new DecideMcpServerTrustUseCase().execute({ id, decision: 'approve', manifestHash: live.hash, currentUser })
-        await new UpdateMcpServerUseCase().execute({ id, payload: { trust: 'blocked', approvedHash: 'other', __v: stored().__v }, currentUser })
+        await new DecideMcpServerTrustUseCase().execute({ id, decision: 'approve', manifestHash: live.hash, actor })
+        await new UpdateMcpServerUseCase().execute({ id, payload: { trust: 'blocked', approvedHash: 'other', __v: stored().__v }, actor })
         expect(stored().trust).toBe('approved')
         expect(stored().approvedHash).toBe(live.hash)
     })
@@ -87,7 +87,7 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
     it('rejects an update made over a stale version', async () => {
         await create()
 
-        await expect(new UpdateMcpServerUseCase().execute({ id: String(stored()._id), payload: { name: 'renamed', __v: stored().__v - 1 }, currentUser }))
+        await expect(new UpdateMcpServerUseCase().execute({ id: String(stored()._id), payload: { name: 'renamed', __v: stored().__v - 1 }, actor }))
             .rejects.toMatchObject({ code: 'VERSION_CONFLICT', statusCode: 409 })
     })
 
@@ -95,7 +95,7 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
         await create()
         const before = stored().__v
 
-        const data = await new DecideMcpServerTrustUseCase().execute({ id: String(stored()._id), decision: 'approve', manifestHash: live.hash, currentUser })
+        const data = await new DecideMcpServerTrustUseCase().execute({ id: String(stored()._id), decision: 'approve', manifestHash: live.hash, actor })
 
         expect(data.trust).toBe('approved')
         expect(data.approvedHash).toBe(live.hash)
@@ -105,7 +105,7 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
     it('refuses to approve a manifest that is not the latest', async () => {
         await create()
 
-        await expect(new DecideMcpServerTrustUseCase().execute({ id: String(stored()._id), decision: 'approve', manifestHash: 'other', currentUser })).rejects.toThrow()
+        await expect(new DecideMcpServerTrustUseCase().execute({ id: String(stored()._id), decision: 'approve', manifestHash: 'other', actor })).rejects.toThrow()
         expect(stored().trust).toBe('locked')
     })
 
@@ -114,10 +114,10 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
         const decide = new DecideMcpServerTrustUseCase()
         const id = String(stored()._id)
 
-        await decide.execute({ id, decision: 'block', currentUser })
+        await decide.execute({ id, decision: 'block', actor })
         expect(stored().trust).toBe('blocked')
 
-        await decide.execute({ id, decision: 'approve', manifestHash: live.hash, currentUser })
+        await decide.execute({ id, decision: 'approve', manifestHash: live.hash, actor })
         expect(stored().trust).toBe('approved')
     })
 
@@ -125,7 +125,7 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
         await create()
         collection().beforeUpdate = () => { stored().__v += 1 }
 
-        await expect(new DecideMcpServerTrustUseCase().execute({ id: String(stored()._id), decision: 'block', currentUser }))
+        await expect(new DecideMcpServerTrustUseCase().execute({ id: String(stored()._id), decision: 'block', actor }))
             .rejects.toMatchObject({ code: 'VERSION_CONFLICT' })
     })
 
@@ -135,7 +135,7 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
         let conflicts = 1
         collection().beforeUpdate = () => { if (conflicts-- > 0) stored().__v += 1 }
 
-        await new VerifyMcpServerConnectionUseCase().execute({ id: String(stored()._id), currentUser })
+        await new VerifyMcpServerConnectionUseCase().execute({ id: String(stored()._id), actor })
 
         expect(stored().history.map((item: any) => item.hash)).toEqual([live.hash, manifestOf('ping').hash])
     })
@@ -144,7 +144,7 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
         await create()
         collection().beforeUpdate = () => { stored().__v += 1 }
 
-        await expect(new VerifyMcpServerConnectionUseCase().execute({ id: String(stored()._id), currentUser }))
+        await expect(new VerifyMcpServerConnectionUseCase().execute({ id: String(stored()._id), actor }))
             .rejects.toMatchObject({ code: 'VERSION_CONFLICT' })
     })
 
@@ -152,7 +152,7 @@ describe.each([['regular user', regular], ['admin', admin]])('MCP server use cas
         for (let index = 0; index < 12; index++) await create(`srv${String(index).padStart(2, '0')}`)
         await collection().insertOne({ name: 'foreign', ownerId: new ObjectId(), createdAt: new Date(), __v: 1 })
 
-        const { items: data } = await new ListAllMcpServersByUserUseCase().execute({ currentUser })
+        const { items: data } = await new ListAllMcpServersByUserUseCase().execute({ actor })
 
         expect(data.map(item => item.name)).toEqual(Array.from({ length: 12 }, (_, index) => `srv${String(index).padStart(2, '0')}`))
     })

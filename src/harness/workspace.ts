@@ -1,4 +1,4 @@
-import { CurrentUser } from 'nanosaas/common'
+import { ActorLike } from 'nanosaas/common'
 import {
     saveWorkspaceItem,
     getWorkspaceItem,
@@ -36,7 +36,7 @@ export interface Workspace {
 export class AgentWorkspace implements Workspace {
     constructor (
         private readonly chatId: string,
-        private readonly currentUser: CurrentUser,
+        private readonly actor: ActorLike,
         private readonly answerId?: string,
     ) {}
 
@@ -53,7 +53,7 @@ export class AgentWorkspace implements Workspace {
                 truncated: input.truncated,
                 answerId: this.answerId,
             },
-            currentUser: this.currentUser,
+            actor: this.actor,
         })
 
         return data
@@ -65,7 +65,7 @@ export class AgentWorkspace implements Workspace {
             name,
             taskId: opts?.taskId,
             includeContent: opts?.includeContent,
-            currentUser: this.currentUser,
+            actor: this.actor,
         })
 
         return data
@@ -77,7 +77,7 @@ export class AgentWorkspace implements Workspace {
             taskId: filters?.taskId,
             kind: filters?.kind,
             options: filters?.limit ? { limit: filters.limit } : undefined,
-            currentUser: this.currentUser,
+            actor: this.actor,
         })
 
         return items
@@ -90,7 +90,7 @@ export class AgentWorkspace implements Workspace {
             taskId: filters?.taskId,
             kind: filters?.kind,
             options: filters?.limit ? { limit: filters.limit } : undefined,
-            currentUser: this.currentUser,
+            actor: this.actor,
         })
 
         return items
@@ -101,7 +101,7 @@ export class AgentWorkspace implements Workspace {
             chatId: this.chatId,
             name,
             taskId: opts?.taskId,
-            currentUser: this.currentUser,
+            actor: this.actor,
         })
 
         return data.deletedCount

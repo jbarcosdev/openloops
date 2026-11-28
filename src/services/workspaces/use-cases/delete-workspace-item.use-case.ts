@@ -16,16 +16,16 @@ export class DeleteWorkspaceItemUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { chatId, name, taskId, currentUser } = params
+		const { chatId, name, taskId, actor } = params
 
 		if (!chatId || !name) throw new Error('chatId and name are required')
-		if (!currentUser) this.throwError403()
+		if (!actor) this.throwError403()
 
-		const scope = params.scope ?? Scope.canManage(currentUser)
+		const scope = params.scope ?? Scope.canManage(actor)
 
 		const existing = await this.workspaceItemRepository.findByName(
 			{
-				ownerId: BaseEntity.toObjectId(currentUser?.userId),
+				ownerId: BaseEntity.toObjectId(actor?.userId),
 				chatId: BaseEntity.toObjectId(chatId)!,
 				taskId: BaseEntity.toObjectId(taskId),
 				name,

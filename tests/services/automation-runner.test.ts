@@ -1,5 +1,6 @@
+import { ObjectId } from 'mongodb'
 import { setMongoDBClientProvider } from 'nanosaas/db'
-import { CurrentUser } from 'nanosaas/common'
+import { ActorLike } from 'nanosaas/common'
 import { Agent } from '@harness/agent'
 import { inputGuards } from '@guardrails/index'
 import { createAutomationRunner } from '@services/automations/runner/automation-runner'
@@ -21,7 +22,7 @@ const runs = () => fakeMongo.collection('automation_runs')
 
 describe('the runner of automations', () => {
     const env = useHarness()
-    let owner: CurrentUser
+    let owner: ActorLike
 
     const createAutomationFixture = async (extra: Record<string, any> = {}, due = true) => {
         const data = await new CreateAutomationUseCase().execute({
@@ -33,7 +34,7 @@ describe('the runner of automations', () => {
                 modelName: 'claude-haiku-5-5',
                 ...extra,
             } as any,
-            currentUser: owner,
+            actor: owner,
         })
 
         if (due) automations().docs.find(doc => String(doc._id) === String(data._id))!.triggers.schedule.nextRunAt = new Date(Date.now() - HOUR)
@@ -41,10 +42,10 @@ describe('the runner of automations', () => {
         return String(data._id)
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
         fakeMongo.reset()
         owner = env.user
-        jest.spyOn(CurrentUser, 'asyncFromDB').mockResolvedValue(owner)
+        await fakeMongo.collection('users').insertOne({ _id: new ObjectId(owner.userId), email: 'tester@example.com', preferences: {} })
     })
 
     afterEach(() => jest.restoreAllMocks())
@@ -120,7 +121,7 @@ describe('the runner of automations', () => {
             env.llm.script(say('done'))
             const id = await createAutomationFixture()
             const seen: any[] = []
-            const runner = createAutomationRunner({ agent: ({ automation, currentUser }) => { seen.push([String(automation._id), currentUser.userId]); return {} } })
+            const runner = createAutomationRunner({ agent: ({ automation, actor }) => { seen.push([String(automation._id), actor.userId]); return {} } })
 
             await runner.tick()
             await runner.stop()
@@ -158,18 +159,18 @@ describe('the runner of automations', () => {
         it('gives the agent the timezone of the user and not the one of the schedule', async () => {
             env.llm.script(say('Here is the report'))
             const run = jest.spyOn(Agent.prototype, 'run')
-            owner.preferences = { timezone: { ianaIdentifier: 'Asia/Tokyo' } } as any
+            await fakeMongo.collection('users').findOneAndUpdate({ _id: new ObjectId(owner.userId) }, { $set: { preferences: { timezone: { ianaIdentifier: 'Asia/Tokyo' } } } })
             await createAutomationFixture({ triggers: { schedule: { recurrence: { type: 'daily', time: '08:00' }, timezone: 'America/Lima' } } })
             const runner = createAutomationRunner()
 
             await runner.tick()
             await runner.stop()
 
-            expect(run.mock.calls[0][0].currentSession?.location?.timezone).toBe('Asia/Tokyo')
+            expect(run.mock.calls[0][0].requestContext?.situation?.timezone).toBe('Asia/Tokyo')
         })
 
         it('fails when the owner of the automation does not exist', async () => {
-            jest.spyOn(CurrentUser, 'asyncFromDB').mockResolvedValue(undefined)
+            await fakeMongo.collection('users').deleteOne({ _id: new ObjectId(owner.userId) })
             await createAutomationFixture()
             const runner = createAutomationRunner()
 
@@ -284,10 +285,10 @@ describe('the runner of automations', () => {
         const createEvent = async (): Promise<{ id: string, token: string }> => {
             const data = await new CreateAutomationUseCase().execute({
                 payload: { name: 'Cost alerts', instructions: 'Analyze the cost alert', triggers: { event: {} }, modelProvider: 'anthropic', modelName: 'claude-haiku-5-5' } as any,
-                currentUser: owner,
+                actor: owner,
             })
             const id = String(data._id)
-            const issued = await new IssueAutomationEventTokenUseCase().execute({ id, currentUser: owner })
+            const issued = await new IssueAutomationEventTokenUseCase().execute({ id, actor: owner })
 
             return { id, token: issued.token }
         }
@@ -376,7 +377,7 @@ describe('the runner of automations', () => {
             const next = String(automations().docs[0].triggers.schedule.nextRunAt)
             const runner = createAutomationRunner()
 
-            const { run } = await runner.runNow({ automationId: id, currentUser: owner })
+            const { run } = await runner.runNow({ automationId: id, actor: owner })
 
             expect(run).toMatchObject({ status: 'running', trigger: 'manual' })
 
@@ -391,8 +392,8 @@ describe('the runner of automations', () => {
             const id = await createAutomationFixture({}, false)
             const runner = createAutomationRunner({ workerId: 'w1' })
 
-            await runner.runNow({ automationId: id, currentUser: owner })
-            await expect(createAutomationRunner({ workerId: 'w2' }).runNow({ automationId: id, currentUser: owner })).rejects.toThrow(/already running/)
+            await runner.runNow({ automationId: id, actor: owner })
+            await expect(createAutomationRunner({ workerId: 'w2' }).runNow({ automationId: id, actor: owner })).rejects.toThrow(/already running/)
 
             await runner.stop()
         })

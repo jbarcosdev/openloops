@@ -15,8 +15,8 @@ export class GetLLMCallByIdUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { id, currentUser } = params
-		const result = await this.llmCallRepository.findById(id, params.scope ?? Scope.canView(currentUser))
+		const { id, actor } = params
+		const result = await this.llmCallRepository.findById(id, params.scope ?? Scope.canView(actor))
 		if (!result) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 
 		return result
