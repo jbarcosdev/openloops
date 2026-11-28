@@ -1,9 +1,10 @@
-import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
+import { BaseUseCase } from 'nanosaas/common'
+import { AdminParams } from '../admin-params'
 import { Scope } from 'nanosaas/db'
 import { McpServer, McpServerProps } from '../../entities'
 import { McpServerRepository } from '../../repositories'
 
-export interface Params extends BaseUseCaseParams {
+export interface Params extends AdminParams {
     payload?: Pick<McpServerProps, 'name' | 'url' | 'headers' | 'enabled' | 'environment'>
 }
 

@@ -1,9 +1,10 @@
 import { QueryOptions, Scope } from 'nanosaas/db'
-import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
+import { BaseUseCase } from 'nanosaas/common'
+import { AdminParams } from '../admin-params'
 import { McpServerProps } from '../../entities'
 import { McpServerRepository } from '../../repositories'
 
-export interface Params extends BaseUseCaseParams {
+export interface Params extends AdminParams {
     options?: QueryOptions
 }
 
