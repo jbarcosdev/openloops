@@ -2,6 +2,29 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.11.0
+
+**Breaking.** `openloops` no longer ships its own users, authentication, repository base or secrets. They come from [`nanosaas`](https://www.npmjs.com/package/nanosaas), which is now a peer dependency at an exact version: install it next to `openloops` and call `configure({ appName: 'openloops' })` once when your process starts (the package never calls it for you).
+
+### Changed
+
+- `currentUser` is `actor` and `currentSession` is `requestContext` in every function. The `actor` is built from the claims of the token with `Actor.fromClaims({ userId })` and does no read of the database; the agent reads the stored profile of the user once per run (`profileOf`).
+- The context that skills hand to the model separates where the person lives (the stored preferences) from where they are now (the situation of the request), and says when they are away from home.
+- The internal MCP admin functions (`openloops/mcps/admin`) take the actor of a delegated token as `actor`.
+- The subpaths `openloops/base`, `openloops/common`, `openloops/authentication` and `openloops/users` are gone. Import `Actor`, `RequestContext`, `Logger`, `HttpError`, `runWithConfigs` and the rest from `nanosaas/common`, `Scope` and `MongoRepository` from `nanosaas/db`, and the users and authentication functions from `nanosaas/users` and `nanosaas/authentication`.
+- Encrypted values use one format, `ENC:v2:<key id>:<data>`, with the master key in `<PREFIX>_ENCRYPTION_KEY_V<N>` (`OPENLOOPS_ENCRYPTION_KEY_V1` with `appName: 'openloops'`). `SECRET_MANAGER_KEY` and `SECRET_MANAGER_KEY_V<N>` are no longer read and `SecretManager.encrypt` is gone. The earlier formats are not read: before you update, migrate the `ENC:` values that you store with `reencrypt` of `nanosaas/common` (see the encryption page of `nanosaas`), decrypting the old ones with the `SecretManager` of 0.10.
+- The tokens of the sessions no longer carry `email`, `firstName` and `lastName`, and the issuer is the one you set with `configure` (`openloops` by default of `appName`). Tokens issued before the update stay valid only if the issuer and the key are the same.
+- The indexes of `refresh_tokens` and `revoked_tokens` are `AUTH_INDEXES` of `nanosaas/authentication`, and `ensureIndexes` of `openloops/db` no longer creates them.
+- Variables with the prefix of your `appName` (`OPENLOOPS_DB_URI`, `OPENLOOPS_DB_NAME`, `OPENLOOPS_MONGO_MAX_POOL_SIZE`) are read through `nanosaas`.
+
+### Added
+
+- `registerDefaultModelExtension()` and `setDefaultModel` (`openloops/core`): the default model of a user is a preference that `openloops` adds to the user, checked against the catalog of providers. It is no longer written with `updateUser`.
+
+### Removed
+
+- `cryptr` and `dotenv` are no longer dependencies.
+
 ## 0.10.2
 
 ### Added
