@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { BaseEntity, BaseEntityProps } from '@common/base/base.entity'
+import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 
 export type WorkspaceItemKind = 'note' | 'artifact' | 'tool_output' | 'file' | 'entity' | 'summary'
 

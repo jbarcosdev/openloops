@@ -1,3 +1,4 @@
+import { setMongoDBClientProvider } from 'nanosaas/db'
 import { ObjectId } from 'mongodb'
 import { McpServer, buildManifest } from '@services/mcp-servers/entities'
 import { CreateMcpServerUseCase } from '@services/mcp-servers/use-cases/create-mcpserver.use-case'
@@ -7,12 +8,9 @@ import { VerifyMcpServerConnectionUseCase } from '@services/mcp-servers/use-case
 import { ListAllMcpServersByUserUseCase } from '@services/mcp-servers/use-cases/list-all-mcpservers-by-user.use-case'
 import { fakeMongo } from '../support/fake-mongo-client'
 
-jest.mock('@common/utils/secret-manager', () => ({ secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
-jest.mock('@common/repositories', () => jest.requireActual('@common/repositories'))
-jest.mock('@common/repositories/mongo-db.client', () => ({
-    MongoClient: class {},
-    getMongoDBClient: () => require('../support/fake-mongo-client').fakeMongo,
-}))
+jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
+jest.mock('nanosaas/db', () => jest.requireActual('nanosaas/db'))
+setMongoDBClientProvider(() => fakeMongo as any)
 jest.mock('@services/mcp-servers/entities', () => jest.requireActual('@services/mcp-servers/entities'))
 
 const OWNER_ID = new ObjectId().toHexString()

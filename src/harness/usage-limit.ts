@@ -1,4 +1,4 @@
-import { CurrentUser } from '@common/base'
+import { CurrentUser } from 'nanosaas/common'
 import { getLLMUsageStats } from '@services/llmcalls'
 import { LimitPeriod, resolveLimitRange, resolveTimezone } from '@services/llmcalls/utils/usage-periods'
 

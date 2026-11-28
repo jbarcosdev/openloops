@@ -1,4 +1,4 @@
-import { BaseEntity, BaseEntityProps } from '@common/base/base.entity'
+import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 import { AgentStateProps, AgentState } from '@harness/agent-state'
 import { AgentTask, TaskStatus } from '@services/tasks/entities/agent-task.entity'
 import { ChatMessage, ChatMessageProps } from './chat-message.entity'

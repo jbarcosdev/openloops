@@ -12,7 +12,7 @@ const repository = (result: any[] = []) => {
     return { repository: { _: { aggregate } } as any, aggregate }
 }
 
-const user = (timezone?: string): any => ({ userId: OWNER, preferences: timezone ? { timezone: { ianaIdentifier: timezone } } : undefined })
+const user = (timezone?: string): any => ({ userId: OWNER, profile: { preferences: timezone ? { timezone: { ianaIdentifier: timezone } } : undefined } })
 
 describe('usage periods', () => {
     it('lists the days of a range, crossing a month boundary', () => {

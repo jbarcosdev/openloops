@@ -1,3 +1,4 @@
+import { setMongoDBClientProvider } from 'nanosaas/db'
 import { ObjectId } from 'mongodb'
 import { CreateAutomationUseCase } from '@services/automations/use-cases/create-automation.use-case'
 import { UpdateAutomationUseCase } from '@services/automations/use-cases/update-automation.use-case'
@@ -8,12 +9,9 @@ import { SyncAutomationRunUseCase } from '@services/automations/use-cases/sync-a
 import { SyncAutomationRunsUseCase } from '@services/automations/use-cases/sync-automation-runs.use-case'
 import { fakeMongo } from '../support/fake-mongo-client'
 
-jest.mock('@common/utils/secret-manager', () => ({ secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
-jest.mock('@common/repositories', () => jest.requireActual('@common/repositories'))
-jest.mock('@common/repositories/mongo-db.client', () => ({
-    MongoClient: class {},
-    getMongoDBClient: () => require('../support/fake-mongo-client').fakeMongo,
-}))
+jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
+jest.mock('nanosaas/db', () => jest.requireActual('nanosaas/db'))
+setMongoDBClientProvider(() => fakeMongo as any)
 
 const OWNER = new ObjectId().toHexString()
 const user: any = { userId: OWNER, isAdmin: () => false }

@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { entityPatch } from '@common/base/utils'
+import { entityPatch } from 'nanosaas/common'
 import { ChatRepository } from '@services/chats/repositories'
 import { AgentTaskRepository, AgentActionRepository } from '@services/tasks/repositories'
 import { WorkspaceItemRepository } from '@services/workspaces/repositories'

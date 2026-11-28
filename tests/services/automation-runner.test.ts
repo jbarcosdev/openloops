@@ -1,4 +1,5 @@
-import { CurrentUser } from '@common/base'
+import { setMongoDBClientProvider } from 'nanosaas/db'
+import { CurrentUser } from 'nanosaas/common'
 import { Agent } from '@harness/agent'
 import { inputGuards } from '@guardrails/index'
 import { createAutomationRunner } from '@services/automations/runner/automation-runner'
@@ -9,12 +10,9 @@ import { SyncAutomationRunUseCase } from '@services/automations/use-cases/sync-a
 import { useHarness, warehouseTools, fakeMcp, say, act } from '../support'
 import { fakeMongo } from '../support/fake-mongo-client'
 
-jest.mock('@common/utils/secret-manager', () => ({ secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : key === 'JWT_SECRET' ? 'test-secret' : '' } }))
-jest.mock('@common/repositories', () => jest.requireActual('@common/repositories'))
-jest.mock('@common/repositories/mongo-db.client', () => ({
-    MongoClient: class {},
-    getMongoDBClient: () => require('../support/fake-mongo-client').fakeMongo,
-}))
+jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : key === 'JWT_SECRET' ? 'test-secret' : '' } }))
+jest.mock('nanosaas/db', () => jest.requireActual('nanosaas/db'))
+setMongoDBClientProvider(() => fakeMongo as any)
 
 const HOUR = 60 * 60 * 1000
 

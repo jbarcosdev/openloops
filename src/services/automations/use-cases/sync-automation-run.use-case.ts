@@ -1,4 +1,4 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { getChatById } from '@services/chats'
 import { AutomationRun, AutomationRunProps, AutomationRunStatus } from '../entities'
 import { AutomationRepository, AutomationRunRepository } from '../repositories'

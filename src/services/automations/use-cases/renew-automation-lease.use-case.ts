@@ -1,4 +1,4 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { AutomationRepository } from '../repositories'
 import { leaseMs as defaultLeaseMs } from '../utils/settings'
 import { runnerScope } from '../utils/runner-scope'

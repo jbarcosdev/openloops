@@ -1,6 +1,5 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { Scope } from '@common/repositories'
-import { VersionConflictError } from '@common/repositories/mongo-db.repository'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
+import { Scope, VersionConflictError } from 'nanosaas/db'
 import { McpServerRepository } from '../repositories'
 import { McpServer, McpServerProps } from '../entities'
 import { VerifyMcpServerConnectionUseCase } from './verify-mcpserver-connection.use-case'

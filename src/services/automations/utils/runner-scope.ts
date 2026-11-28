@@ -1,4 +1,4 @@
-import { Scope } from '@common/repositories'
+import { Scope } from 'nanosaas/db'
 
 export const runnerScope = Scope.system('automations runner: the locks and the runs of the automations of all the users')
 

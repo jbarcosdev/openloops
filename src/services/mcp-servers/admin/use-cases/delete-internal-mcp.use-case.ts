@@ -1,5 +1,5 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { Scope } from '@common/repositories'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
+import { Scope } from 'nanosaas/db'
 import { McpServerRepository } from '../../repositories'
 
 export interface Params extends BaseUseCaseParams {

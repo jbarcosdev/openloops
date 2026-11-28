@@ -1,6 +1,5 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { Scope } from '@common/repositories'
-import { BaseEntity } from '@common/base/base.entity'
+import { BaseUseCase, BaseUseCaseParams, BaseEntity } from 'nanosaas/common'
+import { Scope } from 'nanosaas/db'
 import { WorkspaceItemRepository } from '../repositories'
 import { WorkspaceItem, WorkspaceItemProps } from '../entities'
 

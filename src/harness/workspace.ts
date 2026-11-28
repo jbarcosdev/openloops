@@ -1,4 +1,4 @@
-import { CurrentUser } from '@common/base'
+import { CurrentUser } from 'nanosaas/common'
 import {
     saveWorkspaceItem,
     getWorkspaceItem,

@@ -1,7 +1,6 @@
 import { ObjectId } from 'mongodb'
-import { entityPatch } from '@common/base/utils'
-import { MongoRepository, QueryOptions, QueryParams, Scope } from '@common/repositories'
-import { getDatabaseName } from '@common/utils/database-name'
+import { entityPatch, getDatabaseName } from 'nanosaas/common'
+import { MongoRepository, QueryOptions, QueryParams, Scope } from 'nanosaas/db'
 import { WorkspaceItem, WorkspaceItemProps } from '../entities'
 
 export interface WorkspaceItemLookup {

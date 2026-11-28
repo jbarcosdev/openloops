@@ -1,4 +1,4 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { validateRecurrence } from '../entities'
 import { assertTimezone, previewNextRuns } from '../utils/next-run'
 

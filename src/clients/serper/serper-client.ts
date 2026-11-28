@@ -1,5 +1,4 @@
-import { Logger } from '@common/logger'
-import { secretManager } from '@common/utils/secret-manager'
+import { Logger, secretManager } from 'nanosaas/common'
 
 export class SerperClient {
     private readonly logger = new Logger()

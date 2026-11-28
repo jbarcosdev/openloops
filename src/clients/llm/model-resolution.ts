@@ -1,5 +1,4 @@
-import { secretManager } from '@common/utils/secret-manager'
-import { logger } from '@common/logger'
+import { secretManager, logger } from 'nanosaas/common'
 
 export interface ModelRef {
     provider: string

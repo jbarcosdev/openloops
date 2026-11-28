@@ -1,6 +1,5 @@
 import { MongoClient } from 'mongodb'
-import { getDatabaseName } from '@common/utils/database-name'
-import { secretManager } from '@common/utils/secret-manager'
+import { getDatabaseName, secretManager } from 'nanosaas/common'
 import { migrateChatTitles } from '../src/db/migrations/chat-titles'
 
 async function main (): Promise<void> {

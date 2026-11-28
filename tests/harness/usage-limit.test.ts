@@ -1,5 +1,5 @@
 import { Agent, AgentStatus, AGENT_ERROR_CODES } from '@harness/index'
-import { setErrorReporter } from '@common/error'
+import { setErrorReporter } from 'nanosaas/common'
 import { getLLMUsageStats } from '@services/llmcalls'
 import { useHarness, makeLoop } from '../support'
 

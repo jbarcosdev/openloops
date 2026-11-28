@@ -1,6 +1,7 @@
+import { profileOf } from 'nanosaas/users'
 import { ObjectId } from 'mongodb'
-import { PipelineStage, Scope } from '@common/repositories'
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { PipelineStage, Scope } from 'nanosaas/db'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { LLMCallRepository } from '../repositories'
 import { UsageTotals, round, usageSums, toUsageTotals } from '../utils/usage-totals'
 import { PERIODS, UsagePeriod, addDays, enumeratePeriods, resolveRange, resolveTimezone } from '../utils/usage-periods'
@@ -129,7 +130,8 @@ export class GetLLMUsageStatsUseCase extends BaseUseCase<Params, Output> {
 
 		if (!ownerId) throw new Error('CurrentUser is required to get the usage stats')
 
-		const timezone = resolveTimezone(currentUser?.preferences?.timezone?.ianaIdentifier)
+		const profile = await profileOf(currentUser)
+		const timezone = resolveTimezone(profile.preferences?.timezone?.ianaIdentifier)
 		const { from, to } = resolveRange({ fromDate, toDate }, timezone)
 		const periods = enumeratePeriods(groupBy, from, to)
 

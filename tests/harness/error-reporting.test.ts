@@ -1,6 +1,6 @@
 import { Agent, AgentStatus } from '@harness/index'
 import { LLMError } from '@clients/llm/llm-error'
-import { setErrorReporter } from '@common/index'
+import { setErrorReporter } from 'nanosaas/common'
 import { Guard } from '@guardrails/index'
 import { useHarness, makeLoop } from '../support'
 

@@ -1,4 +1,4 @@
-import { CurrentUser, CurrentSession } from '@common/base'
+import { CurrentUser, CurrentSession } from 'nanosaas/common'
 import type { Chat } from '@services/chats/entities/chat.entity'
 
 export interface RuntimeContextParams {

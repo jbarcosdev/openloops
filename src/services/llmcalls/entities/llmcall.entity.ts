@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
 import type { AssistantMessage } from '@earendil-works/pi-ai'
-import { BaseEntity, BaseEntityProps } from '@common/base/base.entity'
+import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 
 export interface LLMCallProps extends BaseEntityProps {
 	origin?: string

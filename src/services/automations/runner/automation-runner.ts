@@ -1,8 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { hostname } from 'node:os'
-import { Logger } from '@common/logger'
-import { reportError } from '@common/error'
-import { CurrentUser, CurrentSession } from '@common/base'
+import { Logger, reportError, CurrentUser, CurrentSession } from 'nanosaas/common'
 import { Agent, AgentOptions } from '@harness/agent'
 import { AgiLoop } from '@loops/agi/loop'
 import { createChat } from '@services/chats'
@@ -17,7 +15,7 @@ import { FinishAutomationRunUseCase } from '../use-cases/finish-automation-run.u
 import { AttachAutomationRunChatUseCase } from '../use-cases/attach-automation-run-chat.use-case'
 import { RenewAutomationLeaseUseCase } from '../use-cases/renew-automation-lease.use-case'
 import { SyncAutomationRunsUseCase } from '../use-cases/sync-automation-runs.use-case'
-import { Scope } from '@common/repositories'
+import { Scope } from 'nanosaas/db'
 
 const DEFAULT_MAX_CONCURRENT_RUNS = 3
 const DEFAULT_STOP_TIMEOUT_MS = 30000

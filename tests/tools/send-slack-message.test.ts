@@ -1,4 +1,4 @@
-import { secretManager } from '@common/utils/secret-manager'
+import { secretManager } from 'nanosaas/common'
 import { sendSlackMessageTool } from '@tools/core/slack'
 
 const slackResponse = (body: any, status = 200): any => ({ ok: status >= 200 && status < 300, status, json: async () => body })

@@ -1,17 +1,15 @@
+import { setMongoDBClientProvider } from 'nanosaas/db'
 import { ObjectId } from 'mongodb'
 import { Automation } from '@services/automations/entities'
 import { AutomationRepository } from '@services/automations/repositories/automation.repository'
 import { AutomationRunRepository } from '@services/automations/repositories/automation-run.repository'
 import { AutomationRun } from '@services/automations/entities'
-import { Scope } from '@common/repositories/scope'
+import { Scope } from 'nanosaas/db'
 import { fakeMongo } from '../support/fake-mongo-client'
 
-jest.mock('@common/utils/secret-manager', () => ({ secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
-jest.mock('@common/repositories', () => jest.requireActual('@common/repositories'))
-jest.mock('@common/repositories/mongo-db.client', () => ({
-    MongoClient: class {},
-    getMongoDBClient: () => require('../support/fake-mongo-client').fakeMongo,
-}))
+jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
+jest.mock('nanosaas/db', () => jest.requireActual('nanosaas/db'))
+setMongoDBClientProvider(() => fakeMongo as any)
 
 const OWNER = new ObjectId().toHexString()
 const NOW = new Date('2026-10-14T12:00:00Z')

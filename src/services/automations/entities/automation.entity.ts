@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { BaseEntity, BaseEntityProps } from '@common/base/base.entity'
+import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 import { AutomationTriggers, AutomationTriggersInput } from './trigger'
 import { computeNextRun } from '../utils/next-run'
 import type { AutomationRunStatus } from './automation-run.entity'

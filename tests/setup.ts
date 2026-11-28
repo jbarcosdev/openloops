@@ -1,11 +1,11 @@
 
+process.env.JWT_SECRET = 'test-secret'
+
+jest.requireActual('nanosaas/common').configure({ appName: 'openloops' })
+
 jest.mock('langfuse', () => ({ Langfuse: class {} }))
 
-jest.mock('@common/utils/secret-manager', () => ({
-    secretManager: { get: (): string => '' },
-}))
-
-jest.mock('@common/logger', () => {
+jest.mock('nanosaas/common', () => {
     class Logger {
         debug (): void {}
         info (): void {}
@@ -16,12 +16,12 @@ jest.mock('@common/logger', () => {
         child (): Logger { return this }
     }
 
-    return { __esModule: true, Logger, logger: new Logger(), default: new Logger() }
+    return { ...jest.requireActual('nanosaas/common'), secretManager: { get: (): string => '' }, Logger, logger: new Logger() }
 })
 
-jest.mock('@common/repositories', () => ({
+jest.mock('nanosaas/db', () => ({
+    ...jest.requireActual('nanosaas/db'),
     MongoRepository: class {},
-    Scope: jest.requireActual('@common/repositories/scope').Scope,
 }))
 
 jest.mock('@services/llmcalls', () => ({

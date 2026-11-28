@@ -1,4 +1,4 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { AutomationRun, AutomationProps, AutomationRunProps } from '../entities'
 import { AutomationRepository, AutomationRunRepository } from '../repositories'
 import { findPausedRun } from '../utils/previous-run'

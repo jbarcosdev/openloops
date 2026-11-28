@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { BaseEntity, BaseEntityProps } from '@common/base/base.entity'
+import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 
 export interface AgentTraceEntryProps extends BaseEntityProps {
 	chatId?: string | ObjectId

@@ -1,6 +1,6 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { Tool as McpTool } from '@modelcontextprotocol/sdk/types.js'
-import { CurrentUser } from '@common/base'
+import { CurrentUser } from 'nanosaas/common'
 import { numberSetting } from '@common/utils/number-setting'
 
 interface InputSchema {

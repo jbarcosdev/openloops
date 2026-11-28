@@ -1,10 +1,10 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { AutomationProps, AutomationRunProps } from '../entities'
 import { AutomationRepository, AutomationRunRepository } from '../repositories'
 import { openRun } from '../utils/open-run'
 import { leaseMs as defaultLeaseMs } from '../utils/settings'
 import { runnerScope } from '../utils/runner-scope'
-import { Scope } from '@common/repositories'
+import { Scope } from 'nanosaas/db'
 
 export interface Params extends BaseUseCaseParams {
 	automationId: string

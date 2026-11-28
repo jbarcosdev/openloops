@@ -1,6 +1,6 @@
 import { LLMClient } from '@clients/llm/llm-client'
 import { LLMError } from '@clients/llm/llm-error'
-import { secretManager } from '@common/utils/secret-manager'
+import { secretManager } from 'nanosaas/common'
 import { Tool } from '@tools/tool'
 
 const mockModels = {

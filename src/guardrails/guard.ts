@@ -1,6 +1,6 @@
 import { createHash } from 'crypto'
-import type { CurrentUser, CurrentSession } from '@common/base'
-import type { Logger } from '@common/logger'
+import type { CurrentUser, CurrentSession } from 'nanosaas/common'
+import type { Logger } from 'nanosaas/common'
 import type { Chat } from '@services/chats/entities/chat.entity'
 import type { RunContext } from '@harness/agent-loop'
 

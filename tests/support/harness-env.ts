@@ -6,7 +6,7 @@ import { confirmationGate, approvalRequest, mcpChangeReview, autonomousAnswer } 
 import type { InternalMcp } from '@harness/index'
 import type { Tool } from '@tools/tool'
 import type { Guard } from '@guardrails/guard'
-import type { CurrentUser } from '@common/base'
+import type { CurrentUser } from 'nanosaas/common'
 import { MemoryDb } from './memory-db'
 import { ScriptedLLM } from './scripted-llm'
 import { fakeMcp } from './fake-mcp'

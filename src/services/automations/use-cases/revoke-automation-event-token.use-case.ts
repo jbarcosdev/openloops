@@ -1,9 +1,8 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { Scope } from '@common/repositories'
-import { revokeToken } from '@services/authentication'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
+import { Scope } from 'nanosaas/db'
+import { revokeToken } from 'nanosaas/authentication'
 import { AutomationRepository } from '../repositories'
-import { AUTOMATION_EVENT_AUDIENCE } from '@services/authentication/helpers/tokens'
-import { readEventToken } from '../utils/event-token'
+import { AUTOMATION_EVENT_AUDIENCE, readEventToken } from '../utils/event-token'
 
 export interface Params extends BaseUseCaseParams {
 	id: string

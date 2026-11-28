@@ -1,5 +1,5 @@
-import { QueryParams, Scope } from '@common/repositories'
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { QueryParams, Scope } from 'nanosaas/db'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { ChatRepository } from '../repositories'
 import { ChatProps } from '../entities'
 

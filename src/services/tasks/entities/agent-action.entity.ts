@@ -1,6 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { Logger } from '@common/logger'
-import { BaseEntity, BaseEntityProps } from '@common/base/base.entity'
+import { Logger, BaseEntity, BaseEntityProps } from 'nanosaas/common'
 import { Tool, BaseParams } from '@tools/tool'
 
 export type ActionStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped'

@@ -1,6 +1,5 @@
-import { QueryOptions } from '@common/repositories'
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { Scope } from '@common/repositories'
+import { QueryOptions, Scope } from 'nanosaas/db'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { McpServerProps } from '../../entities'
 import { McpServerRepository } from '../../repositories'
 

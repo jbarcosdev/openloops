@@ -1,7 +1,6 @@
-import { QueryOptions, Scope } from '@common/repositories'
+import { QueryOptions, Scope } from 'nanosaas/db'
 import { escapeRegex } from '@common/helpers'
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { BaseEntity } from '@common/base/base.entity'
+import { BaseUseCase, BaseUseCaseParams, BaseEntity } from 'nanosaas/common'
 import { WorkspaceItemRepository } from '../repositories'
 import { WorkspaceItemProps, WorkspaceItemKind } from '../entities'
 

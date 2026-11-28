@@ -1,4 +1,4 @@
-import type { CurrentUser } from '@common/base'
+import type { CurrentUser } from 'nanosaas/common'
 
 export interface LLMToolCall {
     id: string

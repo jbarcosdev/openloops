@@ -1,5 +1,4 @@
-import { CurrentUser, CurrentSession } from '@common/base'
-import { Logger } from '@common/logger'
+import { CurrentUser, CurrentSession, Logger } from 'nanosaas/common'
 import { Chat } from '@services/chats/entities/chat.entity'
 import { ChatSettingsProps, ExecutionMode } from '@services/chats/entities/chat-settings.entity'
 import { AgentTask } from '@services/tasks/entities/agent-task.entity'

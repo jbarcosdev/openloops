@@ -1,4 +1,4 @@
-import { secretManager } from '@common/utils/secret-manager'
+import { secretManager } from 'nanosaas/common'
 
 export interface SlackMessage {
     channel: string

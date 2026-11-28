@@ -1,4 +1,4 @@
-import { secretManager } from '@common/utils/secret-manager'
+import { secretManager } from 'nanosaas/common'
 import { Agent } from '@harness/index'
 import { AgiLoop } from '@loops/agi/loop'
 import { LLMClient } from '@clients/llm/llm-client'

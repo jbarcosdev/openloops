@@ -1,6 +1,5 @@
-import { QueryOptions, Scope } from '@common/repositories'
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { BaseEntity } from '@common/base/base.entity'
+import { QueryOptions, Scope } from 'nanosaas/db'
+import { BaseUseCase, BaseUseCaseParams, BaseEntity } from 'nanosaas/common'
 import { AgentTaskRepository } from '../repositories'
 import { AgentTaskProps } from '../entities'
 

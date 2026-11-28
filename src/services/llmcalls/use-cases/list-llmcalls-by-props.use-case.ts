@@ -1,6 +1,6 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { LLMCallRepository } from '../repositories'
-import { QueryOptions, Scope } from '@common/repositories'
+import { QueryOptions, Scope } from 'nanosaas/db'
 import { LLMCallProps } from '../entities'
 
 export interface Params extends BaseUseCaseParams {

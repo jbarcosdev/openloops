@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { BaseEntity, BaseEntityProps } from '@common/base/base.entity'
+import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 import type { LLMMessage } from '@clients/llm/llm-types'
 import { AgentAction, ActionDescriptor, truncateForPrompt } from './agent-action.entity'
 

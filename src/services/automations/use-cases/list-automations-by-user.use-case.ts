@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
-import { QueryOptions, Scope } from '@common/repositories'
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { QueryOptions, Scope } from 'nanosaas/db'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { AutomationProps } from '../entities'
 import { AutomationRepository } from '../repositories'
 

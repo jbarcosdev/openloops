@@ -1,5 +1,5 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { Scope } from '@common/repositories'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
+import { Scope } from 'nanosaas/db'
 import { AgentTraceRepository } from '../repositories'
 import { AgentTraceEntry, AgentTraceEntryProps } from '../entities'
 

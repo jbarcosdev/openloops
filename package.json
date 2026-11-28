@@ -23,14 +23,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./base": {
-      "types": "./dist/common/base/index.d.ts",
-      "default": "./dist/common/base/index.js"
-    },
-    "./common": {
-      "types": "./dist/common/index.d.ts",
-      "default": "./dist/common/index.js"
-    },
     "./core": {
       "types": "./dist/harness/index.d.ts",
       "default": "./dist/harness/index.js"
@@ -55,10 +47,6 @@
       "types": "./dist/guardrails/index.d.ts",
       "default": "./dist/guardrails/index.js"
     },
-    "./authentication": {
-      "types": "./dist/services/authentication/index.d.ts",
-      "default": "./dist/services/authentication/index.js"
-    },
     "./chats": {
       "types": "./dist/services/chats/index.d.ts",
       "default": "./dist/services/chats/index.js"
@@ -78,10 +66,6 @@
     "./automations": {
       "types": "./dist/services/automations/index.d.ts",
       "default": "./dist/services/automations/index.js"
-    },
-    "./users": {
-      "types": "./dist/services/users/index.d.ts",
-      "default": "./dist/services/users/index.js"
     },
     "./tasks": {
       "types": "./dist/services/tasks/index.d.ts",
@@ -144,7 +128,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.6",
     "jest": "^30.5.2",
-    "nanosaas": "0.1.0-beta.2",
+    "nanosaas": "file:/Users/josebarcos/nanosaas-migration-backups/tarballs/nanosaas-0.1.0-beta.3.tgz",
     "pino-pretty": "^13.2.0",
     "ts-jest": "^29.4.15",
     "tsc-alias": "^1.9.10",
@@ -154,7 +138,7 @@
   },
   "peerDependencies": {
     "@sentry/node": "^11.11.0",
-    "nanosaas": "0.1.0-beta.2"
+    "nanosaas": "0.1.0-beta.3"
   },
   "peerDependenciesMeta": {
     "@sentry/node": {

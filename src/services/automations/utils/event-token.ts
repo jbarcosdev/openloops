@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { AUTOMATION_EVENT_AUDIENCE, TokenError, signToken, verifyToken } from '@services/authentication/helpers/tokens'
+import { TokenError, signToken, verifyToken } from 'nanosaas/authentication'
 import { AutomationEventError } from './automation-event-error'
+
+export const AUTOMATION_EVENT_AUDIENCE = 'automation-event'
 
 export interface EventTokenClaims {
 	jti: string

@@ -1,5 +1,4 @@
-import { Logger } from '@common/logger'
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
+import { Logger, BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { AutomationProps, AutomationRunProps } from '../entities'
 import { AutomationRepository, AutomationRunRepository } from '../repositories'
 import { computeNextRun } from '../utils/next-run'

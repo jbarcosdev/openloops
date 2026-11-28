@@ -1,5 +1,5 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { isTokenRevoked } from '@services/authentication'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
+import { isTokenRevoked } from 'nanosaas/authentication'
 import { AutomationRunProps } from '../entities'
 import { AutomationRepository, AutomationRunRepository } from '../repositories'
 import { AutomationEventError } from '../utils/automation-event-error'

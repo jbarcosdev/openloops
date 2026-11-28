@@ -1,5 +1,5 @@
 import { ObjectId } from 'mongodb'
-import { Scope } from '@common/repositories'
+import { Scope } from 'nanosaas/db'
 import { AutomationProps, AutomationRun, AutomationRunStatus, AutomationRunTrigger } from '../entities'
 import { AutomationRunRepository } from '../repositories'
 

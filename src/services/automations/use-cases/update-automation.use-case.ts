@@ -1,6 +1,5 @@
-import { BaseUseCase, BaseUseCaseParams } from '@common/base/base.use-case'
-import { Scope } from '@common/repositories'
-import { VersionConflictError } from '@common/repositories/mongo-db.repository'
+import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
+import { Scope, VersionConflictError } from 'nanosaas/db'
 import { Automation, AutomationPayload, AutomationProps } from '../entities'
 import { AutomationRepository } from '../repositories'
 import { readAutomationFields, assertModel } from '../utils/automation-fields'
