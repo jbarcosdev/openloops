@@ -1,5 +1,5 @@
-import { Logger } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 import { listAutomationRunsByAutomation, listAutomationRunsByUser } from 'openloops/automations'
 
 /**
@@ -7,7 +7,7 @@ import { listAutomationRunsByAutomation, listAutomationRunsByUser } from 'openlo
  */
 async function listRunsOfAnAutomation () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     const result = await listAutomationRunsByAutomation({
         automationId: '6ad0c9a6d3ea4199c9b7ba10',
@@ -23,7 +23,7 @@ async function listRunsOfAnAutomation () {
  */
 async function listRunsThatNeedAttention () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     const paused = await listAutomationRunsByUser({ status: 'paused', actor })
     const failed = await listAutomationRunsByUser({ status: 'failed', actor })

@@ -17,7 +17,7 @@
 
 ```typescript
 import * as Sentry from '@sentry/node'
-import { setErrorReporter } from 'openloops/common'
+import { setErrorReporter } from 'nanosaas/common'
 
 Sentry.init({ dsn: process.env.MY_SENTRY_DSN })
 
@@ -49,7 +49,7 @@ import { AgiLoop } from 'openloops/loops'
 
 const agent = new Agent({ loop: new AgiLoop() })
 
-const result = await agent.run({ input: { message: 'hi, how are you?' }, currentUser })
+const result = await agent.run({ input: { message: 'hi, how are you?' }, actor })
 ```
 
 The first line is the file that declares the reporter. If this run fails, the reporter is called without anything else in this code. The [example](../examples/errors/error-reporting.ts) has the declaration at the top and the code that runs below it, in one file.
@@ -111,7 +111,7 @@ What is not reported are the errors that the use cases throw, such as a missing 
 
 ```typescript
 try {
-    await updateChat({ id, payload: { title }, currentUser })
+    await updateChat({ id, payload: { title }, actor })
 } catch (error) {
     res.status(error.statusCode ?? 500).json({ message: error.errorMessage })
 }
@@ -154,7 +154,7 @@ The simple way is a file of its own that declares the reporter, `error-reporting
 
 ```typescript
 import * as Sentry from '@sentry/node'
-import { setErrorReporter } from 'openloops/common'
+import { setErrorReporter } from 'nanosaas/common'
 
 Sentry.init({ dsn: process.env.MY_SENTRY_DSN })
 
@@ -176,7 +176,7 @@ import './error-reporting-lambda'
 import { listChatsByUser } from 'openloops/chats'
 
 export const handler = async (event: any) => {
-    const result = await listChatsByUser({ options: { page: 1, limit: 10 }, currentUser })
+    const result = await listChatsByUser({ options: { page: 1, limit: 10 }, actor })
 
     return { statusCode: 200, body: JSON.stringify(result) }
 }
@@ -197,7 +197,7 @@ beforeEach(() => setErrorReporter(reporter))
 afterEach(() => setErrorReporter(undefined))
 
 it('reports a failed run', async () => {
-    await agent.run({ input: { message: 'hi' }, currentUser })
+    await agent.run({ input: { message: 'hi' }, actor })
 
     expect(reporter).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ source: 'agent' }))
 })

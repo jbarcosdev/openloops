@@ -1,5 +1,5 @@
-import { Logger } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 import { createInternalMcp, updateInternalMcp, listInternalMcps, deleteInternalMcp } from 'openloops/mcps/admin'
 
 /**
@@ -9,7 +9,7 @@ import { createInternalMcp, updateInternalMcp, listInternalMcps, deleteInternalM
  */
 async function manageInternalMcps () {
     const logger = new Logger()
-    const admin = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const admin = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     if (!admin) throw new Error('[Demo] admin is not defined')
 

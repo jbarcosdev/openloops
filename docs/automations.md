@@ -38,7 +38,7 @@ const result = await createAutomation({
         modelProvider: 'anthropic',
         modelName: 'claude-haiku-5-5',
     },
-    currentUser,
+    actor,
 })
 
 result.triggers.schedule.nextRunAt
@@ -72,7 +72,7 @@ await createAutomation({
             event: {},
         },
     },
-    currentUser,
+    actor,
 })
 ```
 
@@ -117,19 +117,19 @@ It returns the next dates (at most 20) without saving anything, so a screen can 
 ## Managing automations
 
 ```typescript
-await updateAutomation({ id, payload: { triggers: { schedule: { enabled: false } } }, currentUser })
+await updateAutomation({ id, payload: { triggers: { schedule: { enabled: false } } }, actor })
 
-await updateAutomation({ id, payload: { triggers: { event: { enabled: true } } }, currentUser })
+await updateAutomation({ id, payload: { triggers: { event: { enabled: true } } }, actor })
 
-await updateAutomation({ id, payload: { triggers: { event: {} } }, currentUser })
+await updateAutomation({ id, payload: { triggers: { event: {} } }, actor })
 
-await updateAutomation({ id, payload: { triggers: { event: null } }, currentUser })
+await updateAutomation({ id, payload: { triggers: { event: null } }, actor })
 
-const automation = await getAutomationById({ id, currentUser })
+const automation = await getAutomationById({ id, actor })
 
-const automations = await listAutomationsByUser({ options: { page: 1, limit: 10 }, currentUser })
+const automations = await listAutomationsByUser({ options: { page: 1, limit: 10 }, actor })
 
-await deleteAutomation({ id, currentUser })
+await deleteAutomation({ id, actor })
 ```
 
 - **The triggers are merged key by key.** Send only the trigger that changes, and inside it only the fields that change. What you do not send is kept. To pause the whole automation, turn off both triggers.
@@ -153,10 +153,10 @@ const automation = await createAutomation({
         instructions: 'Find the cause of the cost alert in AWS and send a summary to the channel #costs',
         triggers: { event: {} },
     },
-    currentUser,
+    actor,
 })
 
-const data = await issueAutomationEventToken({ id: String(automation._id), expiresIn: '90d', currentUser })
+const data = await issueAutomationEventToken({ id: String(automation._id), expiresIn: '90d', actor })
 
 data.token
 data.expiresAt
@@ -217,7 +217,7 @@ The token is a JWT signed with `JWT_SECRET`. It is not stored: the owner can ask
 
 | Claim | Value |
 | --- | --- |
-| `iss` | `openloops`, like every token of the package (see [authentication](authentication.md#the-tokens)). |
+| `iss` | The issuer of your solution (`openloops` with `appName: 'openloops'`), like every token of the package (see [authentication](authentication.md#the-tokens)). |
 | `aud` | `automation-event`. A session token of a user is refused, and this one does not log anybody in. |
 | `sub` | The id of the automation. It must be the one of the URL. |
 | `v` | The `eventTokenVersion` of the automation when the token was issued. |
@@ -228,17 +228,17 @@ The `eventTokenVersion` is a field of the automation, not of the event trigger, 
 
 | Operation | What it does | Changes `eventTokenVersion` | Effect on the tokens already issued |
 | --- | --- | --- | --- |
-| `issueAutomationEventToken({ id, expiresIn?, currentUser })` | Signs a new token with the current `eventTokenVersion` and a new `jti`. It does not store it and it does not write the automation. | No | None. Every token issued before keeps working, so you can have one per system that sends events. |
-| `revokeAutomationEventToken({ id, token, currentUser })` | Saves the `jti` of the token you pass in `revoked_tokens`. | No | Only that token stops working. The rest are valid. |
-| `rotateAutomationEventTokens({ id, currentUser })` | Adds 1 to `eventTokenVersion` and saves the automation. It does not return a token. | Yes | Every token issued before stops working, because its `v` is not the current version any more. Issue a new one afterwards. |
+| `issueAutomationEventToken({ id, expiresIn?, actor })` | Signs a new token with the current `eventTokenVersion` and a new `jti`. It does not store it and it does not write the automation. | No | None. Every token issued before keeps working, so you can have one per system that sends events. |
+| `revokeAutomationEventToken({ id, token, actor })` | Saves the `jti` of the token you pass in `revoked_tokens`. | No | Only that token stops working. The rest are valid. |
+| `rotateAutomationEventTokens({ id, actor })` | Adds 1 to `eventTokenVersion` and saves the automation. It does not return a token. | Yes | Every token issued before stops working, because its `v` is not the current version any more. Issue a new one afterwards. |
 
 So issuing again does **not** replace the previous token. To "regenerate" a token and kill the old ones, rotate first and then issue. The three are only for the owner of the automation or an admin, and the event trigger must exist: without it they fail with an error.
 
 Four ways to take a token out of use:
 
 - **Let it expire,** if it was issued with `expiresIn`. A token that expires stops working without notice, and the refused events create no run, so watch the `expired` reasons in your logs.
-- **Revoke one token.** If a token leaked, pass it to `revokeAutomationEventToken({ id, token, currentUser })`. Its `jti` goes to the collection `revoked_tokens` and only that token stops working. The entry is deleted by itself when the token would have expired. The tokens are not stored, so there is no list to choose from: you need the leaked token in your hands.
-- **Rotate.** `rotateAutomationEventTokens({ id, currentUser })` increases the version and **every** token issued before stops working. Use it when you do not have the leaked token, or you want to start again. Issue the new token afterwards.
+- **Revoke one token.** If a token leaked, pass it to `revokeAutomationEventToken({ id, token, actor })`. Its `jti` goes to the collection `revoked_tokens` and only that token stops working. The entry is deleted by itself when the token would have expired. The tokens are not stored, so there is no list to choose from: you need the leaked token in your hands.
+- **Rotate.** `rotateAutomationEventTokens({ id, actor })` increases the version and **every** token issued before stops working. Use it when you do not have the leaked token, or you want to start again. Issue the new token afterwards.
 - **Turn the event trigger off.** Its events are refused with the reason `disabled`, and the tokens work again when it is turned on. If you remove the event trigger instead, the tokens are refused with the reason `invalid` until an event is added again, see [managing automations](#managing-automations).
 
 A revoked token is checked after its signature, so an invalid token never reaches the database.
@@ -248,9 +248,9 @@ A revoked token is checked after its signature, so an invalid token never reache
 Every execution is a run.
 
 ```typescript
-const byAutomation = await listAutomationRunsByAutomation({ automationId, status: 'paused', options: { page: 1, limit: 20 }, currentUser })
+const byAutomation = await listAutomationRunsByAutomation({ automationId, status: 'paused', options: { page: 1, limit: 20 }, actor })
 
-const byUser = await listAutomationRunsByUser({ status: 'failed', currentUser })
+const byUser = await listAutomationRunsByUser({ status: 'failed', actor })
 ```
 
 | Field | Meaning |
@@ -305,7 +305,7 @@ The runner does not share anything with the agent you build for your chat. If yo
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `agent` | `{}` (no tools, no guards) | The options of the `Agent` used for every run: tools, guards, `maxIterations`, `strictMode`, `identity`... It can be a function `({ automation, currentUser }) => options` when they depend on the automation or on the user. The loop is `AgiLoop` unless you set `loop`. A custom loop must support autonomous mode (`harness.executionMode`). |
+| `agent` | `{}` (no tools, no guards) | The options of the `Agent` used for every run: tools, guards, `maxIterations`, `strictMode`, `identity`... It can be a function `({ automation, actor }) => options` when they depend on the automation or on the user. The loop is `AgiLoop` unless you set `loop`. A custom loop must support autonomous mode (`harness.executionMode`). |
 | `intervalMs` | `60000` | How often it checks. Also set with `AUTOMATIONS_POLL_INTERVAL_MS`. `runner.wake()` makes it check now. |
 | `leaseMs` | `600000` | How long an automation stays locked while it runs, renewed while the run lasts. Also set with `AUTOMATIONS_LEASE_MS`. |
 | `maxConcurrentRuns` | `3` | How many runs a runner executes at once. |
@@ -353,10 +353,10 @@ const runner = createAutomationRunner({
 ### Running by hand
 
 ```typescript
-const { run } = await runner.runNow({ automationId, currentUser })
+const { run } = await runner.runNow({ automationId, actor })
 ```
 
-It starts the run at once, only if the automation is of `currentUser`, and returns while it keeps running in the background. It does not change the next scheduled run. It is refused if the automation is already running. Any process that has a runner can call it, it does not need to be the one that called `start()`.
+It starts the run at once, only if the automation is of `actor`, and returns while it keeps running in the background. It does not change the next scheduled run. It is refused if the automation is already running. Any process that has a runner can call it, it does not need to be the one that called `start()`.
 
 ### Several instances
 
@@ -409,7 +409,7 @@ Before 0.4.0 this module was called `agentic-jobs`. The old names are not kept a
             recurrence: { type: 'daily', time: '08:00' },
             timezone: 'America/New_York',
         },
-        currentUser,
+        actor,
     })
     ```
 
@@ -427,7 +427,7 @@ Before 0.4.0 this module was called `agentic-jobs`. The old names are not kept a
                 },
             },
         },
-        currentUser,
+        actor,
     })
     ```
 
@@ -460,10 +460,10 @@ Version 0.5.0 lets an automation have a schedule and an event at the same time. 
             enabled: true,
             trigger: { type: 'schedule', recurrence: { type: 'daily', time: '08:00' }, timezone: 'America/New_York' },
         },
-        currentUser,
+        actor,
     })
 
-    await createAutomation({ payload: { name: 'Alarms', instructions: 'Analyze the alarm', trigger: { type: 'event' } }, currentUser })
+    await createAutomation({ payload: { name: 'Alarms', instructions: 'Analyze the alarm', trigger: { type: 'event' } }, actor })
     ```
 
     Now:
@@ -475,10 +475,10 @@ Version 0.5.0 lets an automation have a schedule and an event at the same time. 
             instructions: 'Summarize my open tickets',
             triggers: { schedule: { enabled: true, recurrence: { type: 'daily', time: '08:00' }, timezone: 'America/New_York' } },
         },
-        currentUser,
+        actor,
     })
 
-    await createAutomation({ payload: { name: 'Alarms', instructions: 'Analyze the alarm', triggers: { event: {} } }, currentUser })
+    await createAutomation({ payload: { name: 'Alarms', instructions: 'Analyze the alarm', triggers: { event: {} } }, actor })
     ```
 
     Sending `trigger` or `enabled` in the payload of `createAutomation` or `updateAutomation` fails with an error that says where the field went, so nothing is ignored silently.

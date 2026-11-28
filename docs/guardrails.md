@@ -57,7 +57,7 @@ const noSpam = new Guard({
 | `type` | Where it runs. Only `'input'` exists: it runs on the user message before the model. |
 | `reply` | What the user receives when the guard blocks. |
 | `ref` | Reference shown to the user and written to the traces. Derived from `name` when omitted. |
-| `handler` | Receives `{ message, chat, currentUser, currentSession, skillParams, logger }` and returns `{ passed, reason? }`. May be async. |
+| `handler` | Receives `{ message, chat, actor, requestContext, skillParams, logger }` and returns `{ passed, reason? }`. May be async. |
 
 ## What happens when a guard blocks
 

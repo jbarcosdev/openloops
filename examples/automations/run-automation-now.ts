@@ -1,5 +1,5 @@
-import { Logger } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 import { createAutomationRunner } from 'openloops/automations'
 import { webSearchTool } from 'openloops/tools'
 
@@ -8,7 +8,7 @@ import { webSearchTool } from 'openloops/tools'
  */
 async function runNow () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     const runner = createAutomationRunner({
         agent: { tools: [webSearchTool] },

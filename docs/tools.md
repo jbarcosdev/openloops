@@ -29,7 +29,7 @@ export const greetUserTool = new Tool({
         required: ['firstName'],
     },
     handler: async (params: Params): Promise<Output> => {
-        const { currentUser, sessionId, answerId, firstName } = params
+        const { actor, sessionId, answerId, firstName } = params
         return { data: { greeting: `Hi ${firstName}` } }
     },
 })
@@ -43,7 +43,7 @@ export const greetUserTool = new Tool({
 | `destructive` | `true` makes the agent ask the user to confirm before it runs. Defaults to `false`, so set it explicitly for anything that changes or deletes data. |
 | `handler` | Receives the arguments plus `BaseParams` and returns `{ data }`. |
 
-`BaseParams` (`currentUser`, `sessionId`, `answerId`) is always merged into the arguments your handler receives. Destructure and ignore the ones you don't need.
+`BaseParams` (`actor`, `sessionId`, `answerId`) is always merged into the arguments your handler receives. Destructure and ignore the ones you don't need.
 
 A `Tool` instance is shared. Never write to `this` inside a handler. Everything that varies between calls comes in through `params`.
 

@@ -1,30 +1,29 @@
 import { Agent } from 'openloops/core'
-import { Logger, runWithConfigs, SecretManager } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Actor, Logger, encryptConfigValue, runWithTenant } from 'nanosaas/common'
 import { AgiLoop } from 'openloops/loops'
 
 /**
  * Serves two agents from the same process. Each one has its own database, its own JWT secret and its own model key, and the
- * values are stored encrypted. Everything inside `runWithConfigs` reads that configuration and never the environment.
+ * values are stored encrypted. Everything inside `runWithTenant` reads that configuration and never the environment.
  */
 const agents: Record<string, Record<string, string>> = {
     acme: {
         OPENLOOPS_DB_URI: 'mongodb://localhost:27017',
         OPENLOOPS_DB_NAME: 'agent_acme',
-        JWT_SECRET: SecretManager.encrypt('acme-jwt-secret', 1),
-        ANTHROPIC_API_KEY: SecretManager.encrypt(process.env.ACME_ANTHROPIC_API_KEY as string, 1),
+        JWT_SECRET: encryptConfigValue('JWT_SECRET', 'acme-jwt-secret', { tenantId: 'acme' }),
+        ANTHROPIC_API_KEY: encryptConfigValue('ANTHROPIC_API_KEY', process.env.ACME_ANTHROPIC_API_KEY as string, { tenantId: 'acme' }),
     },
     globex: {
         OPENLOOPS_DB_URI: 'mongodb://localhost:27017',
         OPENLOOPS_DB_NAME: 'agent_globex',
-        JWT_SECRET: SecretManager.encrypt('globex-jwt-secret', 1),
-        ANTHROPIC_API_KEY: SecretManager.encrypt(process.env.GLOBEX_ANTHROPIC_API_KEY as string, 1),
+        JWT_SECRET: encryptConfigValue('JWT_SECRET', 'globex-jwt-secret', { tenantId: 'globex' }),
+        ANTHROPIC_API_KEY: encryptConfigValue('ANTHROPIC_API_KEY', process.env.GLOBEX_ANTHROPIC_API_KEY as string, { tenantId: 'globex' }),
     },
 }
 
 async function handleRequest (agentName: string, userId: string, message: string) {
-    return runWithConfigs(agents[agentName], async () => {
-        const actor = await ActorLike.asyncFromDB(userId)
+    return runWithTenant(agentName, agents[agentName], async () => {
+        const actor = Actor.fromClaims({ userId: userId })
 
         if (!actor) throw new Error('[Demo] current user is not defined')
 

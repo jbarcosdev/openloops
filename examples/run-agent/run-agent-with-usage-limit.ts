@@ -1,6 +1,6 @@
 import { Agent, UsageLimit } from 'openloops/core'
-import { Logger } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 import { AgiLoop } from 'openloops/loops'
 
 /**
@@ -14,7 +14,7 @@ const PAID_LIMIT: UsageLimit = { maxCostUsd: 1, period: 'month' }
 
 async function runAgentWithUsageLimit () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     if (!actor) throw new Error('[Demo] current user is not defined')
 

@@ -1,5 +1,5 @@
-import { Logger } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 import { getLLMUsageByChat } from 'openloops/llmcalls'
 
 /**
@@ -7,7 +7,7 @@ import { getLLMUsageByChat } from 'openloops/llmcalls'
  */
 async function getChatUsage () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     const result = await getLLMUsageByChat({
         chatId: '6abc454162624f9e01929cd8',

@@ -1,4 +1,4 @@
-import { Logger } from 'openloops/common'
+import { Logger } from 'nanosaas/common'
 import { createAutomationRunner } from 'openloops/automations'
 import { webSearchTool } from 'openloops/tools'
 import { inputGuards } from 'openloops/guardrails'

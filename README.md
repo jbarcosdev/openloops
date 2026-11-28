@@ -12,20 +12,19 @@ Openloops is an open source **harness** for building AI agents. An agent is thre
 
 ```typescript
 import { Agent } from 'openloops/core'
-import { Logger } from 'openloops/common'
-import { CurrentUser } from 'openloops/base'
+import { Actor, Logger } from 'nanosaas/common'
 import { AgiLoop } from 'openloops/loops'
 import { fetchUrlTool } from 'openloops/tools'
 
 const logger = new Logger()
-const currentUser = await CurrentUser.asyncFromDB(userId)
+const actor = Actor.fromClaims({ userId })
 const agent = new Agent({ loop: new AgiLoop() })
 
 agent.addTool(fetchUrlTool) // reads web pages as text, it needs no key
 
 const result = await agent.run({
     input: { message: 'what is the current price of Bitcoin?' },
-    currentUser,
+    actor,
 })
 
 logger.info(result.data.lastAnswer, '[Demo] Result')
@@ -73,7 +72,7 @@ The package has no controllers: the authorization of every endpoint is the respo
 
 If you've stood up [OpenClaw](https://github.com/openclaw/openclaw), [Hermes Agent](https://github.com/NousResearch/hermes-agent), or [ZeroClaw](https://github.com/zeroclaw-labs/zeroclaw), you already know how good a single, always-on personal agent can feel. You also know what happens the moment you try to make it serve every customer of a product: there's no clean boundary between "my agent" and "your agent." Conversations, memory, and connected tools were never designed to be scoped per user in the first place.
 
-`openloops` starts from the opposite assumption. Every chat, every task, every piece of context, and every connected MCP server is scoped to a `currentUser` from the ground up, not bolted on later. Two users, same deployment, completely separate agents, with zero risk of one seeing the other's history or tools.
+`openloops` starts from the opposite assumption. Every chat, every task, every piece of context, and every connected MCP server is scoped to a `actor` from the ground up, not bolted on later. Two users, same deployment, completely separate agents, with zero risk of one seeing the other's history or tools.
 
 ## If you've already tried LangGraph or CrewAI
 
@@ -91,7 +90,7 @@ You know the pattern: before you write a single line of what your agent actually
 - **Automations.** Tasks that the agent runs by itself, on a schedule (daily, weekly, monthly or once, in the timezone of the user) or when another system sends an event, with signed tokens that can be revoked and a queue per automation. A worker runs what is due, safely across several instances, and keeps a history of every run with its chat. See [automations](docs/automations.md).
 - **Guardrails.** Input guards block messages with card numbers, emails, code or anything you define, before the model sees them. See [guardrails](docs/guardrails.md).
 - **Usage and cost tracking.** Every LLM call is recorded. Get the tokens and cost of a chat or an answer, and per-user statistics by model and by period. Cap what a user can spend in a day, a week or a month with `usageLimit`. See [usage](docs/usage.md) and [usage limit](docs/agent.md#usage-limit).
-- **Users and authentication included.** User management and login with tokens, so you don't need a parallel system just to have an identity to hand the `Agent`.
+- **Identity from `nanosaas`.** Users, login and tokens come from `nanosaas`, a peer dependency, so you don't need a parallel system just to have an identity to hand the `Agent`.
 - **Any LLM provider, including local ones.** Built on [`@earendil-works/pi-ai`](https://www.npmjs.com/package/@earendil-works/pi-ai), so OpenAI, Anthropic, Google, and self-hosted models (e.g. via Ollama) all work the same way, chosen per chat.
 - **Observability without ceremony.** Langfuse is built in: set the environment variables and every LLM call is traced. Errors go to one function that you register, so you report them to Sentry or to whatever tool you use. Every node, skill and guard also writes a trace you can read back.
 
@@ -128,7 +127,7 @@ import { createMcpServer } from 'openloops/mcps'
 
 await createMcpServer({
     payload: { name: 'my-mcp', type: 'http', url: 'https://example.dev/api/mcp' },
-    currentUser,
+    actor,
 })
 ```
 
@@ -155,7 +154,7 @@ This is a comparison against the self-hosted, open-source versions of LangGraph 
 | Multi-user scoping | Built in: chats, tasks, context, and MCP servers are per-user from the start | Conversations are scoped by a `thread_id`. Mapping them to users, and scoping memory and tools per user, is up to you | Not a concept of the framework, you build it |
 | Tool execution & retries | Validation, confirmation of destructive tools, duplicate and invented-id protection, and LLM and MCP connection retries are built into the harness. A failed step goes back to the model, which decides how to continue | Per-node `RetryPolicy` and error handling that you configure | Retry limits are configured per agent or task |
 | MCP support | Native: servers are a per-user record, tools load on demand, and every server goes through an approval flow | A separate package (`langchain-mcp-adapters`) with a client that you wire into the graph | Native `mcps` field on agents, or `MCPServerAdapter`. Servers are declared in code, not loaded per user |
-| User management | Included (`openloops/users`, `openloops/authentication`) | Not included, you build your own | Not included, you build your own |
+| User management | Through `nanosaas` (peer dependency) | Not included, you build your own | Not included, you build your own |
 | LLM usage/cost tracking | Included (`openloops/llmcalls`): per answer, per chat, and per-user statistics | Not included in OSS, available via paid LangSmith | Third-party integrations such as OpenLIT report token usage and cost |
 | Observability | Langfuse via env vars, a hook to report errors to the tool you use, and traces stored per chat | Your own tracing setup, or paid LangSmith | Third-party integrations (Langfuse, OpenLIT, Arize Phoenix, Opik, Weave) that you set up |
 | What you write | Your interface, your tools and MCP servers. The loop is included, and you can write your own | Nodes and the graph's edges, explicitly | Agents, tasks, and crew orchestration, declared per role |
@@ -166,9 +165,9 @@ Neither approach is "wrong." LangGraph's explicit graph declaration is a deliber
 ## Quick start (local)
 
 ```bash
-npm install openloops
+npm install openloops nanosaas
 # or
-yarn add openloops
+yarn add openloops nanosaas
 ```
 
 Spin up a local MongoDB with the included `docker-compose.yml`:
@@ -186,9 +185,8 @@ NODE_ENV=development
 OPENLOOPS_DB_URI="mongodb://localhost:27017/"
 OPENLOOPS_DB_NAME='openloops'
 
-SECRET_MANAGER_KEY=secret
-# Only for ENC:v<N>: values, see docs/configuration.md
-# SECRET_MANAGER_KEY_V1=
+# Only for ENC:v2: values, see docs/configuration.md
+# OPENLOOPS_ENCRYPTION_KEY_V1=
 
 # Default model provider (anthropic, claude-haiku-5-5)
 ANTHROPIC_API_KEY=
@@ -269,11 +267,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 | `openloops/mcps` | MCP server management, connection check and trust decisions |
 | `openloops/automations` | Scheduled and event tasks, their runs and the runner that executes them |
 | `openloops/chats` | Chats and their messages: list, read, update, delete |
-| `openloops/users` | User management |
-| `openloops/authentication` | Login and token issuing |
 | `openloops/llmcalls` | LLM usage and cost tracking |
-| `openloops/base` | `CurrentUser`, `CurrentSession`, `Scope` |
-| `openloops/common` | `Logger` and shared utilities |
 | `openloops/clients` | `LLMClient` and the HTTP clients used by built-in tools (e.g. Serper) |
 
 ## Learn more

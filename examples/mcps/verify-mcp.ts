@@ -1,5 +1,5 @@
-import { Logger } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 import { verifyMcpServerConnection } from 'openloops/mcps'
 
 /**
@@ -7,7 +7,7 @@ import { verifyMcpServerConnection } from 'openloops/mcps'
  */
 async function verifyMcp () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     const result = await verifyMcpServerConnection({
         id: '6ab59c88d3ea4199c9b7ba09',

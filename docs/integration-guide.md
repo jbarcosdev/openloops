@@ -6,7 +6,7 @@ This page is for whoever builds the backend that uses `openloops`, a person or a
 
 `openloops` is a harness for agents, and it gives you a set of use cases that read and write MongoDB. It does **not** include an HTTP server, routes, controllers, sessions or authorization. Your backend owns those, and calls `openloops` from its own handlers.
 
-Requirements: Node 22 or newer and a MongoDB database. Install it with `npm install openloops` or `yarn add openloops`, set the environment variables of [configuration](configuration.md), and import from the subpaths (`openloops/core`, `openloops/mcps`, and so on).
+Requirements: Node 22 or newer and a MongoDB database. Install it with `npm install openloops nanosaas` or `yarn add openloops nanosaas` (`nanosaas` is a peer dependency, at the exact version that `openloops` asks for), call `configure({ appName: 'openloops' })` once when your process starts, set the environment variables of [configuration](configuration.md), and import from the subpaths (`openloops/core`, `openloops/mcps`, and so on). Users, login and tokens come from `nanosaas` (see [authentication](authentication.md)).
 
 ## Tell your coding agent where this is
 
@@ -21,18 +21,18 @@ The package has no controllers: the authorization of every endpoint is the respo
 
 ## The rule that matters most: always pass the user
 
-The use cases check who owns every record, in the repository, with the `currentUser` you pass. Read [authorization](authorization.md) once.
+The use cases check who owns every record, in the repository, with the `actor` you pass. Read [authorization](authorization.md) once.
 
 - A record that is not the user's is answered as if it did not exist: a 404 `HttpError` from the functions that update or delete, and `null` from the getters, `getChatById` included.
-- A call without `currentUser` fails with 401. Your endpoint is still the one that authenticates the request and builds the `currentUser` from the token.
-- An administrator acts on the records of other users only with `scope: Scope.asAdmin(currentUser)`, and a worker or a webhook with `Scope.system('reason')`. Never build a scope from a value that comes from a request.
+- A call without `actor` fails with 401. Your endpoint is still the one that authenticates the request and builds the `actor` from the token.
+- An administrator acts on the records of other users only with `scope: Scope.asAdmin(actor)`, and a worker or a webhook with `Scope.system('reason')`. Never build a scope from a value that comes from a request.
 
 ## Which endpoint calls what
 
 | Your endpoint | `openloops` call |
 | --- | --- |
-| Send a message | `new Agent({ loop, tools, guards }).run({ input: { message, chatId? }, currentUser })` |
-| Stop a running message | `Agent.interruptExecution(chatId, currentUser)` |
+| Send a message | `new Agent({ loop, tools, guards }).run({ input: { message, chatId? }, actor })` |
+| Stop a running message | `Agent.interruptExecution(chatId, actor)` |
 | List, read, delete chats | `listChatsByUser` (with `executionMode` to separate interactive from autonomous, `search` for the title and the messages, and `select` for a light history list), `getChatById`, `updateChat` to rename a chat with `title`, `deleteChat` |
 | Poll the state of a chat | `getChatById({ id, select: { state: 1 } })` |
 | Manage MCP servers | `createMcpServer`, `listMcpServersByUser`, `getMcpServerById`, `updateMcpServer`, `deleteMcpServer`, `verifyMcpServerConnection` |
@@ -43,7 +43,7 @@ The use cases check who owns every record, in the repository, with the `currentU
 | Receive an event from another system | `receiveAutomationEvent`, public endpoint, authenticated only by the token of the automation |
 | Tokens of an event automation | `issueAutomationEventToken`, `revokeAutomationEventToken`, `rotateAutomationEventTokens` |
 | History of runs | `listAutomationRunsByAutomation`, `listAutomationRunsByUser` |
-| "Run now" | `runner.runNow({ automationId, currentUser })` |
+| "Run now" | `runner.runNow({ automationId, actor })` |
 | Sign in, sessions, users | `login`, `refreshSession`, `logout`, `issuePasswordResetToken`, `resetPassword`, `changePassword`, `createUser`, `getUserById`, `updateUser`, `deleteUser` |
 
 ## Running the agent for a message
@@ -51,10 +51,10 @@ The use cases check who owns every record, in the repository, with the `currentU
 ```typescript
 import { Agent } from 'openloops/core'
 import { AgiLoop } from 'openloops/loops'
-import { CurrentUser } from 'openloops/base'
+import { Actor } from 'nanosaas/common'
 import { inputGuards } from 'openloops/guardrails'
 
-const currentUser = await CurrentUser.asyncFromDB(userIdFromYourAuth)
+const actor = Actor.fromClaims({ userId: userIdFromYourAuth })
 
 const agent = new Agent({
     loop: new AgiLoop(),
@@ -64,7 +64,7 @@ const agent = new Agent({
 
 const { data, error } = await agent.run({
     input: { message, chatId },
-    currentUser,
+    actor,
 })
 ```
 
@@ -103,7 +103,7 @@ Your users register their own servers, and every server must be approved before 
 Three parts, as described in [automations](automations.md):
 
 1. Endpoints that create and manage automations and read their runs, from the table above.
-2. If you use event triggers, one public endpoint that calls `receiveAutomationEvent` with the token of the `Authorization` header. It answers 202 without running the agent, and it is the only call that does not need a `CurrentUser`.
+2. If you use event triggers, one public endpoint that calls `receiveAutomationEvent` with the token of the `Authorization` header. It answers 202 without running the agent, and it is the only call that does not need a `Actor`.
 3. A worker process that you start once, with the options of the agent your automations should use:
 
 ```typescript
@@ -124,7 +124,7 @@ runner.start()
 
 ## Security checklist
 
-- Pass the `currentUser` of the request to every call, and build it from the verified token.
+- Pass the `actor` of the request to every call, and build it from the verified token.
 - Never take a `scope` from the body or the query of a request.
 - Mask `headers` and `history` of MCP servers.
 - Add input guards for what your product must never receive, such as card numbers.

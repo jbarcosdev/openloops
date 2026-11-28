@@ -71,8 +71,8 @@ The first argument of a node is everything it needs to read:
 
 ```typescript
 ctx.currentMessage
-ctx.currentUser
-ctx.currentSession
+ctx.actor
+ctx.requestContext
 ctx.identity
 ctx.chat
 ctx.task

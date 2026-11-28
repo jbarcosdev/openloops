@@ -1,4 +1,4 @@
-import { Logger } from 'openloops/common'
+import { Logger } from 'nanosaas/common'
 import { previewAutomationRuns } from 'openloops/automations'
 
 /**

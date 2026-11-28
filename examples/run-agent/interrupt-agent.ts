@@ -1,13 +1,13 @@
 import { Agent } from 'openloops/core'
-import { Logger } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 
 /**
  * Asks a running chat to stop. The loop stops before its next node, so a node that is already running finishes first.
  */
 async function interruptAgent () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     if (!actor) throw new Error('[Demo] current user is not defined')
 

@@ -29,7 +29,7 @@ const result = await createMcpServer({
             Authorization: 'Bearer ...',
         },
     },
-    currentUser,
+    actor,
 })
 ```
 
@@ -60,10 +60,10 @@ The latest manifest is `history[0]`. The approved manifest is the entry of `hist
 ```typescript
 const page = await listMcpServersByUser({
     options: { page: 1, limit: 10 },
-    currentUser,
+    actor,
 })
 
-const all = await listAllMcpServersByUser({ currentUser })
+const all = await listAllMcpServersByUser({ actor })
 ```
 
 `listMcpServersByUser` is paginated (page 1, 10 per page by default) and sorted by last update, newest first. Use it for a management screen.
@@ -73,7 +73,7 @@ const all = await listAllMcpServersByUser({ currentUser })
 ## Getting one by id
 
 ```typescript
-const result = await getMcpServerById({ id: mcpServerId, currentUser })
+const result = await getMcpServerById({ id: mcpServerId, actor })
 ```
 
 ## Updating a server
@@ -86,7 +86,7 @@ const result = await updateMcpServer({
         headers: { Authorization: 'Bearer <new-token>' },
         __v: current.__v,
     },
-    currentUser,
+    actor,
 })
 ```
 
@@ -98,9 +98,9 @@ const result = await updateMcpServer({
 ## Deleting a server
 
 ```typescript
-await deleteMcpServer({ id: mcpServerId, currentUser })
+await deleteMcpServer({ id: mcpServerId, actor })
 
-await deleteMcpServer({ id: mcpServerId, hardDelete: true, currentUser })
+await deleteMcpServer({ id: mcpServerId, hardDelete: true, actor })
 ```
 
 The first one is a soft delete. A hard delete is for admins only.
@@ -108,7 +108,7 @@ The first one is a soft delete. A hard delete is for admins only.
 ## Checking the connection
 
 ```typescript
-const result = await verifyMcpServerConnection({ id: mcpServerId, currentUser })
+const result = await verifyMcpServerConnection({ id: mcpServerId, actor })
 ```
 
 Connects, reads the manifest and stores it in `history` if it is new, or stores a sanitized error and `status: 'error'`. The agent calls it by itself when it sees that a server changed. You can call it from a "test connection" button.
@@ -120,10 +120,10 @@ await decideMcpServerTrust({
     id: mcpServerId,
     decision: 'approve',
     manifestHash: result.history[0].hash,
-    currentUser,
+    actor,
 })
 
-await decideMcpServerTrust({ id: mcpServerId, decision: 'block', currentUser })
+await decideMcpServerTrust({ id: mcpServerId, decision: 'block', actor })
 ```
 
 - Approving requires the hash of the manifest the user reviewed, and it must be the latest one in `history`. If the server changed since the user looked at it, the call fails and the user has to review again.
@@ -168,7 +168,7 @@ agent.addInternalMcp({ name: 'other', url: 'https://other.example.com/mcp' })
 
 await agent.run({
     input: { message: 'how much did I spend on food this month?' },
-    currentUser,
+    actor,
     mcpTokens: { budget: sessionToken },
 })
 ```
@@ -213,7 +213,7 @@ const agent = new Agent({
 
 await agent.run({
     input: { message: 'summarize my week' },
-    currentUser,
+    actor,
     mcpTokens: { budget: sessionToken, crm: sessionToken },
 })
 ```
@@ -248,13 +248,13 @@ const mcp = await createInternalMcp({
         url: 'https://api.example.com/mcp',
         headers: { Authorization: 'Bearer {{token}}' },
     },
-    currentUser: admin,
+    actor: admin,
 })
 
-await updateInternalMcp({ id: mcp._id, payload: { enabled: false, __v: mcp.__v }, currentUser: admin })
+await updateInternalMcp({ id: mcp._id, payload: { enabled: false, __v: mcp.__v }, actor: admin })
 ```
 
-- Every function needs an admin as `currentUser` and answers 403 otherwise. The sub-route separates the code, the permission is what protects it.
+- Every function needs an admin as `actor` and answers 403 otherwise. The sub-route separates the code, the permission is what protects it.
 - `name` and `url` are required, `type` is always `http`, `environment` is optional and `enabled` defaults to `true`. A disabled server is not loaded. The name must be unique among the internal servers (409).
 - A header with `{{token}}` uses `mcpTokens[name]` of the run. The stored servers have no `autonomousToken`, which exists only in the servers declared in code, so in an automation they are available only when the token is written in the header (for example `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjcm0uZXhhbXBsZS5jb20iLCJzdWIiOiJzdmMtb3Blbmxvb3BzLWNybSIsImF1ZCI6ImNybS1tY3AiLCJzY29wZSI6ImNybTpyZWFkIGNybTp3cml0ZSIsImlhdCI6MTc2MjIxNDQwMCwiZXhwIjoxNzkzNzUwNDAwfQ.YCtd8mv7RZpaZb3Z1aSl25MGP2QRWHc8RtA82MJOH7U`), which is sent as it is in every run.
 - Deleting is permanent. Internal servers have no owner, so they are not listed to any user.

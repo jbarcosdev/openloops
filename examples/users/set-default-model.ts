@@ -1,21 +1,18 @@
-import { Logger } from 'openloops/common'
-import { updateUser } from 'openloops/users'
-import { ActorLike } from 'openloops/base'
+import { Actor, Logger } from 'nanosaas/common'
+import { registerDefaultModelExtension, setDefaultModel } from 'openloops/core'
+
+registerDefaultModelExtension()
 
 /**
  * Sets the default model of the user, used when a run or a chat does not choose one.
  */
-async function setDefaultModel () {
+async function setUserDefaultModel () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
-    const result = await updateUser({
+    const result = await setDefaultModel({
         id: '6ab56894eb20887d1ef7942c',
-        payload: {
-            preferences: {
-                defaultModel: { provider: 'anthropic', model: 'claude-haiku-5-5' },
-            },
-        },
+        model: { provider: 'anthropic', model: 'claude-haiku-5-5' },
         actor,
     })
 
@@ -26,17 +23,11 @@ async function setDefaultModel () {
  * Removes the default model of the user.
  */
 async function removeDefaultModel () {
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
-    await updateUser({
-        id: '6ab56894eb20887d1ef7942c',
-        payload: {
-            preferences: { defaultModel: null as any },
-        },
-        actor,
-    })
+    await setDefaultModel({ id: '6ab56894eb20887d1ef7942c', model: null, actor })
 }
 
-setDefaultModel()
+setUserDefaultModel()
 
 // removeDefaultModel()

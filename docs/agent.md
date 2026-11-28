@@ -54,8 +54,8 @@ const result = await agent.run({
         modelProvider: 'anthropic',
         modelName: 'claude-haiku-5-5',
     },
-    currentUser,
-    currentSession,
+    actor,
+    requestContext,
 })
 ```
 
@@ -72,7 +72,7 @@ Omit `chatId` to start a brand-new chat. Pass an existing `chatId` to continue a
 | `notifyOnCompletion` | Exposed as `agent.notifyOnCompletion` so a post execution hook can notify the user. |
 | `isPrivateSession` | Stored in the chat settings for your application to use. |
 
-`currentSession` is optional. It carries device, location and locale, which skills use to answer in the right time zone and language.
+`requestContext` is optional. It carries device, location and locale, which skills use to answer in the right time zone and language.
 
 `mcpTokens` is optional. It gives the token of the user to each [internal MCP server](mcp-servers.md#internal-mcp-servers), by name. It is never saved. In an [autonomous run](#autonomous-mode) with no token for a server, the `autonomousToken` of that server is used, see [automations](automations.md#internal-mcp-servers-in-an-automation).
 
@@ -83,7 +83,7 @@ Pass `usageLimit` in the run to cap what a user can spend, in US dollars, in a p
 ```typescript
 const result = await agent.run({
     input: { message: 'hi' },
-    currentUser,
+    actor,
     usageLimit: { maxCostUsd: 1, period: 'month' },
 })
 ```
@@ -113,7 +113,7 @@ const limits = {
 
 const result = await agent.run({
     input,
-    currentUser,
+    actor,
     usageLimit: limits[userPays ? 'paid' : 'free'],
 })
 
@@ -132,11 +132,11 @@ An autonomous run is one where nobody is in the chat while the agent works, for 
 await agent.run({
     input: { message: 'Every morning, summarize my open tickets' },
     options: { executionMode: 'autonomous' },
-    currentUser,
+    actor,
 })
 ```
 
-`currentUser` is still required: it owns the chat and the MCP servers. What changes while a run is autonomous:
+`actor` is still required: it owns the chat and the MCP servers. What changes while a run is autonomous:
 
 - The model is told that nobody is present, so it plans the whole task and writes a complete final answer.
 - Questions the model sends with `ask_user` are answered by an automatic evaluator, a skill that only knows the context of the task. The model receives the answer marked as automatic and is told to use its judgment. The evaluator never grants permissions and says it cannot decide when the context does not settle the question. At most 3 questions per task are answered this way.
@@ -157,7 +157,7 @@ To run an agent on a schedule, see [automations](automations.md).
 `agent.run` does not throw for failures inside the run. It returns:
 
 ```typescript
-const { data, error } = await agent.run({ input, currentUser })
+const { data, error } = await agent.run({ input, actor })
 
 data?.lastAnswer
 data?.messages
@@ -263,7 +263,7 @@ const stop = agent.onActivity(activity => {
     stream.write(`event: activity\ndata: ${JSON.stringify({ activity })}\n\n`)
 })
 
-await agent.run({ input: { chatId, message }, currentUser })
+await agent.run({ input: { chatId, message }, actor })
 
 stop()
 ```
@@ -279,7 +279,7 @@ The listener receives every change of the activity of the run while it is in pro
 ## Stopping a running turn
 
 ```typescript
-await Agent.interruptExecution(chatId, currentUser)
+await Agent.interruptExecution(chatId, actor)
 ```
 
 Call it from a separate request while `agent.run()` is still executing, for example when the user presses stop. The running loop checks for the request before every node and stops cleanly. The next message in that chat starts again from the initial node of the loop.

@@ -1,6 +1,6 @@
 import { Agent, AgentLoop, AgentStatus, Harness, RunContext } from 'openloops/core'
-import { Logger } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 import { fastResponder } from 'openloops/loops'
 
 /**
@@ -45,7 +45,7 @@ export class EchoLoop extends AgentLoop {
  */
 async function runCustomLoop () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     if (!actor) throw new Error('[Demo] current user is not defined')
 

@@ -34,28 +34,28 @@ Messages with `excludeFromContext` are shown in the history but never sent to th
 ```typescript
 const result = await listChatsByUser({
     options: { page: 1, limit: 10 },
-    currentUser,
+    actor,
 })
 ```
 
 Sorted by last update, newest first. Defaults to page 1 and 10 chats. The result has `items` and `hasMore`, which is `true` when there is a next page.
 
 ```typescript
-const autonomous = await listChatsByUser({ executionMode: 'autonomous', currentUser })
+const autonomous = await listChatsByUser({ executionMode: 'autonomous', actor })
 
-const interactive = await listChatsByUser({ executionMode: 'interactive', currentUser })
+const interactive = await listChatsByUser({ executionMode: 'interactive', actor })
 ```
 
 `executionMode` is optional. `autonomous` returns the chats that were created by an autonomous run and `interactive` returns the rest, including the chats saved before the mode existed. Combine it with `state.status` to show the autonomous runs that need attention: `awaiting_user_confirmation` or `awaiting_user_input` mean the run is paused until the user answers in the chat, and `failed` means it failed.
 
 ```typescript
-const found = await listChatsByUser({ search: 'netflix', currentUser })
+const found = await listChatsByUser({ search: 'netflix', actor })
 ```
 
 `search` is optional. It returns the chats whose title or at least one message contains the text, ignoring case, in the same order and with the same pagination. The text is matched literally, so characters such as `(` or `.` have no special meaning. It reads the messages without an index, which is fine for the chats of one user. An empty text is ignored.
 
 ```typescript
-const history = await listChatsByUser({ search: 'netflix', select: { title: 1, updatedAt: 1 }, currentUser })
+const history = await listChatsByUser({ search: 'netflix', select: { title: 1, updatedAt: 1 }, actor })
 ```
 
 `select` is optional and limits the fields that come back, as in `getChatById`. Without it every chat comes complete, with all its messages. A history list only needs a few fields, and `_id` always comes. `search` does not depend on `select`: it still looks in the messages when they are not returned, and the chat that the user picks is loaded with `getChatById`. A history without messages cannot show the first message of a chat that has no title, so [migrate the old chats](#migrating-to-080).
@@ -65,9 +65,9 @@ const history = await listChatsByUser({ search: 'netflix', select: { title: 1, u
 In an interactive run the first node, `fast_responder`, writes a title for a chat that has none: at most 50 characters, in the language of the first message. The loop saves it on one line, without tags and cut to 80 characters, and never replaces a title that already exists. If the model returns nothing usable the chat stays without a title and the next message asks again. An autonomous run skips that node, so set the title yourself when you create its chat if you want one.
 
 ```typescript
-await updateChat({ id: chatId, payload: { title: 'Trip to Lisbon' }, currentUser })
+await updateChat({ id: chatId, payload: { title: 'Trip to Lisbon' }, actor })
 
-await updateChat({ id: chatId, payload: { settings: { notifyOnCompletion: true } }, unset: { title: '' }, currentUser })
+await updateChat({ id: chatId, payload: { settings: { notifyOnCompletion: true } }, unset: { title: '' }, actor })
 ```
 
 The first call renames the chat, and the agent keeps that title from then on. The second removes the title, so the next message gets a new one.
@@ -95,9 +95,9 @@ The changelog also lists two smaller changes of this version: `sanitizeString` n
 ## Getting one chat
 
 ```typescript
-const result = await getChatById({ id: chatId, currentUser })
+const result = await getChatById({ id: chatId, actor })
 
-const state = await getChatById({ id: chatId, select: { state: 1 }, currentUser })
+const state = await getChatById({ id: chatId, select: { state: 1 }, actor })
 ```
 
 `select` limits the fields that come back, which is handy for polling the status of a long run.
@@ -105,9 +105,9 @@ const state = await getChatById({ id: chatId, select: { state: 1 }, currentUser 
 ## Creating and updating
 
 ```typescript
-const created = await createChat({ payload: { settings: { loopName: 'agi' } }, currentUser })
+const created = await createChat({ payload: { settings: { loopName: 'agi' } }, actor })
 
-await updateChat({ id: chatId, payload: { settings: { modelProvider: 'anthropic', modelName: 'claude-haiku-5-5' } }, currentUser })
+await updateChat({ id: chatId, payload: { settings: { modelProvider: 'anthropic', modelName: 'claude-haiku-5-5' } }, actor })
 ```
 
 You rarely need `createChat`: `agent.run` creates the chat when you omit `chatId`.
@@ -115,9 +115,9 @@ You rarely need `createChat`: `agent.run` creates the chat when you omit `chatId
 ## Deleting a chat
 
 ```typescript
-await deleteChat({ id: chatId, currentUser })
+await deleteChat({ id: chatId, actor })
 
-await deleteChat({ id: chatId, hardDelete: true, currentUser })
+await deleteChat({ id: chatId, hardDelete: true, actor })
 ```
 
 The first one is a soft delete. A hard delete is for admins only.
@@ -127,7 +127,7 @@ The first one is a soft delete. A hard delete is for admins only.
 ```typescript
 import { Agent } from 'openloops/core'
 
-await Agent.interruptExecution(chatId, currentUser)
+await Agent.interruptExecution(chatId, actor)
 ```
 
 See [agent](agent.md#stopping-a-running-turn).

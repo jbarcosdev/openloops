@@ -1,5 +1,5 @@
-import { Logger } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 import { createAutomation } from 'openloops/automations'
 
 /**
@@ -9,7 +9,7 @@ import { createAutomation } from 'openloops/automations'
  */
 async function createSchedule () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     const result = await createAutomation({
         payload: {

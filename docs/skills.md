@@ -65,7 +65,7 @@ if (result.can_answer) {
 }
 ```
 
-`ctx.skillParams` already carries the provider and model chosen for the chat, `sessionId`, `answerId`, the user's message, `currentUser`, `currentSession` and the current chat. You normally only add `contextInjection`.
+`ctx.skillParams` already carries the provider and model chosen for the chat, `sessionId`, `answerId`, the user's message, `actor`, `requestContext` and the current chat. You normally only add `contextInjection`.
 
 | Run option | What it does |
 | --- | --- |

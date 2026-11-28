@@ -1,118 +1,45 @@
-# User management
+# Users and identity
 
-`openloops` includes its own user management, so you don't need to build a parallel system just to have an identity to hand the `Agent`.
-
-```typescript
-import { createUser, getUserById, updateUser, deleteUser, ListUsersByProps, UserRole } from 'openloops/users'
-import { CurrentUser } from 'openloops/base'
-```
-
-## `CurrentUser`
-
-Every call into `openloops`, whether running an agent, managing MCP servers or checking usage, needs a `CurrentUser`. Build one from a stored user id:
+`openloops` does not manage users. It works with the user and authentication modules of [`nanosaas`](https://www.npmjs.com/package/nanosaas), which is a peer dependency: install it at the exact version that `openloops` asks for, and call `configure` once when your process starts (`openloops` never calls it for you):
 
 ```typescript
-const currentUser = await CurrentUser.asyncFromDB(userId)
+import { configure } from 'nanosaas/common'
+
+configure({ appName: 'openloops', dbUri: process.env.OPENLOOPS_DB_URI })
 ```
 
-It returns `undefined` when the user does not exist. A `CurrentUser` knows its role, so `currentUser.isAdmin()` decides what the use cases let it do: only admins can hard delete, and fields such as the version, owner and audit dates are only editable by them.
+To create, get, list, update and delete users, and to log them in, use `nanosaas/users` and `nanosaas/authentication` (see [authentication](authentication.md)). The users of an agent are plain users: they do not need an organization (`personalOrganization: false` in `configure`, or `OPENLOOPS_PERSONAL_ORGANIZATION=false`).
 
-To log a user in and get a token, see [authentication](authentication.md).
+## `Actor`
 
-## Creating a user
+Every call into `openloops`, whether running an agent, managing MCP servers or checking usage, needs an `actor`. It is built from the claims of the token, with no read of the database:
 
 ```typescript
-const result = await createUser({
-    payload: {
-        firstName: 'Jose',
-        lastName: 'Barcos',
-        email: 'jose@endeavourai.co',
-        password: 'a-real-password',
-        role: UserRole.USER,
-    },
-    scope: Scope.system('sign up'),
-})
+import { Actor } from 'nanosaas/common'
+
+const actor = Actor.fromClaims({ userId })
 ```
 
-`email` and `password` are required. Passwords are hashed before being stored and are never returned. To change it later use `changePassword` (see [authentication](authentication.md#resetting-a-password)): `updateUser` refuses a `password`.
+The agent reads the stored profile of the user once per run (`profileOf` of `nanosaas/users`), and uses it for the default model, the language and the time zone. If you already have the profile, hand it over with `actor.withProfile(profile)` and nothing is read. `actor.isAdmin()` tells if the user is an operator of the platform, and only operators can use `Scope.asAdmin`. See [authorization](authorization.md).
 
-### The scope
-
-When a user creates the account, `createUser` removes the fields only a trusted scope can set, such as `role`. This is what protects you from someone escalating privileges through the payload.
-
-If you send `role`, pass a trusted scope, otherwise it is discarded. Do it only when your code builds the payload itself, with the fields you choose, and never with the raw body of a request. See [authorization](authorization.md).
-
-## Getting a user
-
-```typescript
-const result = await getUserById({ id: userId, currentUser })
-```
-
-The returned user never includes the password field.
-
-## Listing users
-
-```typescript
-const result = await ListUsersByProps({
-    where: { firstName: 'Jose' },
-    options: { page: 1, limit: 10 },
-    currentUser,
-})
-```
-
-`ListUsersByProps` is for admins. The `currentUser` must be an admin, or you pass your own `scope`, because it reads the users of other people.
-
-## Updating a user
-
-```typescript
-const result = await updateUser({
-    id: userId,
-    payload: {
-        firstName: 'Jose',
-        lastName: 'Developer',
-    },
-    currentUser,
-})
-```
+The administrator of an agent is not a user of its database: it is the actor of a delegated token (`verifyDelegatedToken` of `nanosaas/authentication`), which the internal MCP admin functions accept as `actor`.
 
 ## Default model
 
-A user can have a preferred model, which is used for the chats they start when no model is chosen in the run.
+A user can have a preferred model, which is used for the chats they start when no model is chosen in the run. It is a preference that `openloops` adds to the user: call `registerDefaultModelExtension()` once, before the first use case runs, and change it with `setDefaultModel`.
 
 ```typescript
-await updateUser({
-    id: userId,
-    payload: {
-        preferences: {
-            defaultModel: { provider: 'anthropic', model: 'claude-haiku-5-5' },
-        },
-    },
-    currentUser,
-})
+import { registerDefaultModelExtension, setDefaultModel } from 'openloops/core'
 
-await updateUser({ id: userId, payload: { preferences: { defaultModel: null } }, currentUser })
+registerDefaultModelExtension()
+
+await setDefaultModel({ id: userId, model: { provider: 'anthropic', model: 'claude-haiku-5-5' }, actor })
+
+await setDefaultModel({ id: userId, model: null, actor })
 ```
 
 - The provider and the model are required together, and the model must exist in the catalog of providers. Otherwise the call fails with an error that says why.
+- Only the user, or an operator, can set it. It is not a field that a client can write with `updateUser`.
 - It does not change the other preferences of the user.
 - Sending `null` removes it.
 - It only applies to chats that start afterwards, because every chat saves the model it uses. See [configuration](configuration.md#which-model-a-chat-uses).
-
-## Deleting a user
-
-```typescript
-await deleteUser({
-    id: userId,
-    accountDeletionReason: 'User requested account closure',
-    currentUser,
-})
-
-await deleteUser({
-    id: userId,
-    accountDeletionReason: 'GDPR request',
-    hardDelete: true,
-    currentUser,
-})
-```
-
-The first one is a soft delete, `accountDeletionReason` is optional. A hard delete permanently removes the record and is for admins only.

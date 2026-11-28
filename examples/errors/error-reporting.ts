@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/node'
 import { Agent } from 'openloops/core'
-import { Logger, setErrorReporter } from 'openloops/common'
-import { ActorLike } from 'openloops/base'
+import { Logger, setErrorReporter } from 'nanosaas/common'
+import { Actor } from 'nanosaas/common'
 import { AgiLoop } from 'openloops/loops'
 import { listChatsByUser } from 'openloops/chats'
 
@@ -36,7 +36,7 @@ setErrorReporter((error, details) => {
  */
 async function main () {
     const logger = new Logger()
-    const actor = await ActorLike.asyncFromDB('6ab56894eb20887d1ef7942c')
+    const actor = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     if (!actor) throw new Error('[Demo] current user is not defined')
 

@@ -19,16 +19,16 @@ To stop a user who spent too much, pass a `usageLimit` in the run: it compares t
 ```typescript
 const answer = await getLLMUsageByMessage({
     messageId: assistantMessageId,
-    currentUser,
+    actor,
 })
 
 const chat = await getLLMUsageByChat({
     chatId,
-    currentUser,
+    actor,
 })
 ```
 
-`messageId` is the `answerId` of the assistant message, and everything the agent spent to produce that answer is added together. Both functions only count the calls of `currentUser`, and both return the same shape:
+`messageId` is the `answerId` of the assistant message, and everything the agent spent to produce that answer is added together. Both functions only count the calls of `actor`, and both return the same shape:
 
 ```typescript
 result.summary
@@ -62,11 +62,11 @@ const result = await getLLMUsageStats({
         provider: 'anthropic',
         model: 'claude-haiku-5-5',
     },
-    currentUser,
+    actor,
 })
 ```
 
-All filters are optional. The statistics are always those of `currentUser`.
+All filters are optional. The statistics are always those of `actor`.
 
 | Filter | Default | Meaning |
 | --- | --- | --- |
