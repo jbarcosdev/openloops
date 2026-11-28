@@ -1,6 +1,6 @@
 {
   "name": "openloops",
-  "version": "0.11.0",
+  "version": "0.10.3",
   "description": "Open source harness for building multitenant AI agents for your SaaS: a TypeScript runtime with persistence, tools, MCP trust, approvals and autonomous automations",
   "author": {
     "name": "Jose Barcos",
@@ -127,7 +127,7 @@
     "@types/node": "^26.6.6",
     "dotenv": "^18.0.9",
     "jest": "^30.5.2",
-    "nanosaas": "file:/Users/josebarcos/nanosaas-migration-backups/tarballs/nanosaas-0.1.0-beta.3.tgz",
+    "nanosaas": "0.1.0-beta.4",
     "pino-pretty": "^13.2.0",
     "ts-jest": "^29.4.15",
     "tsc-alias": "^1.9.10",
@@ -137,7 +137,7 @@
   },
   "peerDependencies": {
     "@sentry/node": "^11.11.0",
-    "nanosaas": "0.1.0-beta.3"
+    "nanosaas": "0.1.0-beta.4"
   },
   "peerDependenciesMeta": {
     "@sentry/node": {

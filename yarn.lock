@@ -5853,16 +5853,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nanosaas@file:/Users/josebarcos/nanosaas-migration-backups/tarballs/nanosaas-0.1.0-beta.3.tgz::locator=openloops%40workspace%3A.":
-  version: 0.1.0-beta.3
-  resolution: "nanosaas@file:/Users/josebarcos/nanosaas-migration-backups/tarballs/nanosaas-0.1.0-beta.3.tgz#/Users/josebarcos/nanosaas-migration-backups/tarballs/nanosaas-0.1.0-beta.3.tgz::hash=b043cc&locator=openloops%40workspace%3A."
+"nanosaas@npm:0.1.0-beta.4":
+  version: 0.1.0-beta.4
+  resolution: "nanosaas@npm:0.1.0-beta.4"
   dependencies:
     bcryptjs: "npm:^3.0.3"
     iso-data: "npm:^0.1.0"
     jsonwebtoken: "npm:^9.0.3"
     mongodb: "npm:^7.8.0"
     pino: "npm:^10.4.0"
-  checksum: 10c0/9812bed0f6e12b28843ae1e8c87af8a8fdb53f60b9d678d70c37b951f6e22af7a4e1e52da0aa32d87d088bb87a7105bf013b5464b25778958ffde927ee1a908e
+  checksum: 10c0/265a63f78bf4014090f2f34190c3ba9a66df4e1760fc5ea7320f37c7646cac08a9f71ea364b67cbd9990f495e6621971c2d34eb1bc97b359f247e6ee5e53f390
   languageName: node
   linkType: hard
 
@@ -6083,7 +6083,7 @@ __metadata:
     jsonwebtoken: "npm:^9.0.3"
     langfuse: "npm:^3.39.2"
     mongodb: "npm:^7.8.0"
-    nanosaas: "file:/Users/josebarcos/nanosaas-migration-backups/tarballs/nanosaas-0.1.0-beta.3.tgz"
+    nanosaas: "npm:0.1.0-beta.4"
     pino: "npm:^10.4.0"
     pino-pretty: "npm:^13.2.0"
     ts-jest: "npm:^29.4.15"
@@ -6093,7 +6093,7 @@ __metadata:
     typescript: "npm:^6.0.3"
   peerDependencies:
     "@sentry/node": ^11.11.0
-    nanosaas: 0.1.0-beta.3
+    nanosaas: 0.1.0-beta.4
   peerDependenciesMeta:
     "@sentry/node":
       optional: true
