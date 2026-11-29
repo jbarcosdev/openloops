@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.11.3
+
+### Changed
+
+- Dependencies updated: `@earendil-works/pi-ai` 1.7 (the catalog of models keeps every model that `openloops` uses), `croner` 11.0.1, and the transitive dependencies of the MCP SDK, which brings `@hono/node-server` to a version without the two reported advisories. No change of API. `typescript` stays on 6, because `ts-jest` and the build tools do not support 7 yet.
+
 ## 0.11.2
 
 ### Changed
