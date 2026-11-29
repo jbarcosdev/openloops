@@ -1,5 +1,4 @@
-import { ObjectId } from 'mongodb'
-import { Scope } from 'nanosaas/db'
+import { ObjectId, Scope } from 'nanosaas/db'
 import { ChatRepository } from '@services/chats/repositories'
 import { CreateChatUseCase } from '@services/chats/use-cases/create-chat.use-case'
 import { DeleteChatUseCase } from '@services/chats/use-cases/delete-chat.use-case'

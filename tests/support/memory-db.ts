@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { entityPatch } from 'nanosaas/common'
 import { ChatRepository } from '@services/chats/repositories'
 import { AgentTaskRepository, AgentActionRepository } from '@services/tasks/repositories'

@@ -1,5 +1,4 @@
-import { ObjectId } from 'mongodb'
-import { setMongoDBClientProvider } from 'nanosaas/db'
+import { ObjectId, setMongoDBClientProvider } from 'nanosaas/db'
 import { UserExtensionLocation, userExtensions } from 'nanosaas/users'
 import { DefaultModel, registerDefaultModelExtension, setDefaultModel } from '@harness/default-model'
 import { fakeMongo } from '../support/fake-mongo-client'

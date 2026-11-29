@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 
 type Doc = Record<string, any>
 

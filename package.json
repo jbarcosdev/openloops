@@ -114,15 +114,14 @@
     "@earendil-works/pi-ai": "^1.5.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "croner": "^11.0.0",
-    "langfuse": "^3.39.2",
-    "mongodb": "^7.8.0"
+    "langfuse": "^3.39.2"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.6",
     "dotenv": "^18.0.9",
     "jest": "^30.5.2",
-    "nanosaas": "0.1.0-beta.4",
+    "nanosaas": "0.1.0-beta.5",
     "ts-jest": "^29.4.15",
     "tsc-alias": "^1.9.10",
     "tsconfig-paths": "^4.2.0",
@@ -130,7 +129,7 @@
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "nanosaas": "0.1.0-beta.4"
+    "nanosaas": "0.1.0-beta.5"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -1,6 +1,5 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId, MongoRepository, QueryOptions, Scope } from 'nanosaas/db'
 import { entityPatch, getDatabaseName } from 'nanosaas/common'
-import { MongoRepository, QueryOptions, Scope } from 'nanosaas/db'
 import { McpServer, McpServerProps } from '../entities'
 
 const external = <T extends object>(where: T): T => ({ ...where, internal: { $ne: true } }) as T

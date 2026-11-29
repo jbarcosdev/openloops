@@ -1,4 +1,4 @@
-import { Db } from 'mongodb'
+import { Db } from 'nanosaas/db'
 import { ensureIndexes } from '../indexes'
 
 export interface AutomationsMigrationOptions {

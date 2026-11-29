@@ -1,5 +1,4 @@
-import { Logger } from 'nanosaas/common'
-import { Actor } from 'nanosaas/common'
+import { Logger, Actor } from 'nanosaas/common'
 import { listMcpServersByUser } from 'openloops/mcps'
 
 /**

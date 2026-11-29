@@ -1,7 +1,6 @@
-import { setMongoDBClientProvider } from 'nanosaas/db'
+import { setMongoDBClientProvider, ObjectId, Scope } from 'nanosaas/db'
 import { runWithConfigs } from 'nanosaas/common'
 import { signToken, verifyToken } from 'nanosaas/authentication'
-import { ObjectId } from 'mongodb'
 import { CreateAutomationUseCase } from '@services/automations/use-cases/create-automation.use-case'
 import { UpdateAutomationUseCase } from '@services/automations/use-cases/update-automation.use-case'
 import { IssueAutomationEventTokenUseCase } from '@services/automations/use-cases/issue-automation-event-token.use-case'
@@ -11,7 +10,6 @@ import { ReceiveAutomationEventUseCase } from '@services/automations/use-cases/r
 import { ClaimQueuedAutomationRunsUseCase } from '@services/automations/use-cases/claim-queued-automation-runs.use-case'
 import { FinishAutomationRunUseCase } from '@services/automations/use-cases/finish-automation-run.use-case'
 import { AutomationEventError } from '@services/automations/utils/automation-event-error'
-import { Scope } from 'nanosaas/db'
 import { fakeMongo } from '../support/fake-mongo-client'
 
 jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : key === 'JWT_SECRET' ? 'test-secret' : key === 'AUTOMATIONS_MAX_QUEUED_RUNS' ? '3' : '' } }))

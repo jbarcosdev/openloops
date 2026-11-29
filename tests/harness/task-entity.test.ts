@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { AgentTask, TaskStatus, ASK_USER, RESPOND } from '@services/tasks/entities/agent-task.entity'
 import { AgentAction } from '@services/tasks/entities/agent-action.entity'
 import { Tool } from '@tools/tool'

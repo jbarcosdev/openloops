@@ -1,6 +1,5 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId, Scope } from 'nanosaas/db'
 import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
-import { Scope } from 'nanosaas/db'
 import { LLMCallRepository } from '../repositories'
 import { UsageReport, usageReportPipeline, toUsageReport } from '../utils/usage-totals'
 

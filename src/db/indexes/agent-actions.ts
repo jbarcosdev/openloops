@@ -1,4 +1,4 @@
-import { IndexDescription } from 'mongodb'
+import { IndexDescription } from 'nanosaas/db'
 
 export const agentActions: IndexDescription[] = [
 	{ key: { ownerId: 1, taskId: 1 } },

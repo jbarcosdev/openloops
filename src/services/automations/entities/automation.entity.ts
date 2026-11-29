@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 import { AutomationTriggers, AutomationTriggersInput } from './trigger'
 import { computeNextRun } from '../utils/next-run'

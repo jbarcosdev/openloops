@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { AgentTask } from '@services/tasks/entities/agent-task.entity'
 
 export function newTask (props: { goal?: string; opening?: string } = {}): AgentTask {

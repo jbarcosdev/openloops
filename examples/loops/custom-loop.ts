@@ -1,6 +1,5 @@
 import { Agent, AgentLoop, AgentStatus, Harness, RunContext } from 'openloops/core'
-import { Logger } from 'nanosaas/common'
-import { Actor } from 'nanosaas/common'
+import { Logger, Actor } from 'nanosaas/common'
 import { fastResponder } from 'openloops/loops'
 
 /**

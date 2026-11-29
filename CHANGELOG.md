@@ -7,7 +7,8 @@ All notable changes to `openloops` are written here, newest first. The format fo
 ### Removed
 
 - Reporting errors to Sentry with `SENTRY_DSN` is gone: the error reporting now belongs to `nanosaas`, which has no Sentry client. Register one function with `setErrorReporter` (see [reporting errors](docs/error-reporting.md)). `@sentry/node` is no longer a peer dependency.
-- `bcryptjs`, `jsonwebtoken`, `pino` and `iso-data` are no longer dependencies: they come with `nanosaas`, so every app that uses `openloops` shares one copy.
+- `mongodb`, `bcryptjs`, `jsonwebtoken`, `pino` and `iso-data` are no longer dependencies: they come with `nanosaas`, so every app that uses `openloops` shares one copy. Import `ObjectId` and the MongoDB types from `nanosaas/db`.
+- The peer dependency is `nanosaas@0.1.0-beta.5`.
 
 ## 0.11.0
 

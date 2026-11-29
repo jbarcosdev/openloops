@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { ToolPipeline } from '@harness/tool-pipeline'
 import type { Tool } from '@tools/tool'
 import { newTask, makeTool, structured, bigListing, MemoryWorkspace, REAL_ID, INVENTED_ID } from '../support'

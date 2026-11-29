@@ -111,12 +111,13 @@ The model call goes through a single client that retries, cancels and repeats an
 The collections of the package are queried by owner, chat, task and date, so they need indexes. Without them every query reads the whole collection. Create them once per deployment, and again after upgrading the package, with the helper that lists them all:
 
 ```ts
-import { MongoClient } from 'mongodb'
+import { MongoClient } from 'nanosaas/db'
+import { getDatabaseName } from 'nanosaas/common'
 import { ensureIndexes } from 'openloops/db'
 
 const client = new MongoClient(process.env.OPENLOOPS_DB_URI as string)
 await client.connect()
-console.log(await ensureIndexes(client.db(process.env.OPENLOOPS_DB_NAME || 'openloops')))
+console.log(await ensureIndexes(await client.db(getDatabaseName())))
 await client.close()
 ```
 

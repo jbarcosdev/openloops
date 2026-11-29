@@ -1,5 +1,5 @@
 import { withProfile } from './actor-profile'
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { Logger, reportError, ActorLike, RequestContext } from 'nanosaas/common'
 import { McpServer, McpServerProps, McpManifest, McpManifestDiff, needsUserReview } from '@services/mcp-servers/entities'
 import { createChat, updateChat, getChatById } from '@services/chats'

@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { ListChatsByUserUseCase } from '@services/chats/use-cases/list-chats-by-user.use-case'
 import { ChatRepository } from '@services/chats/repositories'
 

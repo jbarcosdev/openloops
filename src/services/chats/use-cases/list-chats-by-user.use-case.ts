@@ -1,5 +1,4 @@
-import { ObjectId } from 'mongodb'
-import { QueryOptions, QueryParams, Scope } from 'nanosaas/db'
+import { ObjectId, QueryOptions, QueryParams, Scope } from 'nanosaas/db'
 import { escapeRegex } from '@common/helpers'
 import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { ChatRepository } from '../repositories'

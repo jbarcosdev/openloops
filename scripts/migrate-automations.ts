@@ -1,4 +1,4 @@
-import { MongoClient } from 'mongodb'
+import { MongoClient } from 'nanosaas/db'
 import { getDatabaseName, secretManager } from 'nanosaas/common'
 import { migrateAutomations } from '../src/db/migrations/automations'
 
@@ -11,7 +11,7 @@ async function main (): Promise<void> {
     try {
         await client.connect()
 
-        const report = await migrateAutomations(client.db(getDatabaseName()), { dryRun: process.argv.includes('--dry-run') })
+        const report = await migrateAutomations(await client.db(getDatabaseName()), { dryRun: process.argv.includes('--dry-run') })
 
         console.log(JSON.stringify(report, null, 2))
     } finally {

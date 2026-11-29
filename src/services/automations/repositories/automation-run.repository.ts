@@ -1,6 +1,5 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId, MongoRepository, QueryOptions, Scope } from 'nanosaas/db'
 import { entityPatch, getDatabaseName } from 'nanosaas/common'
-import { MongoRepository, QueryOptions, Scope } from 'nanosaas/db'
 import { AutomationRun, AutomationRunProps, AutomationRunStatus } from '../entities'
 
 export class AutomationRunRepository {

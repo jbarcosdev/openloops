@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { GetLLMUsageByMessageUseCase } from '@services/llmcalls/use-cases/get-llm-usage-by-message.use-case'
 import { GetLLMUsageByChatUseCase } from '@services/llmcalls/use-cases/get-llm-usage-by-chat.use-case'
 import { toUsageReport } from '@services/llmcalls/utils/usage-totals'

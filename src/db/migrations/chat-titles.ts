@@ -1,4 +1,4 @@
-import { Db } from 'mongodb'
+import { Db } from 'nanosaas/db'
 import { normalizeTitle } from '../../services/chats/utils/title'
 
 const BATCH_SIZE = 500

@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { AgentStatus } from '@harness/agent-state'
 import { LLMError } from '@clients/llm/llm-error'
 import { NATIVE_TOOL_NAMES } from '@services/tasks/entities/agent-task.entity'

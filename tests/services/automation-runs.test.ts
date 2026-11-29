@@ -1,5 +1,4 @@
-import { setMongoDBClientProvider } from 'nanosaas/db'
-import { ObjectId } from 'mongodb'
+import { setMongoDBClientProvider, ObjectId } from 'nanosaas/db'
 import { CreateAutomationUseCase } from '@services/automations/use-cases/create-automation.use-case'
 import { UpdateAutomationUseCase } from '@services/automations/use-cases/update-automation.use-case'
 import { ClaimDueAutomationsUseCase } from '@services/automations/use-cases/claim-due-automations.use-case'

@@ -1,4 +1,4 @@
-import { Db, IndexDescription } from 'mongodb'
+import { Db, IndexDescription } from 'nanosaas/db'
 import { llmCalls } from './llm-calls'
 import { chats } from './chats'
 import { agentTasks } from './agent-tasks'

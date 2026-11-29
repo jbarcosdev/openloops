@@ -1,6 +1,5 @@
 import { Agent } from 'openloops/core'
-import { Logger } from 'nanosaas/common'
-import { Actor } from 'nanosaas/common'
+import { Logger, Actor } from 'nanosaas/common'
 
 /**
  * Asks a running chat to stop. The loop stops before its next node, so a node that is already running finishes first.

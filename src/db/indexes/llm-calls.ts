@@ -1,4 +1,4 @@
-import { IndexDescription } from 'mongodb'
+import { IndexDescription } from 'nanosaas/db'
 
 export const llmCalls: IndexDescription[] = [
 	{ key: { ownerId: 1, createdAt: -1 } },

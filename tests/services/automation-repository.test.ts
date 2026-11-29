@@ -1,10 +1,8 @@
-import { setMongoDBClientProvider } from 'nanosaas/db'
-import { ObjectId } from 'mongodb'
+import { setMongoDBClientProvider, ObjectId, Scope } from 'nanosaas/db'
 import { Automation } from '@services/automations/entities'
 import { AutomationRepository } from '@services/automations/repositories/automation.repository'
 import { AutomationRunRepository } from '@services/automations/repositories/automation-run.repository'
 import { AutomationRun } from '@services/automations/entities'
-import { Scope } from 'nanosaas/db'
 import { fakeMongo } from '../support/fake-mongo-client'
 
 jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))

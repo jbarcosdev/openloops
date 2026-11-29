@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import type { AssistantMessage } from '@earendil-works/pi-ai'
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 

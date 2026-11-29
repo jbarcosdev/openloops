@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 
 type Roles = 'user' | 'assistant'

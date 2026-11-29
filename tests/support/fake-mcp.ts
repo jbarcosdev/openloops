@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { McpServer } from '../../src/services/mcp-servers/entities/mcpserver.entity'
 import { buildManifest } from '../../src/services/mcp-servers/entities/mcp-manifest'
 import type { McpServerProps } from '../../src/services/mcp-servers/entities/mcpserver.entity'

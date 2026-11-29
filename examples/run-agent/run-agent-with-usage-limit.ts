@@ -1,6 +1,5 @@
 import { Agent, UsageLimit } from 'openloops/core'
-import { Logger } from 'nanosaas/common'
-import { Actor } from 'nanosaas/common'
+import { Logger, Actor } from 'nanosaas/common'
 import { AgiLoop } from 'openloops/loops'
 
 /**

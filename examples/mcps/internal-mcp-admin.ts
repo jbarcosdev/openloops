@@ -1,5 +1,4 @@
-import { Logger } from 'nanosaas/common'
-import { Actor } from 'nanosaas/common'
+import { Logger, Actor } from 'nanosaas/common'
 import { createInternalMcp, updateInternalMcp, listInternalMcps, deleteInternalMcp } from 'openloops/mcps/admin'
 
 /**

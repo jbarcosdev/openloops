@@ -1,4 +1,4 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId } from 'nanosaas/db'
 import { Logger, BaseEntity, BaseEntityProps } from 'nanosaas/common'
 import { Tool, BaseParams } from '@tools/tool'
 

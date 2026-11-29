@@ -1,7 +1,6 @@
 import * as Sentry from '@sentry/node'
 import { Agent } from 'openloops/core'
-import { Logger, setErrorReporter } from 'nanosaas/common'
-import { Actor } from 'nanosaas/common'
+import { Logger, setErrorReporter, Actor } from 'nanosaas/common'
 import { AgiLoop } from 'openloops/loops'
 import { listChatsByUser } from 'openloops/chats'
 
