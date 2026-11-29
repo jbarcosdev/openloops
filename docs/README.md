@@ -2,6 +2,8 @@
 
 Start with the [README](../README.md) for what `openloops` is and how to run it. These pages go deeper, grouped by what you are trying to do.
 
+> **Updating from 0.10?** 0.11 is a breaking release: users, authentication and secrets now come from `nanosaas`. Read [migrating to 0.11](migrating-to-0.11.md) before you update.
+
 ## Start here
 
 | Page | What it covers |
@@ -39,6 +41,7 @@ Start with the [README](../README.md) for what `openloops` is and how to run it.
 
 | Page | What it covers |
 | --- | --- |
+| [Migrating to 0.11](migrating-to-0.11.md) | From 0.10: what breaks, the steps in order, the three things to do with your data, and a checklist. |
 | [User management](users.md) | `Actor`, creating, listing, updating and deleting users. |
 | [Authentication](authentication.md) | Login and tokens. |
 | [LLM usage tracking](usage.md) | Tokens and cost per chat or answer, per-user statistics, and how to limit the spend of a user. |

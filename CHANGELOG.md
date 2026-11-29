@@ -12,7 +12,7 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ## 0.11.0
 
-**Breaking.** `openloops` no longer ships its own users, authentication, repository base or secrets. They come from [`nanosaas`](https://www.npmjs.com/package/nanosaas), which is now a peer dependency at an exact version: install it next to `openloops` and call `configure({ appName: 'openloops' })` once when your process starts (the package never calls it for you).
+**Breaking.** Read [migrating to 0.11](docs/migrating-to-0.11.md) first: it lists every step, the three things to do with your data (re-encrypt `ENC:` values, apply the indexes, check the roles) and a checklist. `openloops` no longer ships its own users, authentication, repository base or secrets. They come from [`nanosaas`](https://www.npmjs.com/package/nanosaas), which is now a peer dependency at an exact version: install it next to `openloops` and call `configure({ appName: 'openloops' })` once when your process starts (the package never calls it for you).
 
 ### Changed
 
