@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.11.4
+
+### Changed
+
+- The package is published from GitHub Actions with npm provenance, so each version links to the commit and the workflow that built it. No change of API.
+
 ## 0.11.3
 
 ### Changed

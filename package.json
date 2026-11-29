@@ -84,6 +84,7 @@
       "default": "./dist/db/index.js"
     }
   },
+  "packageManager": "yarn@4.14.1",
   "files": [
     "dist",
     "docs",
@@ -94,7 +95,7 @@
     "build": "tsup && tsc-alias",
     "prepublishOnly": "yarn build",
     "check-size": "npm pack --dry-run",
-    "release": "npm version patch && npm publish --access public",
+    "release": "npm version patch",
     "push": "git push --follow-tags",
     "test": "jest",
     "test:watch": "jest --watch",
