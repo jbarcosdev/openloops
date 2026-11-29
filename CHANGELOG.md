@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.11.2
+
+### Changed
+
+- The peer dependency is `nanosaas@^0.1.0`, the first stable release, and no longer an exact beta. The old names that `nanosaas` kept as aliases (`currentUser`, `currentSession`, `CurrentUser`, `CurrentSession`) are removed there, so they are not accepted anywhere. The [migration guide](docs/migrating-to-0.11.md) lists these changes and what is new in `nanosaas` 0.1.0.
+
 ## 0.11.1
 
 ### Removed

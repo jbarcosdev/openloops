@@ -1,5 +1,7 @@
 # Migrating to 0.11
 
+These steps take you from any 0.10.x to the latest 0.11.x (0.11.0 introduced the changes, 0.11.1 and 0.11.2 dropped dependencies and the `SENTRY_DSN` reporting, and moved to the stable `nanosaas` 0.1.0). Follow the page as it is: it describes the final state, with no intermediate steps.
+
 0.11 is a breaking release. `openloops` no longer ships its own users, authentication, repository base, secrets and logger: they come from [`nanosaas`](https://www.npmjs.com/package/nanosaas), which is now a peer dependency. The agent, the chats, the tools, the MCP servers, the automations and their collections are the same.
 
 **Do you have to run a data migration?** Not for the data of `openloops`: `chats`, `llm_calls`, `agent_tasks`, `agent_actions`, `agent_traces`, `workspace_items`, `mcp_servers`, `automations` and `automation_runs` keep their shape. You have to do three things with data, and only if they apply to you:
@@ -13,10 +15,10 @@ Everything else is code and configuration. Follow the steps in order and run you
 ## 1. Install
 
 ```bash
-yarn add openloops@0.11 nanosaas@0.1.0-beta.5
+yarn add openloops@0.11 nanosaas@^0.1.0
 ```
 
-`nanosaas` is a peer dependency at an **exact** version while it is in beta: install the one that `openloops` asks for (`peerDependencies` of its `package.json`). Do not install a second copy under another name: the registries (extensions, activity types, OAuth providers) and the configuration context live in the copy that is installed, and two copies fail without a word.
+`nanosaas` is a peer dependency: install a version in the range that `openloops` asks for (`peerDependencies` of its `package.json`). Do not install a second copy under another name: the registries (extensions, activity types, OAuth providers) and the configuration context live in the copy that is installed, and two copies fail without a word.
 
 `nanosaas` brings the libraries it is built on, so you can remove `mongodb`, `jsonwebtoken`, `bcryptjs`, `pino` and `iso-data` from your own dependencies if you only had them for `openloops`. Import `ObjectId` and the MongoDB types (`Db`, `Document`, `IndexDescription`, `AnyBulkWriteOperation`, `MongoCollection`) from `nanosaas/db`, and `jwt` (the `jsonwebtoken` that signs the tokens) from `nanosaas/authentication`. `@sentry/node` is no longer a peer dependency.
 
@@ -44,6 +46,7 @@ If the users of your database are not members of an organization (the end users 
 | `openloops/users`: `createUser`, `getUserById`, `updateUser`, `deleteUser`, `ListUsersByProps`, `changePassword`, `UserRole` | `nanosaas/users` |
 | `openloops/authentication`: `login`, `refreshSession`, `logout`, `issuePasswordResetToken`, `resetPassword`, `revokeUserSessions`, `revokeToken`, `isTokenRevoked`, `signToken`, `verifyToken`, `verifySessionToken`, `TokenError` | `nanosaas/authentication` |
 | `mongodb`: `ObjectId` and types | `nanosaas/db` |
+| `ctx.currentUser` and `ctx.currentSession` in the routes of `nanosaas`, and `readCurrentSession` | `ctx.actor`, `ctx.requestContext` and `readRequestContext` |
 
 The subpaths `openloops/base`, `openloops/common`, `openloops/authentication` and `openloops/users` no longer exist. A search and replace of the import paths does most of it.
 
@@ -63,7 +66,7 @@ await agent.run({ input: { message }, actor, requestContext })
 
 - The `Actor` is built from the claims of the token and **does not read the database**. The agent reads the stored profile of the user (`profileOf` of `nanosaas/users`) once per run, for the default model, the language and the time zone. If you already have the profile, `actor.withProfile(profile)` avoids that read.
 - What used to be on the user, such as `currentUser.preferences` or `currentUser.email`, is now `actor.profile?.preferences` and `actor.profile?.email`.
-- The use cases of `openloops` that you instantiate yourself (`new CreateChatUseCase()`) accept only the new names. The functions of `nanosaas` accept the old names until its 0.3.0.
+- The use cases of `openloops` that you instantiate yourself (`new CreateChatUseCase()`) accept only the new names. `nanosaas` 0.1.0 does not accept the old names either, in its functions or in its routes (see [what else changed in `nanosaas`](#11-what-else-changed-in-nanosaas-010)).
 - `RequestContext` has three parts, `client` (the app and the device), `situation` (time zone, country, locale, theme) and `request` (id, path, ip, user agent), instead of the flat `CurrentSession`. Read it from the `x-client-context` header with `RequestContext.fromHeader(raw, observed)`. A header in the old flat format is still understood.
 - The context that skills hand to the model now separates where the person lives (the stored preferences) from where they are now (the situation of the request), and says when they are away from home. `session_details.current_location` gained `away_from_home`, and `user_details` gained `residence_timezone`.
 
@@ -163,11 +166,26 @@ setMongoDBClientProvider(() => fakeMongo as any)
 
 Call it with no argument to restore the default. `configure({ appName: 'openloops' })` goes in the setup too, because the issuer of the tokens depends on it.
 
+## 11. What else changed in `nanosaas` 0.1.0
+
+If you used `nanosaas` through `openloops` 0.10, these are the breaking changes of the stable `nanosaas` 0.1.0 that you may hit, on top of the ones above:
+
+- **The old names are gone.** The parameters `currentUser` and `currentSession` (in every function of the modules and in the use cases), `ctx.currentUser` and `ctx.currentSession` in the routes, and the classes `CurrentUser` and `CurrentSession`, with `readCurrentSession` and `normalizeParams`. Use `actor`, `requestContext`, `Actor`, `RequestContext` and `readRequestContext`. A call that still sends `currentUser` fails to compile, and in plain JavaScript it runs without an actor and answers 401.
+- **The flat session header is still read.** A client that sends the old flat format in `x-current-session` keeps working: `RequestContext.fromHeader` understands it, and its type is `LegacyClientContext` (it was `CurrentSessionProps`).
+- **`CurrentUser.asyncFromDB(userId)` is gone.** Build an `Actor` from the claims, and read the profile with `profileOf` only where you need it.
+
+New in `nanosaas` 0.1.0, and optional:
+
+- `changePassword` can ask for the current password and limit the wrong attempts (`requireCurrentPassword`, `currentPassword`, `rateLimit`), and it publishes `AuthEventType.PASSWORD_CHANGED` and `PASSWORD_CHANGE_FAILED`.
+- `updateUser` takes `unset`, a list of paths to remove, because a field that arrives empty or `null` is not removed.
+- `BaseEntity.toEnum` takes any string as the error message.
+- `nanosaas/db` exports `ObjectId` and the MongoDB types, `nanosaas/common` the country, currency, language and timezone lookups, and `nanosaas/authentication` the `jwt` that signs the tokens.
+
 ## Checklist
 
-- [ ] `nanosaas` installed at the exact version of the peer dependency, and no second copy.
+- [ ] `nanosaas` installed in the range of the peer dependency (`^0.1.0`), and no second copy.
 - [ ] `configure` called once at startup, with `personalOrganization: false` if your users have no organization.
-- [ ] Imports changed, and `currentUser`, `currentSession`, `CurrentUser` and `CurrentSession` searched and gone.
+- [ ] Imports changed, and `currentUser`, `currentSession`, `CurrentUser`, `CurrentSession` and `readCurrentSession` searched and gone, also in the routes of `nanosaas`.
 - [ ] `SECRET_MANAGER_KEY*` removed, `OPENLOOPS_ENCRYPTION_KEY_V1` set, and every `ENC:` value re-encrypted (`reencrypt` dry run says `changed: 0` and `failed: []`).
 - [ ] Indexes applied, with no duplicated emails.
 - [ ] Roles of your users known to `nanosaas`.
