@@ -11,7 +11,6 @@
 - [Filtering and adding context](#filtering-and-adding-context)
 - [Lambdas and other serverless deployments](#lambdas-and-other-serverless-deployments)
 - [Tests](#tests)
-- [Moving from `SENTRY_DSN`](#moving-from-sentry_dsn)
 
 ## Declaring the reporter
 
@@ -35,7 +34,7 @@ setErrorReporter((error, details) => {
 - It is global to the process. Every `Agent`, every use case and the runner of the [automations](automations.md) that run in that process use it, with nothing to pass to them.
 - Do not declare it inside a request, a use case or next to each `Agent`. It would work, but it would be a function replaced on every request for nothing.
 - If you declare it twice, the second one replaces the first. There is only one reporter at a time.
-- `setErrorReporter(undefined)` removes it. Without a reporter, the errors only go to the log, unless you still use the deprecated [`SENTRY_DSN`](#moving-from-sentry_dsn).
+- `setErrorReporter(undefined)` removes it. Without a reporter, the errors only go to the log.
 - A deployment with several processes (several servers, or lambdas) needs the declaration in each process. See [lambdas](#lambdas-and-other-serverless-deployments).
 
 ## What you do not have to do
@@ -202,18 +201,3 @@ it('reports a failed run', async () => {
     expect(reporter).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ source: 'agent' }))
 })
 ```
-
-## Moving from `SENTRY_DSN`
-
-Reporting to Sentry with `SENTRY_DSN` still works, but it is deprecated and will be removed in a future version. Two things changed:
-
-- `@sentry/node` is no longer installed with the package. It is an optional peer dependency, loaded only when `SENTRY_DSN` is set and no reporter is registered. If you rely on `SENTRY_DSN`, install it in your project: `yarn add @sentry/node`.
-- The package no longer starts Sentry when it is imported. It starts it the first time it has an error to report, and it warns once in the log that this way is deprecated.
-
-To move to the reporter:
-
-1. Install `@sentry/node` in your project and call `Sentry.init` yourself.
-2. Declare the reporter as shown [above](#declaring-the-reporter).
-3. Remove `SENTRY_DSN` from the environment of `openloops`.
-
-A registered reporter turns the old way off, so nothing is sent twice while you move. If your application already starts Sentry by itself, this also ends the second start that `openloops` made when `SENTRY_DSN` was set.

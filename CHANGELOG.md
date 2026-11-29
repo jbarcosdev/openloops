@@ -2,6 +2,13 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.11.1
+
+### Removed
+
+- Reporting errors to Sentry with `SENTRY_DSN` is gone: the error reporting now belongs to `nanosaas`, which has no Sentry client. Register one function with `setErrorReporter` (see [reporting errors](docs/error-reporting.md)). `@sentry/node` is no longer a peer dependency.
+- `bcryptjs`, `jsonwebtoken`, `pino` and `iso-data` are no longer dependencies: they come with `nanosaas`, so every app that uses `openloops` shares one copy.
+
 ## 0.11.0
 
 **Breaking.** `openloops` no longer ships its own users, authentication, repository base or secrets. They come from [`nanosaas`](https://www.npmjs.com/package/nanosaas), which is now a peer dependency at an exact version: install it next to `openloops` and call `configure({ appName: 'openloops' })` once when your process starts (the package never calls it for you).

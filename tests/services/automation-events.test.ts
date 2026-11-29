@@ -1,6 +1,7 @@
 import { setMongoDBClientProvider } from 'nanosaas/db'
+import { runWithConfigs } from 'nanosaas/common'
+import { signToken, verifyToken } from 'nanosaas/authentication'
 import { ObjectId } from 'mongodb'
-import jwt from 'jsonwebtoken'
 import { CreateAutomationUseCase } from '@services/automations/use-cases/create-automation.use-case'
 import { UpdateAutomationUseCase } from '@services/automations/use-cases/update-automation.use-case'
 import { IssueAutomationEventTokenUseCase } from '@services/automations/use-cases/issue-automation-event-token.use-case'
@@ -156,7 +157,7 @@ describe('automations with an event trigger', () => {
         it('is signed for one automation and does not expire unless asked', async () => {
             const id = await createEvent()
             const { token, expiresAt } = await issue(id)
-            const claims = jwt.decode(token) as any
+            const claims = verifyToken(token, 'automation-event') as any
 
             expect(expiresAt).toBeUndefined()
             expect(claims).toMatchObject({ sub: id, aud: 'automation-event', v: 1 })
@@ -288,9 +289,9 @@ describe('automations with an event trigger', () => {
             const other = await createEvent({ name: 'Other' })
             const { token } = await issue(id)
 
-            const login = jwt.sign({ userId: OWNER }, 'test-secret')
-            const otherAudience = jwt.sign({ v: 1 }, 'test-secret', { audience: 'something-else', subject: id, jwtid: 'x' })
-            const forged = jwt.sign({ v: 1 }, 'another-secret', { audience: 'automation-event', subject: id, jwtid: 'y' })
+            const login = signToken({ audience: 'session', subject: OWNER }).token
+            const otherAudience = signToken({ audience: 'something-else', subject: id, jti: 'x', claims: { v: 1 } }).token
+            const forged = runWithConfigs({ JWT_SECRET: 'another-secret' }, () => signToken({ audience: 'automation-event', subject: id, jti: 'y', claims: { v: 1 } }).token)
 
             const cases: [string, Promise<unknown>][] = [
                 ['invalid', receive(id, 'not-a-token')],
@@ -321,7 +322,7 @@ describe('automations with an event trigger', () => {
             expect(await rejection(receive(id, token))).toBe('disabled')
 
             const missing = new ObjectId().toHexString()
-            const orphan = jwt.sign({ v: 1 }, 'test-secret', { issuer: 'openloops', audience: 'automation-event', subject: missing, jwtid: 'z' })
+            const orphan = signToken({ audience: 'automation-event', subject: missing, jti: 'z', claims: { v: 1 } }).token
             expect(await rejection(receive(missing, orphan))).toBe('not_found')
         })
     })
