@@ -7,6 +7,7 @@ All notable changes to `openloops` are written here, newest first. The format fo
 ### Changed
 
 - The package is published from GitHub Actions with npm provenance, so each version links to the commit and the workflow that built it. No change of API.
+- `nanosaas` updated to 0.2.1, in the development dependency and in the peer dependency (`^0.2.1`). Install `nanosaas` 0.2.1 or later next to `openloops`.
 
 ## 0.11.3
 
