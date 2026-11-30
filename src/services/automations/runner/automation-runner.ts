@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { hostname } from 'node:os'
 import { Logger, reportError, Actor, ActorLike, RequestContext } from 'nanosaas/common'
 import { profileOf } from 'nanosaas/users'
-import { Agent, AgentOptions } from '@harness/agent'
+import { Agent, AgentOptions, McpRunOptions } from '@harness/agent'
 import { AgiLoop } from '@loops/agi/loop'
 import { createChat } from '@services/chats'
 import { Chat } from '@services/chats/entities/chat.entity'
@@ -29,6 +29,8 @@ export interface AutomationContext {
 
 export type AutomationAgentConfig = Partial<AgentOptions> | ((context: AutomationContext) => Partial<AgentOptions> | Promise<Partial<AgentOptions>>)
 
+export type AutomationRunConfig = (context: AutomationContext) => McpRunOptions | Promise<McpRunOptions>
+
 export interface AutomationRunFinished {
 	automation: AutomationProps
 	run: AutomationRunProps
@@ -37,6 +39,7 @@ export interface AutomationRunFinished {
 
 export interface AutomationRunnerOptions {
 	agent?: AutomationAgentConfig
+	run?: AutomationRunConfig
 	intervalMs?: number
 	leaseMs?: number
 	maxConcurrentRuns?: number
@@ -205,10 +208,13 @@ export class AutomationRunner {
 
 		await new AttachAutomationRunChatUseCase().execute({ runId: String(run._id), chatId })
 
+		const runOptions = await this.options.run?.({ automation, actor }) ?? {}
+
 		const result = await agent.run({
 			input: { message: buildMessage(automation.instructions as string, run.payload), chatId },
 			options: { executionMode: 'autonomous', ...model },
 			actor,
+			...runOptions,
 			requestContext: RequestContext.fromJSON({ situation: { timezone: profile.preferences?.timezone?.ianaIdentifier } }),
 		})
 

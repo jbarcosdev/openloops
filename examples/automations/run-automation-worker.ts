@@ -11,24 +11,19 @@ async function notifyOwner (message: string) {
 /**
  * Worker that runs the automations. Start it in its own process: it looks for due schedules and queued events and runs each one in autonomous mode.
  *
- * The internal MCP `crm` uses the token of the user when there is one. An automation has no session of the user, so there it uses `autonomousToken`, the token of a service account, and the agent also sends the id of the owner in `X-User-Id`.
+ * The internal MCP servers of the catalog work as in a chat, with the integration of the owner of the automation. `run` is asked for every automation and gives what is specific to that run: here, one trusted MCP with a service account of your own.
  *
  * `onRunFinished` is where you notify the owner when a run fails, is paused or is skipped.
  */
 const runner = createAutomationRunner({
     agent: {
         tools: [webSearchTool],
-        internalMcps: [
-            {
-                name: 'crm',
-                url: 'https://crm.example.com/mcp',
-                headers: { Authorization: 'Bearer {{token}}' },
-                autonomousToken: process.env.CRM_SERVICE_TOKEN,
-            },
-        ],
         guards: [inputGuards.blockCard],
         maxIterations: 30,
     },
+    run: async ({ actor }) => ({
+        trustedMcps: [{ name: 'crm', url: 'https://crm.example.com/mcp', headers: { Authorization: `Bearer ${process.env.CRM_SERVICE_TOKEN}`, 'X-User-Id': String(actor.userId) } }],
+    }),
     onRunFinished: async ({ automation, run }) => {
         if (run.status === 'failed') await notifyOwner(`The automation "${automation.name}" failed: ${run.error?.message}`)
         if (run.status === 'paused') await notifyOwner(`The automation "${automation.name}" is waiting for you`)

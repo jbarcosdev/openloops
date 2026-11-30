@@ -7,7 +7,7 @@ import { CreateAutomationUseCase } from '@services/automations/use-cases/create-
 import { IssueAutomationEventTokenUseCase } from '@services/automations/use-cases/issue-automation-event-token.use-case'
 import { ReceiveAutomationEventUseCase } from '@services/automations/use-cases/receive-automation-event.use-case'
 import { SyncAutomationRunUseCase } from '@services/automations/use-cases/sync-automation-run.use-case'
-import { useHarness, warehouseTools, fakeMcp, say, act } from '../support'
+import { useHarness, warehouseTools, fakeMcp, fakeNano, say, act } from '../support'
 import { fakeMongo } from '../support/fake-mongo-client'
 
 jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : key === 'JWT_SECRET' ? 'test-secret' : '' } }))
@@ -83,6 +83,58 @@ describe('the runner of automations', () => {
 
             expect(w.gets).toEqual(['a1'])
             expect(runs().docs[0].status).toBe('completed')
+        })
+
+        describe('with MCPs', () => {
+            const sofi = { name: 'sofi', url: 'https://api.sofi.cash/mcp', headers: { Authorization: 'Bearer service-token' } }
+
+            it('lets the integrator give the MCPs and the organization of every automation', async () => {
+                fakeMcp.setInternal([{ name: 'sofi' }])
+                env.llm.script({ actions: [act('search_tools', { server: 'sofi' })] }, say('done'))
+                const id = await createAutomationFixture()
+                const seen: any[] = []
+                const runner = createAutomationRunner({ run: ({ automation, actor }) => { seen.push([String(automation._id), actor.userId]); return { trustedMcps: [sofi], organizationId: 'org-1' } } })
+                fakeNano.join(owner.userId!, 'org-1', ['group-1'])
+
+                await runner.tick()
+                await runner.stop()
+
+                expect(seen).toEqual([[id, owner.userId]])
+                expect(fakeMcp.connectHeaders.sofi).toEqual({ Authorization: 'Bearer service-token' })
+                expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: 'org-1', groupIds: ['group-1'] }])
+                expect(runs().docs[0].status).toBe('completed')
+            })
+
+            it('gives them the integration of the owner of the automation, as in a chat', async () => {
+                fakeNano.join(owner.userId!, 'org-1')
+                fakeNano.connect({ service: 'hubspot', userId: owner.userId }, 'access-of-owner')
+                fakeMcp.setInternal([{ name: 'hubspot' }])
+                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: 'org-1', credential: { service: 'hubspot' } }]
+                env.llm.script({ actions: [act('search_tools', { server: 'hubspot' })] }, say('done'))
+                await createAutomationFixture()
+                const runner = createAutomationRunner()
+
+                await runner.tick()
+                await runner.stop()
+
+                expect(fakeMcp.connectHeaders.hubspot).toEqual({ Authorization: 'Bearer access-of-owner' })
+                expect(runs().docs[0].status).toBe('completed')
+            })
+
+            it('leaves a server that the owner did not connect unavailable, without failing the run', async () => {
+                fakeNano.join(owner.userId!, 'org-1')
+                fakeMcp.setInternal([{ name: 'hubspot' }])
+                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: 'org-1', credential: { service: 'hubspot' } }]
+                env.llm.script({ actions: [act('search_tools', { server: 'hubspot' })] }, say('done'))
+                await createAutomationFixture()
+                const runner = createAutomationRunner()
+
+                await runner.tick()
+                await runner.stop()
+
+                expect(fakeMcp.connectAttempts).toEqual({})
+                expect(runs().docs[0].status).toBe('completed')
+            })
         })
 
         it('asks for the options of every automation when they are given by a function', async () => {

@@ -322,33 +322,23 @@ A new `Agent` is created for every run, so the options are the same but nothing 
 - It gives the agent the timezone of the owner, taken from their preferences, so the local time reaches the prompts. The timezone of the schedule is not used for this.
 - Guards of the agent apply to the instructions. If one blocks them, the run is `failed`.
 
-### Internal MCP servers in an automation
+### MCP servers in an automation
 
-An automation runs without the session of its owner, so there is no token of theirs to send to your [internal MCP servers](mcp-servers.md#internal-mcp-servers). Each internal server can declare an `autonomousToken`, the token of a service account that is used only in autonomous runs, such as the ones of the runner, when the run brings no token for that server:
+An automation runs as its owner, in autonomous mode, and the runner calls `run` by itself. The [internal MCP servers of the catalog](mcp-servers.md#the-catalog) work as in a chat: the agent finds the organization and the groups of the owner, and for a server with a personal service it uses the integration of the owner to get a fresh access token when the server is needed, so an automation never uses the session of the user nor a token that expires in an hour. If the owner did not connect the service, or the connection was revoked, that server is unavailable for the run, which continues without it.
+
+To give other servers to the automations, or to name the organization, use the `run` option of the runner, asked for every automation:
 
 ```typescript
 const runner = createAutomationRunner({
-    agent: {
-        loop: new AgiLoop(),
-        internalMcps: [
-            {
-                name: 'budget',
-                url: 'https://api.example.com/mcp',
-                headers: { Authorization: 'Bearer {{token}}' },
-                autonomousToken: process.env.BUDGET_SERVICE_TOKEN,
-            },
-        ],
-    },
+    agent: { loop: new AgiLoop() },
+    run: async ({ automation, actor }) => ({
+        organizationId: await organizationOf(actor),
+        trustedMcps: [{ name: 'budget', url: 'https://api.example.com/mcp', headers: { Authorization: `Bearer ${await serviceTokenFor(actor)}` } }],
+    }),
 })
 ```
 
-- `{{token}}` is replaced with the `autonomousToken` and the agent sends the id of the owner of the automation in the header `X-User-Id`, so your MCP server knows on whose behalf it acts.
-- Your MCP server must accept `X-User-Id` only together with that service token. Never trust it on a request that carries the token of a user.
-- The header is added only in autonomous runs and only to internal servers that use `{{token}}`. It replaces any `X-User-Id` you configured. It is never sent to the servers added by the user.
-- An interactive run never uses the `autonomousToken`. A server without one is unavailable in the automations that need a token, and the run continues without it.
-- Each server has its own token, so two servers can use different service accounts. A server that must use a service account in every run, also in chats, does not need this: write the token in the header (for example `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjcm0uZXhhbXBsZS5jb20iLCJzdWIiOiJzdmMtb3Blbmxvb3BzLWNybSIsImF1ZCI6ImNybS1tY3AiLCJzY29wZSI6ImNybTpyZWFkIGNybTp3cml0ZSIsImlhdCI6MTc2MjIxNDQwMCwiZXhwIjoxNzkzNzUwNDAwfQ.YCtd8mv7RZpaZb3Z1aSl25MGP2QRWHc8RtA82MJOH7U`).
-- `autonomousToken` exists only in the servers declared in code. A server stored with the back office is [available in an automation](mcp-servers.md#internal-servers-stored-in-the-database) only if its header has the token written in it.
-- This field is temporary. It will go away when the integrations let the runner get the token of the owner.
+See [trusted MCPs of a run](mcp-servers.md#trusted-mcps-of-a-run).
 
 ### Running by hand
 
