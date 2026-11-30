@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.12.0
+
+### Changed
+
+- `nanosaas` updated to 0.4.0, in the development dependency and in the peer dependency (`^0.4.0`). Install `nanosaas` 0.4.0 or later next to `openloops`; the peer range of 0.x versions only accepts the same minor, so an app that provides another minor gets a peer dependency warning. No change of API.
+
 ## 0.11.4
 
 ### Changed
