@@ -6,7 +6,7 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ### Removed
 
-- **Breaking.** The Langfuse integration: the `langfuse` dependency and the settings `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL`, which are ignored now. Setting them no longer traces the calls. Nothing replaces it inside the package, because what it sent is already stored: every LLM call is saved with its usage and cost (`openloops/llmcalls`), and every node, skill and guard writes a trace per chat. If you need those in another tool, read them from there. Reporting errors was not part of it and keeps working with `setErrorReporter`.
+- **Breaking.** The Langfuse integration: the `langfuse` dependency and the settings `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL`, which are ignored now. Setting them no longer traces the calls. Nothing replaces it inside the package, because what it sent is already stored: every LLM call is saved with its usage and cost (`openloops/llmcalls`), and every node, skill and guard writes a trace per chat. For observability you can use Studio of AIRunr, completely free, at [airunr.co](https://airunr.co): open Studio, add the connection string of your agent and analyze its traces, runs and calls. If you prefer another tool, read the same data from the database. Reporting errors was not part of it and keeps working with `setErrorReporter`.
 
 ## 0.13.0
 
