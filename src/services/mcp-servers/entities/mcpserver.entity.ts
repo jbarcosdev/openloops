@@ -7,6 +7,11 @@ export * from './mcp-manifest'
 
 type McpType = 'http'
 
+export interface McpCredential {
+    integrationId?: string
+    service?: string
+}
+
 export type McpListedTool = Awaited<ReturnType<Client['listTools']>>['tools'][number]
 
 const MAX_HISTORY = 5
@@ -26,6 +31,8 @@ export interface McpServerProps extends BaseEntityProps {
     internal?: boolean
     enabled?: boolean
     environment?: string
+    groupIds?: string[]
+    credential?: McpCredential
 }
 
 export class McpServer extends BaseEntity {
@@ -46,6 +53,8 @@ export class McpServer extends BaseEntity {
             props.internal,
             props.enabled,
             props.environment,
+            props.groupIds,
+            props.credential,
         )
     }
 
@@ -63,6 +72,8 @@ export class McpServer extends BaseEntity {
         public internal?: boolean,
         public enabled?: boolean,
         public environment?: string,
+        public groupIds?: string[],
+        public credential?: McpCredential,
     ) {
         super(props)
     }
@@ -82,6 +93,8 @@ export class McpServer extends BaseEntity {
             internal: this.internal,
             enabled: this.enabled,
             environment: this.environment,
+            groupIds: this.groupIds,
+            credential: this.credential,
         }
     }
 
@@ -105,6 +118,8 @@ export class McpServer extends BaseEntity {
         this.lastError = null
         this.internal = undefined
         this.enabled = undefined
+        this.groupIds = undefined
+        this.credential = undefined
         return this
     }
 

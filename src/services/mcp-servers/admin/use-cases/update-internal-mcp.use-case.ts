@@ -1,15 +1,18 @@
 import { BaseUseCase } from 'nanosaas/common'
 import { AdminParams } from '../admin-params'
 import { Scope, VersionConflictError } from 'nanosaas/db'
-import { McpServer, McpServerProps } from '../../entities'
+import { McpCredential, McpServer, McpServerProps } from '../../entities'
 import { McpServerRepository } from '../../repositories'
+import { cleanManagedScope } from '../managed-params'
 
 export interface Params extends AdminParams {
     id: string
-    payload?: Pick<McpServerProps, 'name' | 'url' | 'headers' | 'enabled' | 'environment' | '__v'>
+    payload?: Pick<McpServerProps, 'name' | 'url' | 'headers' | 'enabled' | 'environment' | 'groupIds' | '__v'> & { organizationId?: string | null, credential?: McpCredential | null }
 }
 
 export type Output = McpServerProps
+
+const sameCredential = (a?: McpCredential, b?: McpCredential): boolean => a?.integrationId === b?.integrationId && a?.service === b?.service
 
 export class UpdateInternalMcpUseCase extends BaseUseCase<Params, Output> {
     constructor (private readonly mcpServerRepository = new McpServerRepository()) {
@@ -37,7 +40,14 @@ export class UpdateInternalMcpUseCase extends BaseUseCase<Params, Output> {
         if (payload.url !== undefined && !payload.url) this.throwHttpError({ statusCode: 400, errorMessage: 'An internal MCP needs a name and a url' })
 
         const { name, url, headers, enabled, environment } = payload
-        const mcpServer = McpServer.fromJSON({ ...existing, ...(name !== undefined && { name }), ...(url !== undefined && { url }), ...(headers !== undefined && { headers }), ...(enabled !== undefined && { enabled }), ...(environment !== undefined && { environment }), _id: id, internal: true })
+        const managed = cleanManagedScope(payload, message => this.throwHttpError({ statusCode: 400, errorMessage: message }), { organizationId: payload.organizationId === undefined ? existing.organizationId : payload.organizationId })
+        const organizationId = managed.organizationId === undefined ? existing.organizationId : managed.organizationId ?? undefined
+        const groupIds = managed.groupIds === undefined ? existing.groupIds : managed.groupIds.length ? managed.groupIds : undefined
+        const credential = managed.credential === undefined ? existing.credential : managed.credential ?? undefined
+
+        const mcpServer = McpServer.fromJSON({ ...existing, ...(name !== undefined && { name }), ...(url !== undefined && { url }), ...(headers !== undefined && { headers }), ...(enabled !== undefined && { enabled }), ...(environment !== undefined && { environment }), organizationId, groupIds, credential, _id: id, internal: true })
+
+        if (existing.trust && ((url !== undefined && url !== existing.url) || !sameCredential(existing.credential, credential))) mcpServer.lockForNewEndpoint()
 
         const result = await this.mcpServerRepository.update(mcpServer, scope, { expectedVersion: existing.__v })
 

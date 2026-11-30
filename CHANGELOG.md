@@ -6,6 +6,9 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ### Added
 
+- Internal MCP servers belong to an organization and can be limited to groups: `createInternalMcp` and `updateInternalMcp` take `organizationId`, `groupIds` (groups of that organization, see `nanosaas/groups`) and `credential`. A server without organization is visible to everyone, one with an organization to its members, and one with groups only to the members of one of them. `listInternalMcps` takes `organizationId`, and `listVisibleInternalMcps` and `findVisibleInternalMcp` (`@services/mcp-servers/internal`) answer what a person can see.
+- `credential` says how the server authenticates, by reference and never by name: `{ integrationId }` for a shared integration of the organization (an API key or an OAuth account; the agent sends the id of the user in `X-User-Id`) or `{ service }` for the integration of each person with that service. `resolveMcpHeaders` builds the headers of a connection with the access token of the integration, and a person that did not connect, or whose connection was revoked, is told apart.
+- `approveInternalMcp` connects to an internal server, with its credential, and pins the manifest it reads (`trust: 'approved'` and `approvedHash`). Changing the address or the credential of a server that has a trust state locks it again until it is approved again.
 - `migrateMcpHeaders(db, { dryRun })` (`openloops/db`) and `yarn migrate:mcp-headers` encrypt the headers that the MCP servers still have in plain text. It can be run again without changing anything. See [encrypted headers](docs/mcp-servers.md#encrypted-headers).
 
 ### Changed

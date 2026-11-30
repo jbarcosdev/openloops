@@ -3,9 +3,10 @@ import { AdminParams } from '../admin-params'
 import { Scope } from 'nanosaas/db'
 import { McpServer, McpServerProps } from '../../entities'
 import { McpServerRepository } from '../../repositories'
+import { cleanManagedScope, ManagedScope } from '../managed-params'
 
 export interface Params extends AdminParams {
-    payload?: Pick<McpServerProps, 'name' | 'url' | 'headers' | 'enabled' | 'environment'>
+    payload?: Pick<McpServerProps, 'name' | 'url' | 'headers' | 'enabled' | 'environment'> & Pick<ManagedScope, 'groupIds'> & { organizationId?: string, credential?: McpServerProps['credential'] }
 }
 
 export type Output = McpServerProps
@@ -26,7 +27,8 @@ export class CreateInternalMcpUseCase extends BaseUseCase<Params, Output> {
         }
 
         const { name, url, headers, enabled, environment } = payload
-        const mcpServer = McpServer.fromJSON({ name, url, headers, enabled, environment, type: 'http' }).initializeInternal()
+        const managed = cleanManagedScope(payload, message => this.throwHttpError({ statusCode: 400, errorMessage: message }))
+        const mcpServer = McpServer.fromJSON({ name, url, headers, enabled, environment, type: 'http', ...(managed.organizationId ? { organizationId: managed.organizationId } : {}), ...(managed.groupIds?.length ? { groupIds: managed.groupIds } : {}), ...(managed.credential ? { credential: managed.credential } : {}) }).initializeInternal()
 
         await this.mcpServerRepository.create(mcpServer, scope)
 
