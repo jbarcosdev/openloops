@@ -317,7 +317,7 @@ A new `Agent` is created for every run, so the options are the same but nothing 
 
 ### What every run does
 
-- It runs as the owner of the automation, which must exist.
+- It runs as the owner of the automation, which must exist and must not be disabled (`disabledAt` of `nanosaas`). Otherwise the run is `failed` with the code `OWNER_NOT_FOUND` or `OWNER_DISABLED`, nothing runs and the schedule stays on, so the automation works again when the account is enabled.
 - It starts a new chat, in autonomous mode, with the model of the automation, and the instructions as the first message. The chat is recorded in the run as soon as it exists.
 - It gives the agent the timezone of the owner, taken from their preferences, so the local time reaches the prompts. The timezone of the schedule is not used for this.
 - Guards of the agent apply to the instructions. If one blocks them, the run is `failed`.

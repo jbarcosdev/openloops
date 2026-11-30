@@ -201,6 +201,22 @@ describe('the runner of automations', () => {
             expect(automations().docs[0].triggers.schedule.enabled).toBe(true)
         })
 
+        it('does not run an automation whose owner is disabled, and runs it again when the owner is enabled', async () => {
+            fakeMongo.collection('users').docs.find(doc => String(doc._id) === owner.userId)!.disabledAt = new Date()
+            const run = jest.spyOn(Agent.prototype, 'run')
+            env.llm.script(say('done'))
+            await createAutomationFixture()
+            const runner = createAutomationRunner()
+
+            await runner.tick()
+            await runner.stop()
+
+            expect(runs().docs[0]).toMatchObject({ status: 'failed', error: { code: 'OWNER_DISABLED' } })
+            expect(run).not.toHaveBeenCalled()
+            expect(env.llm.calls).toHaveLength(0)
+            expect(automations().docs[0].triggers.schedule.enabled).toBe(true)
+        })
+
         it('does not start more runs than it can run at once', async () => {
             env.llm.script(say('one'), say('two'))
             await createAutomationFixture({ name: 'A' })

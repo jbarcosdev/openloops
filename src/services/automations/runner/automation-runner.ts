@@ -189,6 +189,8 @@ export class AutomationRunner {
 		const owner = Actor.fromClaims({ userId: String(automation.ownerId) })
 		const profile = await profileOf(owner).catch(() => undefined)
 		if (!profile) return { status: 'failed', error: { code: 'OWNER_NOT_FOUND', message: 'The owner of the automation does not exist' } }
+		if (profile.disabledAt) return { status: 'failed', error: { code: 'OWNER_DISABLED', message: 'The owner of the automation is disabled' } }
+
 		const actor = owner.withProfile(profile)
 
 		const configured = typeof this.options.agent === 'function' ? await this.options.agent({ automation, actor }) : this.options.agent ?? {}
