@@ -6,6 +6,7 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ### Changed
 
+- `nanosaas` updated to 0.6.0, in the development dependency and in the peer dependency (`^0.6.0`), for `disabledAt` and the settings of the lifetime of the tokens.
 - The runner of the automations does not run the automations of a disabled owner (`disabledAt` of `nanosaas`): the run is `failed` with the code `OWNER_DISABLED`, no model is called and the schedule stays on, so the automation works again when the account is enabled. Without this, a blocked account would keep spending from its automations.
 
 ## 0.14.0
