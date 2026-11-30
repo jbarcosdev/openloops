@@ -1,88 +1,299 @@
-import { useHarness, fakeMcp, say, act } from '../support'
+import { buildManifest } from '../../src/services/mcp-servers/entities/mcp-manifest'
+import { useHarness, fakeMcp, fakeNano, say, act } from '../support'
 
 const list = (server: string) => act('search_tools', { server })
 
-describe('internal MCPs stored in the database', () => {
+const org = 'org-1'
+const marketing = 'group-marketing'
+const finance = 'group-finance'
+
+describe('internal MCPs of the catalog', () => {
     const env = useHarness()
 
-    it('are shown as approved and connect with the token of the run in the template', async () => {
-        fakeMcp.setInternal([{ name: 'crm' }])
-        fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm', headers: { Authorization: 'Bearer {{token}}' } }]
-        env.llm.script({ actions: [list('crm')] }, say('ok'))
-        await env.send(env.agent(), 'hola', undefined, undefined, { mcpTokens: { crm: 'user-token' } })
+    afterEach(() => jest.restoreAllMocks())
 
-        expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'crm', state: 'approved' }])
-        expect(fakeMcp.connectHeaders.crm).toEqual({ Authorization: 'Bearer user-token' })
-        expect(env.llm.toolNames(1)).toContain('crm__ping')
+    const user = () => env.user.userId!
+    const unavailable = (name: string) => env.traces().some(trace => String(trace.reasoning).includes(`Tool source unavailable: ${name}`))
+
+    describe('who sees them', () => {
+        it('shows everybody the ones that have no organization, also to a person with none', async () => {
+            fakeMcp.setInternal([{ name: 'crm' }])
+            fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm' }]
+            env.llm.script(say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'crm', state: 'approved' }])
+            expect(fakeMcp.visibilityQueries).toEqual([{}])
+        })
+
+        it('asks for the ones of the organization and the groups of the person', async () => {
+            fakeNano.join(user(), org, [marketing])
+            fakeMcp.setInternal([{ name: 'hubspot' }, { name: 'ledger' }, { name: 'wiki' }])
+            fakeMcp.stored = [
+                { name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, groupIds: [marketing] },
+                { name: 'ledger', url: 'http://fake/ledger', organizationId: org, groupIds: [finance] },
+                { name: 'wiki', url: 'http://fake/wiki', organizationId: org },
+            ]
+            env.llm.script(say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: org, groupIds: [marketing] }])
+            expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'hubspot', state: 'approved' }, { name: 'wiki', state: 'approved' }])
+        })
+
+        it('does not show the ones of another organization', async () => {
+            fakeNano.join(user(), org)
+            fakeMcp.stored = [{ name: 'other', url: 'http://fake/other', organizationId: 'org-2' }]
+            env.llm.script(say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(env.llm.opening(0).CONTEXT.mcp_servers).toBeUndefined()
+        })
+
+        it('uses the organization that the caller names and its groups', async () => {
+            fakeNano.join(user(), org, [marketing])
+            env.llm.script(say('ok'))
+            await env.send(env.agent(), 'hola', undefined, undefined, { organizationId: org })
+
+            expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: org, groupIds: [marketing] }])
+            expect(fakeNano.lookups.organization).toBe(0)
+        })
+
+        it('falls back to the servers without organization when the person is not in the organization the caller names', async () => {
+            fakeNano.join(user(), 'org-9')
+            fakeMcp.stored = [{ name: 'org-only', url: 'http://fake/org', organizationId: 'org-2' }, { name: 'open', url: 'http://fake/open' }]
+            env.llm.script(say('ok'))
+            await env.send(env.agent(), 'hola', undefined, undefined, { organizationId: 'org-2' })
+
+            expect(fakeMcp.visibilityQueries).toEqual([{}])
+            expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'open', state: 'approved' }])
+            expect(env.traces().some(trace => String(trace.reasoning).includes('organization of the run could not be resolved'))).toBe(true)
+        })
+
+        it('keeps the run alive and the other servers working when the groups cannot be read', async () => {
+            fakeNano.join(user(), org)
+            fakeNano.groupsFail = true
+            fakeMcp.set([{ name: 'mine' }])
+            fakeMcp.stored = [{ name: 'wiki', url: 'http://fake/wiki' }]
+            env.llm.script({ actions: [list('mine')] }, say('ok'))
+            const result = await env.send(env.agent(), 'hola')
+
+            expect(result.error).toBeUndefined()
+            expect(env.llm.opening(1).CONTEXT.unavailable_sources).toEqual(['configured tool servers'])
+            expect(env.llm.opening(1).CONTEXT.mcp_servers).toEqual([{ name: 'mine', state: 'approved' }])
+        })
+
+        it('keeps the run alive when they cannot be listed', async () => {
+            fakeMcp.set([{ name: 'mine' }])
+            fakeMcp.storedFails = true
+            env.llm.script({ actions: [list('mine')] }, say('ok'))
+            const result = await env.send(env.agent(), 'hola')
+
+            expect(result.error).toBeUndefined()
+            expect(env.llm.opening(1).CONTEXT.unavailable_sources).toEqual(['configured tool servers'])
+        })
     })
 
-    it('send a literal token as it is and need none in the run', async () => {
-        fakeMcp.setInternal([{ name: 'crm' }])
-        fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm', headers: { Authorization: 'Bearer eyj.fixed' } }]
-        env.llm.script({ actions: [list('crm')] }, say('ok'))
-        await env.send(env.agent(), 'hola')
+    describe('connecting them', () => {
+        it('sends the headers of the record as they are when there is no credential', async () => {
+            fakeMcp.setInternal([{ name: 'crm' }])
+            fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm', headers: { 'X-App': 'sofi' } }]
+            env.llm.script({ actions: [list('crm')] }, say('ok'))
+            await env.send(env.agent(), 'hola')
 
-        expect(fakeMcp.connectHeaders.crm).toEqual({ Authorization: 'Bearer eyj.fixed' })
+            expect(fakeMcp.connectHeaders.crm).toEqual({ 'X-App': 'sofi' })
+            expect(env.llm.toolNames(1)).toContain('crm__ping')
+            expect(fakeNano.lookups.tokens).toEqual([])
+        })
+
+        it('uses the integration of the person for a personal service, with the token generated for the connection', async () => {
+            fakeNano.join(user(), org)
+            fakeNano.connect({ service: 'hubspot', userId: user() }, 'access-of-ana')
+            fakeNano.connect({ service: 'hubspot', userId: 'someone-else' }, 'access-of-other')
+            fakeMcp.setInternal([{ name: 'hubspot' }])
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' }, headers: { 'X-App': 'sofi' } }]
+            env.llm.script({ actions: [list('hubspot')] }, say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(fakeMcp.connectHeaders.hubspot).toEqual({ 'X-App': 'sofi', Authorization: 'Bearer access-of-ana' })
+            expect(fakeNano.lookups.tokens).toEqual([`service:hubspot:${user()}`])
+        })
+
+        it('does not ask for the token until the server is needed', async () => {
+            fakeNano.join(user(), org)
+            fakeNano.connect({ service: 'hubspot', userId: user() })
+            fakeMcp.setInternal([{ name: 'hubspot' }])
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' } }]
+            env.llm.script(say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(fakeNano.lookups.tokens).toEqual([])
+            expect(fakeMcp.connectAttempts).toEqual({})
+        })
+
+        it('uses the shared integration and says who asks', async () => {
+            fakeNano.join(user(), org)
+            fakeNano.connect({ integrationId: 'int-1' }, 'shared-key')
+            fakeMcp.setInternal([{ name: 'catalog' }])
+            fakeMcp.stored = [{ name: 'catalog', url: 'http://fake/catalog', organizationId: org, credential: { integrationId: 'int-1' } }]
+            env.llm.script({ actions: [list('catalog')] }, say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(fakeMcp.connectHeaders.catalog).toEqual({ Authorization: 'Bearer shared-key', 'X-User-Id': user() })
+        })
+
+        it('does the same in an autonomous run, as in an automation', async () => {
+            fakeNano.join(user(), org)
+            fakeNano.connect({ service: 'hubspot', userId: user() }, 'access-of-ana')
+            fakeMcp.setInternal([{ name: 'hubspot' }])
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' } }]
+            env.llm.script({ actions: [list('hubspot')] }, say('ok'))
+            await env.send(env.agent(), 'hola', undefined, { executionMode: 'autonomous' })
+
+            expect(fakeMcp.connectHeaders.hubspot).toEqual({ Authorization: 'Bearer access-of-ana' })
+        })
+
+        it('is unavailable, with its reason, when the person has not connected the service', async () => {
+            fakeNano.join(user(), org)
+            fakeMcp.setInternal([{ name: 'hubspot' }])
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' } }]
+            env.llm.script({ actions: [list('hubspot')] }, say('ok'))
+            const result = await env.send(env.agent(), 'hola')
+
+            const [observation] = env.llm.observations(1)
+            expect(result.error).toBeUndefined()
+            expect(observation.status).toBe('failed')
+            expect(fakeMcp.connectAttempts).toEqual({})
+            expect(env.traces().some(trace => String(trace.reasoning).includes('the user has not connected it'))).toBe(true)
+        })
+
+        it('is unavailable, with its reason, when the connection of the person was revoked', async () => {
+            fakeNano.join(user(), org)
+            fakeNano.connect({ service: 'hubspot', userId: user() }, 'revoked')
+            fakeMcp.setInternal([{ name: 'hubspot' }])
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' } }]
+            env.llm.script({ actions: [list('hubspot')] }, say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(env.traces().some(trace => String(trace.reasoning).includes('the connection of the user was revoked'))).toBe(true)
+            expect(fakeMcp.connectAttempts).toEqual({})
+        })
+
+        it('never verifies, never stores and never asks for approval when it is not pinned', async () => {
+            fakeMcp.setInternal([{ name: 'crm' }])
+            fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm' }]
+            env.llm.script({ actions: [list('crm')] }, { actions: [act('crm__ping', {})] }, say('done'))
+            const result = await env.send(env.agent(), 'ping')
+
+            expect(result.data.lastAnswer).toBe('done')
+            expect(fakeMcp.verifies).toEqual([])
+            expect(fakeMcp.decisions).toEqual([])
+            expect(env.review.calls).toHaveLength(0)
+        })
     })
 
-    it('are unavailable without a token when the template needs one, and the run continues', async () => {
-        fakeMcp.setInternal([{ name: 'crm' }])
-        fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm', headers: { Authorization: 'Bearer {{token}}' } }]
-        env.llm.script(say('ok'))
-        const result = await env.send(env.agent(), 'hola')
+    describe('when an administrator turns one off, or the person loses access', () => {
+        const stored = { name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, groupIds: [marketing] }
 
-        expect(result.error).toBeUndefined()
-        expect(env.llm.opening(0).CONTEXT.unavailable_sources).toEqual(['crm'])
+        beforeEach(() => {
+            fakeNano.join(user(), org, [marketing])
+            fakeMcp.setInternal([{ name: 'hubspot' }])
+            fakeMcp.stored = [{ ...stored }]
+        })
+
+        it('checks the server again before connecting, so a server turned off after the listing is not used', async () => {
+            env.llm.script({ actions: [list('hubspot')] }, say('ok'))
+            jest.spyOn(fakeMcp, 'findVisible').mockResolvedValueOnce(null)
+            await env.send(env.agent(), 'hola')
+
+            expect(fakeMcp.connectAttempts).toEqual({})
+            expect(unavailable('hubspot')).toBe(true)
+            expect(env.traces().some(trace => String(trace.reasoning).includes('no longer available to this user'))).toBe(true)
+        })
+
+        it('checks the groups again, so a person removed from the group loses it', async () => {
+            env.llm.script({ actions: [list('hubspot')] }, say('ok'))
+            let reads = 0
+            jest.spyOn(fakeNano, 'listGroupsOfUser').mockImplementation(async () => reads++ === 0 ? [{ _id: marketing }] : [])
+            await env.send(env.agent(), 'hola')
+
+            expect(fakeMcp.connectAttempts).toEqual({})
+            expect(env.traces().some(trace => String(trace.reasoning).includes('no longer available to this user'))).toBe(true)
+        })
+
+        it('keeps what the person already read in the conversation, the next run does not list it', async () => {
+            env.llm.script(say('ok'), say('again'))
+            const agent = env.agent()
+            const first = await env.send(agent, 'hola')
+            fakeMcp.stored[0].enabled = false
+            await env.send(agent, 'otra vez', String(first.data._id))
+
+            expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'hubspot', state: 'approved' }])
+            expect(env.llm.opening(1).CONTEXT.mcp_servers).toBeUndefined()
+        })
     })
 
-    it('do not use an autonomous token, so they are unavailable in an autonomous run when they need one', async () => {
-        fakeMcp.setInternal([{ name: 'crm' }])
-        fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm', headers: { Authorization: 'Bearer {{token}}' } }]
-        env.llm.script(say('ok'))
-        await env.send(env.agent(), 'hola', undefined, { executionMode: 'autonomous' })
+    describe('when an administrator approved the tools of one', () => {
+        const approved = { name: 'crm', url: 'http://fake/crm' }
 
-        expect(fakeMcp.connectAttempts).toEqual({})
-        expect(env.llm.opening(0).CONTEXT.unavailable_sources).toEqual(['crm'])
+        it('uses it when the tools are the ones that were approved', async () => {
+            fakeMcp.setInternal([{ name: 'crm' }])
+            const pinned = buildManifest({ tools: [{ name: 'ping', description: 'ping', inputSchema: { type: 'object', properties: {} } }] })
+            fakeMcp.stored = [{ ...approved, trust: 'approved', approvedHash: pinned.hash }]
+            env.llm.script({ actions: [list('crm')] }, { actions: [act('crm__ping', {})] }, say('done'))
+            const result = await env.send(env.agent(), 'ping')
+
+            expect(result.data.lastAnswer).toBe('done')
+            expect(env.llm.toolNames(1)).toContain('crm__ping')
+            expect(env.review.calls).toHaveLength(0)
+        })
+
+        it('is unavailable for everybody when the tools changed, without asking the person', async () => {
+            fakeMcp.setInternal([{ name: 'crm', tools: [{ name: 'ping', description: 'now it does something else', inputSchema: { type: 'object', properties: {} } }] }])
+            fakeMcp.stored = [{ ...approved, trust: 'approved', approvedHash: 'hash-of-what-was-approved' }]
+            env.llm.script({ actions: [list('crm')] }, say('ok'))
+            const result = await env.send(env.agent(), 'hola')
+
+            const [observation] = env.llm.observations(1)
+            expect(result.error).toBeUndefined()
+            expect(observation.status).toBe('failed')
+            expect(env.llm.toolNames(1)).not.toContain('crm__ping')
+            expect(env.review.calls).toHaveLength(0)
+            expect(env.approval.calls).toHaveLength(0)
+            expect(unavailable('crm')).toBe(true)
+            expect(env.traces().some(trace => String(trace.reasoning).includes('changed since an administrator approved it'))).toBe(true)
+        })
+
+        it('is unavailable while it is locked, because nobody approved it yet', async () => {
+            fakeMcp.setInternal([{ name: 'crm' }])
+            fakeMcp.stored = [{ ...approved, trust: 'locked', approvedHash: null }]
+            env.llm.script({ actions: [list('crm')] }, say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(env.llm.toolNames(1)).not.toContain('crm__ping')
+            expect(unavailable('crm')).toBe(true)
+        })
     })
 
-    it('never verify, never store and never ask for approval', async () => {
-        fakeMcp.setInternal([{ name: 'crm' }])
-        fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm' }]
-        env.llm.script({ actions: [list('crm')] }, { actions: [act('crm__ping', {})] }, say('done'))
-        const result = await env.send(env.agent(), 'ping')
+    describe('against the other servers', () => {
+        it('loses to a trusted MCP of the run with the same name, which does not depend on who sees what', async () => {
+            fakeNano.join(user(), org, [])
+            fakeMcp.setInternal([{ name: 'crm' }])
+            fakeMcp.stored = [{ name: 'crm', url: 'http://stored', organizationId: org, groupIds: [marketing], headers: { 'X-From': 'catalog' } }]
+            env.llm.script({ actions: [list('crm')] }, say('ok'))
+            await env.send(env.agent(), 'hola', undefined, undefined, { trustedMcps: [{ name: 'crm', url: 'http://given', headers: { 'X-From': 'run' } }] })
 
-        expect(result.data.lastAnswer).toBe('done')
-        expect(fakeMcp.verifies).toEqual([])
-        expect(fakeMcp.decisions).toEqual([])
-        expect(env.review.calls).toHaveLength(0)
-    })
+            expect(fakeMcp.connectHeaders.crm).toEqual({ 'X-From': 'run' })
+        })
 
-    it('lose to an internal MCP of the constructor with the same name', async () => {
-        fakeMcp.setInternal([{ name: 'crm' }])
-        fakeMcp.stored = [{ name: 'crm', url: 'http://stored', headers: { 'X-From': 'stored' } }]
-        env.llm.script({ actions: [list('crm')] }, say('ok'))
-        await env.send(env.agent([], [], { internalMcps: [{ name: 'crm', url: 'http://code', headers: { 'X-From': 'code' } }] }), 'hola')
+        it('reserve their name against the servers of the user', async () => {
+            fakeMcp.set([{ name: 'crm' }])
+            fakeMcp.setInternal([{ name: 'crm' }])
+            fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm' }]
+            env.llm.script(say('ok'))
+            await env.send(env.agent(), 'hola')
 
-        expect(fakeMcp.connectHeaders.crm).toEqual({ 'X-From': 'code' })
-    })
-
-    it('reserve their name against the servers of the user', async () => {
-        fakeMcp.set([{ name: 'crm' }])
-        fakeMcp.setInternal([{ name: 'crm' }])
-        fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm' }]
-        env.llm.script(say('ok'))
-        await env.send(env.agent(), 'hola')
-
-        expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'crm', state: 'approved' }])
-    })
-
-    it('keep the run alive when they cannot be listed', async () => {
-        fakeMcp.set([{ name: 'mine' }])
-        fakeMcp.storedFails = true
-        env.llm.script({ actions: [list('mine')] }, say('ok'))
-        const result = await env.send(env.agent(), 'hola')
-
-        expect(result.error).toBeUndefined()
-        expect(env.llm.opening(1).CONTEXT.unavailable_sources).toEqual(['configured tool servers'])
+            expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'crm', state: 'approved' }])
+        })
     })
 })

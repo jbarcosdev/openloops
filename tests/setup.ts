@@ -37,7 +37,23 @@ jest.mock('@services/mcp-servers', () => ({
 }))
 
 jest.mock('@services/mcp-servers/internal', () => ({
-    listActiveInternalMcps: () => require('./support/fake-mcp').fakeMcp.listInternals(),
+    listVisibleInternalMcps: (visibility: unknown) => require('./support/fake-mcp').fakeMcp.listVisible(visibility),
+    findVisibleInternalMcp: (id: string, visibility: unknown) => require('./support/fake-mcp').fakeMcp.findVisible(id, visibility),
+}))
+
+jest.mock('nanosaas/groups', () => ({
+    listGroupsOfUser: (params: unknown) => require('./support/fake-nanosaas').fakeNano.listGroupsOfUser(params),
+}))
+
+jest.mock('nanosaas/organizations', () => ({
+    OrganizationRepository: class {
+        firstMembership (userId: string) { return require('./support/fake-nanosaas').fakeNano.firstMembership(userId) }
+    },
+    resolveOrganization: (params: unknown) => require('./support/fake-nanosaas').fakeNano.resolveOrganization(params),
+}))
+
+jest.mock('nanosaas/integrations', () => ({
+    getIntegrationAccessToken: (params: unknown) => require('./support/fake-nanosaas').fakeNano.getIntegrationAccessToken(params),
 }))
 
 jest.mock('@services/mcp-servers/entities', () => ({

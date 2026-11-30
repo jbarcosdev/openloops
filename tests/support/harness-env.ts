@@ -3,13 +3,14 @@ import { Agent, AgentLoop } from '@harness/index'
 import { AgiLoop } from '@loops/agi/loop'
 import { fastResponder } from '@loops/shared/skills'
 import { confirmationGate, approvalRequest, mcpChangeReview, autonomousAnswer } from '@harness/skills'
-import type { InternalMcp } from '@harness/index'
+import type { McpRunOptions } from '@harness/index'
 import type { Tool } from '@tools/tool'
 import type { Guard } from '@guardrails/guard'
 import type { ActorLike } from 'nanosaas/common'
 import { MemoryDb } from './memory-db'
 import { ScriptedLLM } from './scripted-llm'
 import { fakeMcp } from './fake-mcp'
+import { fakeNano } from './fake-nanosaas'
 
 export interface RunResult {
     data: any
@@ -33,6 +34,7 @@ export class HarnessEnv {
         this.llm.reset()
         this.llm.install()
         fakeMcp.reset()
+        fakeNano.reset()
         this.fast.canAnswer = false
         this.fast.calls = 0
         this.fast.activity = undefined
@@ -82,12 +84,12 @@ export class HarnessEnv {
         this.spies = []
     }
 
-    agent (tools: Tool[] = [], guards: Guard[] = [], options: { strictMode?: boolean, internalMcps?: InternalMcp[] } = {}): Agent {
+    agent (tools: Tool[] = [], guards: Guard[] = [], options: { strictMode?: boolean } = {}): Agent {
         return new Agent({ loop: new AgiLoop(), tools, guards, ...options })
     }
 
-    async send (agent: Agent, message: string, chatId?: string, options?: { executionMode?: 'interactive' | 'autonomous' }, credentials: { mcpTokens?: Record<string, string> } = {}): Promise<RunResult> {
-        return agent.run({ input: { message, ...(chatId ? { chatId } : {}) }, ...(options ? { options } : {}), actor: this.user, ...credentials }) as Promise<RunResult>
+    async send (agent: Agent, message: string, chatId?: string, options?: { executionMode?: 'interactive' | 'autonomous' }, run: McpRunOptions = {}): Promise<RunResult> {
+        return agent.run({ input: { message, ...(chatId ? { chatId } : {}) }, ...(options ? { options } : {}), actor: this.user, ...run }) as Promise<RunResult>
     }
 
     tasks (): Record<string, any>[] {

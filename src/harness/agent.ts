@@ -1,6 +1,8 @@
 import { withProfile } from './actor-profile'
 import { ObjectId } from 'nanosaas/db'
 import { Logger, reportError, ActorLike, RequestContext } from 'nanosaas/common'
+import { listGroupsOfUser } from 'nanosaas/groups'
+import { OrganizationRepository, resolveOrganization } from 'nanosaas/organizations'
 import { McpServer, McpServerProps, McpManifest, McpManifestDiff, needsUserReview } from '@services/mcp-servers/entities'
 import { createChat, updateChat, getChatById } from '@services/chats'
 import { Chat, ChatProps } from '@services/chats/entities/chat.entity'
@@ -25,7 +27,8 @@ import { approvalRequest, confirmationGate, mcpChangeReview, autonomousAnswer } 
 import { inputCheck } from '@guardrails/input/input-check'
 import { createBlockInputOversize } from '@guardrails/input/create-block-input-oversize'
 import { listAllMcpServersByUser, verifyMcpServerConnection, decideMcpServerTrust } from '@services/mcp-servers'
-import { listActiveInternalMcps } from '@services/mcp-servers/internal'
+import { findVisibleInternalMcp, listVisibleInternalMcps, McpVisibility, StoredInternalMcp } from '@services/mcp-servers/internal'
+import { McpCredentialError, resolveMcpHeaders } from '@services/mcp-servers/credentials'
 import { rankToolsByKeywords, WeightedKeyword, ScoredTool } from './utils/rank-tools-by-keywords'
 import { AgentIdentity, AgentLoop, AgentLoopNode, AgentProductInfo, Harness, RunContext } from './agent-loop'
 import { AgentStatus, ActivityListener } from './agent-state'
@@ -40,25 +43,28 @@ import { ModelRef, resolveModel, toModelRef } from '@clients/llm/model-resolutio
 
 const MCP_CONNECT_RETRY_DELAYS_MS = [1000, 2000]
 const MCP_DESCRIPTION_CHARS = 300
-const TOKEN_PLACEHOLDER = '{{token}}'
-const USER_ID_HEADER = 'X-User-Id'
 const MAX_AUTOMATIC_ANSWERS = 3
 const AUTOMATIC_ANSWER_RESULTS = 5
 const AUTOMATIC_ANSWER_RESULT_CHARS = 1500
 
 type McpAccess = 'blocked' | 'not_connected' | 'unavailable' | 'ready' | 'first_use' | 'changed'
 
-export interface InternalMcp {
+export interface TrustedMcp {
     name: string
     url: string
     headers?: Record<string, string>
-    autonomousToken?: string
+}
+
+export interface McpRunOptions {
+    trustedMcps?: TrustedMcp[]
+    organizationId?: string
 }
 
 interface McpEntry {
     id: string
     name: string
     internal?: boolean
+    managed?: StoredInternalMcp
     server: McpServer
     tools: Tool[]
     access: McpAccess
@@ -78,7 +84,6 @@ export const AGENT_ERROR_CODES = {
 export interface AgentOptions {
     loop: AgentLoop
     tools?: Tool[]
-    internalMcps?: InternalMcp[]
     guards?: Guard[]
     maxInputLength?: number
     identity?: AgentIdentity
@@ -106,6 +111,19 @@ type HookType = 'pre_execution' | 'post_execution'
 
 const DEFAULT_MAX_ITERATIONS = 50
 
+const validateTrustedMcps = (mcps: TrustedMcp[] = []): TrustedMcp[] => {
+    const names = new Set<string>()
+
+    for (const mcp of mcps) {
+        if (!mcp?.name || !mcp?.url) throw new Error('[AGENT] A trusted MCP needs a name and a url')
+        if (names.has(mcp.name)) throw new Error(`[AGENT] There is already a trusted MCP named "${mcp.name}"`)
+
+        names.add(mcp.name)
+    }
+
+    return mcps
+}
+
 export class Agent {
     private readonly logger = new Logger()
 
@@ -120,9 +138,10 @@ export class Agent {
     private model?: ModelRef
     private thinkingEffort?: SelectableThinkingEffort
     private _tools: Tool[]
-    private _internalMcps: InternalMcp[] = []
+    private trustedMcps: TrustedMcp[] = []
+    private organizationId?: string
+    private organizationLookup?: Promise<string | undefined>
     private _mcps: McpEntry[] = []
-    private mcpTokens: Record<string, string> = {}
     private mcpListing?: Promise<void>
     private mcpListingFailed = false
     private _preHooks: Function[] = []
@@ -186,8 +205,6 @@ export class Agent {
         this.strictMode = agentOptions.strictMode ?? false
         this.stopOnUsageLimit = agentOptions.stopOnUsageLimit ?? false
 
-        for (const mcp of agentOptions.internalMcps ?? []) this.addInternalMcp(mcp)
-
         if (agentOptions.fallbackModel) {
             this.fallbackModel = toModelRef(agentOptions.fallbackModel)
             if (!this.fallbackModel) throw new Error('[AGENT] fallbackModel needs a provider and a model')
@@ -221,9 +238,9 @@ export class Agent {
         return this.currentChat.lastAnswer
     }
 
-    async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; mcpTokens?: Record<string, string>; usageLimit?: UsageLimit }): Promise<AgentRunResult> {
+    async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; usageLimit?: UsageLimit } & McpRunOptions): Promise<AgentRunResult> {
         try {
-            const { input, options, actor, requestContext, mcpTokens, usageLimit } = props || {}
+            const { input, options, actor, requestContext, trustedMcps, organizationId, usageLimit } = props || {}
             const { chatId, message } = input || {}
 
             this.logger.debug(input, '[AGENT] Agent started')
@@ -250,7 +267,9 @@ export class Agent {
             this.requestContext = requestContext
             this.currentMessage = message
             this.chatOptions = options
-            this.mcpTokens = mcpTokens ?? {}
+            this.trustedMcps = validateTrustedMcps(trustedMcps)
+            this.organizationId = organizationId
+            this.organizationLookup = undefined
             this.model = undefined
             this.thinkingEffort = undefined
             this.usageLimit = usageLimit
@@ -305,13 +324,6 @@ export class Agent {
 
     addTool (tool: Tool) {
         this._tools.push(tool)
-    }
-
-    addInternalMcp (mcp: InternalMcp) {
-        if (!mcp?.name || !mcp?.url) throw new Error('[AGENT] An internal MCP needs a name and a url')
-        if (this._internalMcps.some(candidate => candidate.name === mcp.name)) throw new Error(`[AGENT] There is already an internal MCP named "${mcp.name}"`)
-
-        this._internalMcps.push(mcp)
     }
 
     addHook (type: HookType, fn: Function) {
@@ -712,20 +724,21 @@ export class Agent {
     private async listMcps (): Promise<void> {
         if (!this.actor) return
 
-        const internals = [...this._internalMcps]
+        const trusted = this.trustedMcps
+        let managed: StoredInternalMcp[] = []
 
         try {
-            for (const mcp of await listActiveInternalMcps()) if (!internals.some(candidate => candidate.name === mcp.name)) internals.push(mcp)
+            managed = (await listVisibleInternalMcps(await this.visibility())).filter(mcp => !trusted.some(candidate => candidate.name === mcp.name))
         } catch (error: any) {
             this.logger.error({ error: error?.message ?? error }, '[AGENT] Failed to list the internal MCP servers')
             this.mcpListingFailed = true
         }
 
-        this._mcps = internals.map(mcp => this.toInternalEntry(mcp))
+        this._mcps = [...trusted.map(mcp => this.toTrustedEntry(mcp)), ...managed.map(mcp => this.toManagedEntry(mcp))]
 
         try {
             const response = await listAllMcpServersByUser({ actor: this.actor })
-            const reserved = new Set(internals.map(mcp => mcp.name))
+            const reserved = new Set(this._mcps.map(entry => entry.name))
             const stored = response.items.filter(props => {
                 if (!reserved.has(props.name as string)) return true
 
@@ -747,43 +760,91 @@ export class Agent {
         return { id: String(props._id ?? ''), name: props.name ?? 'mcp', server, tools: [], access: server.trust === 'blocked' ? 'blocked' : 'not_connected' }
     }
 
-    private toInternalEntry (mcp: InternalMcp): McpEntry {
-        const headers = this.resolveInternalHeaders(mcp)
-        const server = McpServer.fromJSON({ name: mcp.name, url: mcp.url, type: 'http', headers })
-        const entry: McpEntry = { id: '', name: mcp.name, internal: true, server, tools: [], access: 'not_connected' }
-
-        if (!headers) {
-            entry.access = 'unavailable'
-            entry.connection = Promise.resolve()
-            this.logger.error({ mcpServer: mcp.name }, '[AGENT] There is no token for the internal MCP')
-            this.currentChat?.addTrace({ node: 'agent', kind: 'agent', reasoning: `Tool source unavailable: ${mcp.name} (no token for this run)` })
-        }
-
-        return entry
+    private toTrustedEntry (mcp: TrustedMcp): McpEntry {
+        return { id: '', name: mcp.name, internal: true, server: McpServer.fromJSON({ name: mcp.name, url: mcp.url, type: 'http', headers: { ...mcp.headers } }), tools: [], access: 'not_connected' }
     }
 
-    private resolveInternalHeaders (mcp: InternalMcp): Record<string, string> | undefined {
-        const headers = { ...mcp.headers }
-        if (!Object.values(headers).some(value => value.includes(TOKEN_PLACEHOLDER))) return headers
+    private toManagedEntry (mcp: StoredInternalMcp): McpEntry {
+        return { id: mcp.id, name: mcp.name, internal: true, managed: mcp, server: McpServer.fromJSON({ name: mcp.name, url: mcp.url, type: 'http', headers: { ...mcp.headers } }), tools: [], access: 'not_connected' }
+    }
 
-        const own = this.mcpTokens[mcp.name]
-        const token = own || (this.executionMode === 'autonomous' ? mcp.autonomousToken : undefined)
-        const userId = this.actor?.userId
-        if (!token || !userId) return undefined
+    private async visibility (): Promise<McpVisibility> {
+        const organizationId = await this.organization()
+        if (!organizationId) return {}
 
-        for (const [name, value] of Object.entries(headers)) headers[name] = value.split(TOKEN_PLACEHOLDER).join(token)
+        const groups = await listGroupsOfUser({ actor: this.actor!, organizationId })
 
-        if (!own) {
-            for (const name of Object.keys(headers)) if (name.toLowerCase() === USER_ID_HEADER.toLowerCase()) delete headers[name]
-            headers[USER_ID_HEADER] = userId
+        return { organizationId, groupIds: groups.map(group => String(group._id)) }
+    }
+
+    private organization (): Promise<string | undefined> {
+        this.organizationLookup ??= this.lookupOrganization()
+
+        return this.organizationLookup
+    }
+
+    private async lookupOrganization (): Promise<string | undefined> {
+        const actor = this.actor
+        if (!actor?.userId) return undefined
+
+        try {
+            const organizationId = this.organizationId ?? actor.activeOrganizationId ?? (await new OrganizationRepository().firstMembership(actor.userId))?.organizationId
+
+            if (!organizationId) return undefined
+
+            const id = String(organizationId)
+
+            if (actor.activeOrganizationId !== id) this.actor = await resolveOrganization({ actor, organizationId: id })
+
+            return id
+        } catch (error: any) {
+            this.logger.error({ error: error?.message ?? error }, '[AGENT] The organization of the run could not be resolved, only the MCP servers without organization are available')
+            this.currentChat?.addTrace({ node: 'agent', kind: 'agent', reasoning: 'The organization of the run could not be resolved, only the tool sources without organization are available' })
+
+            return undefined
+        }
+    }
+
+    private async prepareManaged (entry: McpEntry): Promise<boolean> {
+        const unavailable = (reasoning: string) => {
+            entry.tools = []
+            entry.access = 'unavailable'
+            this.currentChat?.addTrace({ node: 'agent', kind: 'agent', reasoning })
+
+            return false
         }
 
-        return headers
+        try {
+            const current = await findVisibleInternalMcp(entry.managed!.id, await this.visibility())
+            if (!current) return unavailable(`Tool source unavailable: ${entry.name} (it is no longer available to this user)`)
+
+            entry.managed = current
+            entry.server = McpServer.fromJSON({ name: current.name, url: current.url, type: 'http', headers: await resolveMcpHeaders(current, this.actor!) })
+
+            return true
+        } catch (error: any) {
+            if (error instanceof McpCredentialError) return unavailable(`Tool source unavailable: ${entry.name} (${error.failure === 'revoked' ? 'the connection of the user was revoked' : 'the user has not connected it'})`)
+
+            this.logger.error({ error: this.mask(error, entry), mcpServer: entry.name }, '[AGENT] Failed to prepare the internal MCP server')
+
+            return unavailable(`Tool source unavailable: ${entry.name}`)
+        }
+    }
+
+    private async blockChanged (entry: McpEntry): Promise<void> {
+        await Promise.resolve().then(() => entry.server.disconnect()).catch(() => undefined)
+
+        entry.tools = []
+        entry.access = 'unavailable'
+        this.currentChat?.addTrace({ node: 'agent', kind: 'agent', reasoning: `Tool source unavailable: ${entry.name} (it changed since an administrator approved it)` })
+        this.logger.error({ mcpServer: entry.name }, '[AGENT] An internal MCP server changed since it was approved, an administrator has to approve it again')
+
+        await reportError(new Error(`The internal MCP server "${entry.name}" changed since it was approved`), { source: 'agent', mcpServer: entry.name })
     }
 
     private mask (error: unknown, entry?: McpEntry): string {
         let text = error instanceof Error ? error.message : String(error)
-        for (const secret of [...Object.values(this.mcpTokens), ...Object.values(entry?.server.headers ?? {})]) if (secret) text = text.split(secret).join('***')
+        for (const secret of Object.values(entry?.server.headers ?? {})) if (secret) text = text.split(secret).join('***')
         return text
     }
 
@@ -829,10 +890,14 @@ export class Agent {
     }
 
     private async openMcp (entry: McpEntry): Promise<void> {
+        if (entry.managed && !await this.prepareManaged(entry)) return
+
         for (let attempt = 0; attempt <= MCP_CONNECT_RETRY_DELAYS_MS.length; attempt++) {
             try {
                 const client = await entry.server.connect()
                 const { manifest, tools } = await entry.server.inspect(client)
+
+                if (entry.managed?.trust && !(entry.managed.trust === 'approved' && entry.managed.approvedHash === manifest.hash)) return await this.blockChanged(entry)
 
                 entry.tools = tools.map(tool => Tool.fromMcp(tool, client, { namespace: entry.name, internal: entry.internal }))
 

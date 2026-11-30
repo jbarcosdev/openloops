@@ -31,9 +31,3 @@ export async function findVisibleInternalMcp (id: string, visibility: McpVisibil
 
     return item ? (toStored(item)[0] ?? null) : null
 }
-
-export async function listActiveInternalMcps (): Promise<Pick<StoredInternalMcp, 'name' | 'url' | 'headers'>[]> {
-    const items = await new McpServerRepository().findActiveInternals()
-
-    return items.flatMap(item => item.name && item.url ? [{ name: item.name, url: item.url, ...(item.headers ? { headers: item.headers } : {}) }] : [])
-}

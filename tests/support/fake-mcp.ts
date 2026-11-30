@@ -21,6 +21,19 @@ export interface FakeMcpServerSpec {
     approvedTools?: FakeMcpToolSpec[]
 }
 
+export interface FakeStoredMcp {
+    id?: string
+    name: string
+    url: string
+    headers?: Record<string, string>
+    credential?: { integrationId?: string, service?: string }
+    trust?: 'locked' | 'approved' | 'blocked'
+    approvedHash?: string | null
+    organizationId?: string
+    groupIds?: string[]
+    enabled?: boolean
+}
+
 const DEFAULT_TOOLS: FakeMcpToolSpec[] = [
     { name: 'ping', description: 'ping', inputSchema: { type: 'object', properties: {} } },
 ]
@@ -31,10 +44,11 @@ const clone = <T>(value: T): T => structuredClone(value)
 
 class FakeMcpRegistry {
     records = new Map<string, McpServerProps>()
-    stored: { name: string, url: string, headers?: Record<string, string> }[] = []
+    stored: FakeStoredMcp[] = []
     storedFails = false
     live = new Map<string, { tools: FakeMcpToolSpec[]; failures: number; instructions?: string }>()
     listFails = false
+    visibilityQueries: { organizationId?: string, groupIds?: string[] }[] = []
     connectAttempts: Record<string, number> = {}
     connectHeaders: Record<string, Record<string, string>> = {}
     calls: { server: string; tool: string; arguments: Record<string, any> }[] = []
@@ -47,6 +61,7 @@ class FakeMcpRegistry {
         this.storedFails = false
         this.live.clear()
         this.listFails = false
+        this.visibilityQueries = []
         this.connectAttempts = {}
         this.connectHeaders = {}
         this.calls = []
@@ -83,9 +98,30 @@ class FakeMcpRegistry {
         for (const spec of servers) this.live.set(spec.name, { tools: spec.tools ?? DEFAULT_TOOLS, failures: spec.failures ?? 0, instructions: spec.instructions })
     }
 
-    async listInternals (): Promise<{ name: string, url: string, headers?: Record<string, string> }[]> {
+    private visibleTo (item: FakeStoredMcp, visibility: { organizationId?: string, groupIds?: string[] }): boolean {
+        if (item.enabled === false) return false
+        if (item.organizationId && item.organizationId !== visibility.organizationId) return false
+
+        return !item.groupIds?.length || item.groupIds.some(id => visibility.groupIds?.includes(id))
+    }
+
+    private identified (item: FakeStoredMcp): FakeStoredMcp & { id: string } {
+        item.id ??= new ObjectId().toString()
+
+        return item as FakeStoredMcp & { id: string }
+    }
+
+    async listVisible (visibility: { organizationId?: string, groupIds?: string[] }): Promise<(FakeStoredMcp & { id: string })[]> {
+        this.visibilityQueries.push(clone(visibility))
         if (this.storedFails) throw new Error('internal listing is down')
-        return this.stored.map(clone)
+
+        return this.stored.filter(item => this.visibleTo(item, visibility)).map(item => clone(this.identified(item)))
+    }
+
+    async findVisible (id: string, visibility: { organizationId?: string, groupIds?: string[] }): Promise<(FakeStoredMcp & { id: string }) | null> {
+        const item = this.stored.find(candidate => this.identified(candidate).id === id)
+
+        return item && this.visibleTo(item, visibility) ? clone(this.identified(item)) : null
     }
 
     changeLive (name: string, tools: FakeMcpToolSpec[]): void {

@@ -100,16 +100,6 @@ export class McpServerRepository {
 		return { items: items.map(reveal), hasMore }
 	}
 
-	public async findActiveInternals (): Promise<McpServerProps[]> {
-		const items = await this._.findAll({
-			scope: Scope.system('Load the internal MCP servers of the solution'),
-			where: { internal: true, enabled: true },
-			options: { sortBy: { createdAt: 1, _id: 1 } },
-		})
-
-		return items.map(reveal)
-	}
-
 	public async findVisibleInternals (visibility: McpVisibility): Promise<McpServerProps[]> {
 		const items = await this._.findAll({
 			scope: Scope.system('Load the internal MCP servers that a person can see'),

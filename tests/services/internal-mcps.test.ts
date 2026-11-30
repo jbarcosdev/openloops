@@ -13,7 +13,7 @@ import { GetInternalMcpByIdUseCase } from '@services/mcp-servers/admin/use-cases
 import { ListInternalMcpsUseCase } from '@services/mcp-servers/admin/use-cases/list-internal-mcps.use-case'
 import { DeleteInternalMcpUseCase } from '@services/mcp-servers/admin/use-cases/delete-internal-mcp.use-case'
 import { ApproveInternalMcpUseCase } from '@services/mcp-servers/admin/use-cases/approve-internal-mcp.use-case'
-import { findVisibleInternalMcp, listActiveInternalMcps, listVisibleInternalMcps } from '@services/mcp-servers/internal'
+import { findVisibleInternalMcp, listVisibleInternalMcps } from '@services/mcp-servers/internal'
 import { resolveMcpHeaders } from '@services/mcp-servers/credentials'
 import { getIntegrationAccessToken } from 'nanosaas/integrations'
 import { fakeMongo } from '../support/fake-mongo-client'
@@ -392,7 +392,7 @@ describe('internal MCP servers of the back office', () => {
             await createInternal({ name: 'off', url: 'http://fake/off', enabled: false } as any)
             await new CreateMcpServerUseCase().execute({ payload: { name: 'mine', url: 'http://fake/mine', type: 'http' }, actor: regular })
 
-            expect(await listActiveInternalMcps()).toEqual([{ name: 'crm', url: 'http://fake/crm', headers: { Authorization: 'Bearer {{token}}' } }])
+            expect(await listVisibleInternalMcps({})).toEqual([{ id: String(stored()._id), name: 'crm', url: 'http://fake/crm', headers: { Authorization: 'Bearer {{token}}' } }])
         })
     })
 })

@@ -146,92 +146,13 @@ Connections are closed at the end of every turn, including when the turn fails.
 
 ## Internal MCP servers
 
-An internal MCP server belongs to your solution, not to the user. The user never registers it and never sees it: they ask the agent for something, and the agent queries your own MCP server behind the scenes with the token of the user. It is declared in code, once, and it is not stored in the database.
+An internal MCP server belongs to your solution, not to the user. The user never registers it: an administrator adds it to a catalog, the people who may use it see it in their agent, and the agent queries it behind the scenes. Internal servers are trusted: the user is not asked to approve them, their tools are not marked as written by a third party, and a tool with `destructiveHint` still asks before it runs.
 
-```typescript
-const agent = new Agent({
-    loop: new AgiLoop(),
-    internalMcps: [
-        {
-            name: 'budget',
-            url: 'https://api.example.com/mcp',
-            headers: {
-                Authorization: 'Bearer {{token}}',
-                'X-App': 'budget-agent',
-            },
-            autonomousToken: process.env.BUDGET_SERVICE_TOKEN,
-        },
-    ],
-})
+There are two ways to give the agent an internal server. They are never mixed in one place: the catalog is stored and managed, and the trusted MCPs of a run are given by the code that calls `run`.
 
-agent.addInternalMcp({ name: 'other', url: 'https://other.example.com/mcp' })
+### The catalog
 
-await agent.run({
-    input: { message: 'how much did I spend on food this month?' },
-    actor,
-    mcpTokens: { budget: sessionToken },
-})
-```
-
-- `name` and `url` are required, and the name must be unique among the internal servers. `headers` is optional.
-- `{{token}}` in a header value is replaced with `mcpTokens[name]` of the run. A header without the placeholder is sent as written, so the other headers are plain strings. If no header uses `{{token}}`, the server needs no token.
-- `autonomousToken` is optional. It is the token of a service account, used instead of `mcpTokens[name]` only in an [autonomous run](agent.md#autonomous-mode) that brings no token for that server, and then the agent also sends the id of the user in `X-User-Id`. An interactive run never uses it. See [automations](automations.md#internal-mcp-servers-in-an-automation).
-- The token lives only in memory during the run. Do not put it in `options`, which is saved in the chat. It is masked in the connection errors the agent logs.
-- It is trusted: no approval is asked, the manifest is not reviewed or stored, and its tools are not marked as written by a third party. The tools still follow the rules of the tool pipeline, so a tool with `destructiveHint` asks the user before it runs.
-- If the token of a server is missing for a run, or it cannot be reached, the agent leaves it out for that run, writes a trace and a log, and tells the model that the source is unavailable, so it says it could not access that information. The run does not fail. It does not tell the user the details, only that the source was not reachable.
-- If a server of the user has the same name as an internal one, the one of the user is ignored for that run, so nobody can impersonate an internal server.
-- The tools are named `<name>__<tool>`, like any other MCP tool.
-
-In an automation there is no session of the user, so there is no token of theirs. See [automations](automations.md#internal-mcp-servers-in-an-automation).
-
-### Which token a server uses
-
-There are three common setups. The difference is what the header says and whether the server has an `autonomousToken`.
-
-```typescript
-const agent = new Agent({
-    loop: new AgiLoop(),
-    internalMcps: [
-        {
-            name: 'budget',
-            url: 'https://budget.example.com/mcp',
-            headers: { Authorization: 'Bearer {{token}}' },
-        },
-        {
-            name: 'crm',
-            url: 'https://crm.example.com/mcp',
-            headers: { Authorization: 'Bearer {{token}}' },
-            autonomousToken: process.env.CRM_SERVICE_TOKEN,
-        },
-        {
-            name: 'catalog',
-            url: 'https://catalog.example.com/mcp',
-            headers: { Authorization: `Bearer ${process.env.CATALOG_SERVICE_TOKEN}` },
-        },
-    ],
-})
-
-await agent.run({
-    input: { message: 'summarize my week' },
-    actor,
-    mcpTokens: { budget: sessionToken, crm: sessionToken },
-})
-```
-
-| Server | Chat with `mcpTokens` | Automation (autonomous, no `mcpTokens`) |
-| --- | --- | --- |
-| `budget`: user token only | The token of the user. | Unavailable: there is no token and no `autonomousToken`. |
-| `crm`: user token, and a service account for automations | The token of the user. | `CRM_SERVICE_TOKEN`, and the header `X-User-Id` with the owner of the automation. |
-| `catalog`: always the service account | `CATALOG_SERVICE_TOKEN`, written in the header. | The same, without `X-User-Id`. |
-
-- A chat never uses an `autonomousToken`. If `crm` is used in a chat and the request brings no token for it, the server is unavailable for that run.
-- In `catalog` the credential is the same for every user and in every run. Use it only for data that is not specific to a user.
-
-### Internal servers stored in the database
-
-You can also manage the internal servers from a back office, without a deploy. They are stored in the same collection as the servers of the users, with `internal: true`, and the agent loads the enabled ones at the start of every run next to the ones declared in code. They behave the same way: trusted, no manifest review, no history, no notice of third party, destructive tools still ask.
-
-They live in their own entry point, so the screens of the users never import them:
+Internal servers are stored in the same collection as the servers of the users, with `internal: true`, and are managed from a back office, with no deploy. They live in their own entry point, so the screens of the users never import them:
 
 ```typescript
 import {
@@ -240,28 +161,70 @@ import {
     getInternalMcpById,
     listInternalMcps,
     deleteInternalMcp,
+    approveInternalMcp,
 } from 'openloops/mcps/admin'
 
-const mcp = await createInternalMcp({
+const hubspot = await createInternalMcp({
     payload: {
-        name: 'budget',
-        url: 'https://api.example.com/mcp',
-        headers: { Authorization: 'Bearer {{token}}' },
+        name: 'hubspot',
+        url: 'https://mcp.hubspot.example/mcp',
+        organizationId,
+        groupIds: [marketingId, salesId],
+        credential: { service: 'hubspot' },
     },
     actor: admin,
 })
 
-await updateInternalMcp({ id: mcp._id, payload: { enabled: false, __v: mcp.__v }, actor: admin })
+await approveInternalMcp({ id: hubspot._id, actor: admin })
 ```
 
 - Every function needs an admin as `actor` and answers 403 otherwise. The sub-route separates the code, the permission is what protects it.
 - `name` and `url` are required, `type` is always `http`, `environment` is optional and `enabled` defaults to `true`. A disabled server is not loaded. The name must be unique among the internal servers (409).
-- A header with `{{token}}` uses `mcpTokens[name]` of the run. The stored servers have no `autonomousToken`, which exists only in the servers declared in code, so in an automation they are available only when the token is written in the header (for example `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjcm0uZXhhbXBsZS5jb20iLCJzdWIiOiJzdmMtb3Blbmxvb3BzLWNybSIsImF1ZCI6ImNybS1tY3AiLCJzY29wZSI6ImNybTpyZWFkIGNybTp3cml0ZSIsImlhdCI6MTc2MjIxNDQwMCwiZXhwIjoxNzkzNzUwNDAwfQ.YCtd8mv7RZpaZb3Z1aSl25MGP2QRWHc8RtA82MJOH7U`), which is sent as it is in every run.
+- **Who sees it.** Without `organizationId` every user sees it. With one, only the members of that organization (the organization of the run is the one the caller gives, the active one of the actor or, failing both, the first one of the user). With `groupIds`, only the members of one of those groups of the organization (see `nanosaas/groups`); groups need an organization (400). A server of another organization is never loaded. `listInternalMcps` takes `organizationId` to list the ones of one organization.
+- **How it authenticates, by reference.** `credential` is `{ service }`, the integration of each person with that service (every person connects their own account; see [OAuth and integrations](https://github.com/jbarcosdev/nanosaas/blob/main/docs/oauth-and-integrations.md)), or `{ integrationId }`, one integration of the organization that everybody shares (an API key of a service account or an OAuth account), in which case the agent sends the id of the user in the header `X-User-Id` so the server knows who asks. Never both. The agent asks the integration for an access token when it opens the connection, not before, and sends it as `Authorization: Bearer <token>` over any `Authorization` header in `headers`. The token is never stored. `headers` keep only what is not a secret, and what is, is [encrypted](#encrypted-headers).
+- **The same in a chat and in an automation.** An automation runs as its owner, so it uses the integration of its owner, exactly as a chat does. There is no token of the session and no service account behind: if the owner did not connect, or the connection was revoked, the server is unavailable for that run, the agent writes a trace with the reason and the run continues without it.
+- **Pinning the tools.** `approveInternalMcp` connects to the server, with its credential (a server with a personal service is read with the integration of the admin, so the admin has to connect first), and pins the manifest it reads: `trust: 'approved'` and `approvedHash`. From then on the agent uses the server only while its tools are the approved ones. If they change, the server is unavailable for everybody, nobody is asked, a trace says so and the error reporter is told, until an administrator approves it again. Changing the address or the credential of a pinned server locks it again (`trust: 'locked'`, also unavailable). A server that was never approved has no trust state and is used as it is.
+- **Turning one off.** The server is checked when the run starts and again, for that person, when the agent opens the connection, which is the first time the model needs it. Disabling it, deleting it or taking the person out of the group stops any connection that was not open yet. A call that is already running finishes. An action that was waiting for the confirmation of the user on a server that is not visible anymore cannot run.
+- The normal functions (`getMcpServerById`, `updateMcpServer`, `deleteMcpServer`, `decideMcpServerTrust`, and the lists) never see them, not even for an admin, and `internal`, `enabled`, `groupIds` and `credential` in the payload of a user are ignored.
 - Deleting is permanent. Internal servers have no owner, so they are not listed to any user.
-- The normal functions (`getMcpServerById`, `updateMcpServer`, `deleteMcpServer`, `decideMcpServerTrust`, and the lists) never see them, not even for an admin, and `internal` and `enabled` in the payload of a user are ignored.
-- If a server declared in code has the same name, the one in code wins. A server of a user with the same name as an internal one is ignored for that run.
-- `headers` are stored encrypted, like the headers of the servers of the users. Mask them in your controller before sending a record to a client.
+- If a server of a user has the same name as an internal one, the one of the user is ignored for that run, so nobody can impersonate an internal server.
+- `headers` and `credential` come back as they are stored. Mask the headers in your controller before sending a record to a client.
 - Run `ensureIndexes` after updating: it adds the unique index of the names of the internal servers.
+
+### Trusted MCPs of a run
+
+When the server is not part of a catalog (a solution that uses `openloops` without accounts, a service account that everybody in the tenant must reach, a test), give it in the run, already built:
+
+```typescript
+await agent.run({
+    input: { message: 'how much did I spend on food this month?' },
+    actor,
+    trustedMcps: [
+        {
+            name: 'budget',
+            url: 'https://budget.example.com/mcp',
+            headers: { Authorization: `Bearer ${sessionToken}`, 'X-App': 'budget-agent' },
+        },
+    ],
+})
+```
+
+- `name` and `url` are required and the name must be unique among the trusted MCPs of the run. `headers` is optional and is sent exactly as it is: building the token is the work of the code that calls `run`. There is no placeholder, no name map of tokens and no token for automations.
+- They are trusted and have no visibility rule: whoever calls `run` decides who gets them. Do not put a token in `options`, which is saved in the chat; nothing of a trusted MCP is saved, so give it again in every run, also when a chat resumes after a confirmation.
+- A trusted MCP replaces a server of the catalog with the same name for that run, headers and address included. A server of the user with the same name is ignored.
+- Every value of the headers is masked in the errors that the agent logs.
+- In the runner of the automations, give them with the `run` option, which is asked for every automation and answers the options of that run:
+
+```typescript
+const runner = createAutomationRunner({
+    run: async ({ automation, actor }) => ({
+        organizationId: await organizationOf(actor),
+        trustedMcps: [{ name: 'budget', url: 'https://budget.example.com/mcp', headers: { Authorization: `Bearer ${await serviceTokenFor(actor)}` } }],
+    }),
+})
+```
+
+`organizationId` is optional: without it the agent uses the active organization of the actor or the first one of the person, which is what an automation of a person with one organization needs.
 
 ## Encrypted headers
 

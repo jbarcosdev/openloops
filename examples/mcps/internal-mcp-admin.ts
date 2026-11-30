@@ -1,58 +1,63 @@
 import { Logger, Actor } from 'nanosaas/common'
-import { createInternalMcp, updateInternalMcp, listInternalMcps, deleteInternalMcp } from 'openloops/mcps/admin'
+import { createInternalMcp, updateInternalMcp, listInternalMcps, deleteInternalMcp, approveInternalMcp } from 'openloops/mcps/admin'
 
 /**
- * Back office of the internal MCP servers. It needs an admin, anyone else gets 403.
+ * Back office of the internal MCP servers of the catalog. It needs an admin, anyone else gets 403.
  *
- * These servers are stored in the database, trusted (no manifest review) and loaded by the agent in every run. The users never see them.
+ * These servers are stored in the database, trusted (the user is never asked) and loaded by the agent for the people who may see them. The users never register them.
  */
-async function manageInternalMcps () {
+async function manageInternalMcps (organizationId: string, marketingGroupId: string) {
     const logger = new Logger()
     const admin = Actor.fromClaims({ userId: '6ab56894eb20887d1ef7942c' })
 
     if (!admin) throw new Error('[Demo] admin is not defined')
 
     /**
-     * An MCP with a template. `{{token}}` is replaced in each run with the token of the user, passed in `mcpTokens`, so the server acts on behalf of that user.
+     * A server for the groups of marketing. Each person connects their own account of the service (an OAuth flow of `nanosaas/integrations`), and the agent asks for a fresh access token with it when the server is needed, in a chat and in an automation of that person.
      *
-     * If a run brings no token for it, the server is unavailable for that run and the agent continues without it. In an automation there is no token of the user, so it is unavailable there too.
+     * A person who has not connected it sees the server as unavailable, and the agent continues without it.
      */
-    const crm = await createInternalMcp({
+    const hubspot = await createInternalMcp({
         payload: {
-            name: 'crm',
-            url: 'https://crm.example.com/mcp',
-            environment: 'production',
-            headers: { Authorization: 'Bearer {{token}}' },
+            name: 'hubspot',
+            url: 'https://mcp.hubspot.example/mcp',
+            organizationId,
+            groupIds: [marketingGroupId],
+            credential: { service: 'hubspot' },
         },
         actor: admin,
     })
 
-    logger.info(crm, '[Demo] Created internal mcp:')
+    logger.info(hubspot, '[Demo] Created internal mcp:')
 
     /**
-     * An MCP with a fixed token. The header has the token written in it, so it is sent as it is in every run, for every user and also in automations.
-     *
-     * Use it only for a service account that does not depend on the user. The token is stored as written, so do not return it to a client.
+     * A server for the whole organization with a shared credential: one integration of the organization, such as the API key of a service account. The agent sends the id of the person in `X-User-Id`.
      */
     const catalog = await createInternalMcp({
         payload: {
             name: 'catalog',
             url: 'https://catalog.example.com/mcp',
-            environment: 'production',
-            headers: { Authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjcm0uZXhhbXBsZS5jb20iLCJzdWIiOiJzdmMtb3Blbmxvb3BzLWNybSIsImF1ZCI6ImNybS1tY3AiLCJzY29wZSI6ImNybTpyZWFkIGNybTp3cml0ZSIsImlhdCI6MTc2MjIxNDQwMCwiZXhwIjoxNzkzNzUwNDAwfQ.YCtd8mv7RZpaZb3Z1aSl25MGP2QRWHc8RtA82MJOH7U' },
+            organizationId,
+            credential: { integrationId: '6ab56894eb20887d1ef79999' },
+            headers: { 'X-App': 'catalog-agent' },
         },
         actor: admin,
     })
 
     /**
-     * Disables the server without deleting it. A disabled server is not loaded by the agent.
+     * Pins the tools that the server shows now. From then on the agent uses the server only while its tools are these ones: if they change, it is unavailable for everybody until an administrator approves it again. The server is read with its credential, so a server with a personal service needs the integration of the admin.
+     */
+    await approveInternalMcp({ id: String(catalog._id), actor: admin })
+
+    /**
+     * Disables the server without deleting it. A disabled server is not loaded and is not opened by a run that already started.
      */
     await updateInternalMcp({ id: String(catalog._id), payload: { enabled: false }, actor: admin })
 
     /**
-     * Lists the internal servers in pages.
+     * Lists the internal servers of an organization in pages.
      */
-    const page = await listInternalMcps({ options: { page: 1, limit: 10 }, actor: admin })
+    const page = await listInternalMcps({ organizationId, options: { page: 1, limit: 10 }, actor: admin })
 
     logger.info({ names: page.items.map(item => item.name) }, '[Demo] Internal mcps:')
 
@@ -62,4 +67,4 @@ async function manageInternalMcps () {
     await deleteInternalMcp({ id: String(catalog._id), actor: admin })
 }
 
-manageInternalMcps()
+manageInternalMcps(process.env.ORGANIZATION_ID ?? '', process.env.GROUP_ID ?? '')

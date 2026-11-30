@@ -36,7 +36,6 @@ const agent = new Agent({
 | `maxIterations` | no | `50` | Hard limit of loop iterations in one run. When reached, the run fails with `AGENT_MAX_ITERATIONS_REACHED`. |
 | `stopOnUsageLimit` | no | `false` | When `true` and the run has a [`usageLimit`](#usage-limit), the spend is checked again before each loop iteration and the run stops when the limit is reached. When `false`, the limit is checked only before the run starts. |
 | `fallbackModel` | no | none | `{ provider, model }` used when neither the run, the chat nor the user chose a model. See [configuration](configuration.md#which-model-a-chat-uses). |
-| `internalMcps` | no | none | MCP servers of your own solution that the user never registers. Also added with `agent.addInternalMcp(mcp)`. See [MCP servers](mcp-servers.md#internal-mcp-servers). |
 | `strictMode` | no | `false` | When `true`, the user is always asked before the agent uses an MCP server whose tools changed after being approved. See [MCP servers](mcp-servers.md#how-the-agent-uses-the-servers). |
 
 An `Agent` instance holds the state of the run it is executing, so run one conversation at a time per instance and create another instance for concurrent runs.
@@ -74,7 +73,7 @@ Omit `chatId` to start a brand-new chat. Pass an existing `chatId` to continue a
 
 `requestContext` is optional. It carries device, location and locale, which skills use to answer in the right time zone and language.
 
-`mcpTokens` is optional. It gives the token of the user to each [internal MCP server](mcp-servers.md#internal-mcp-servers), by name. It is never saved. In an [autonomous run](#autonomous-mode) with no token for a server, the `autonomousToken` of that server is used, see [automations](automations.md#internal-mcp-servers-in-an-automation).
+`trustedMcps` is optional. It gives the [MCP servers of this run](mcp-servers.md#trusted-mcps-of-a-run), already built with their headers, that the agent trusts without asking. They are never saved, so give them again in every run. `organizationId` is optional too: it is the organization whose [internal MCP servers](mcp-servers.md#the-catalog) the person may use. Without it the agent uses the active organization of the `actor` and, failing that, the first organization of the person; the groups of the person in it decide which ones they see.
 
 ## Usage limit
 

@@ -133,7 +133,7 @@ await createMcpServer({
 
 The next time that user talks to *any* agent, the server is there. The first time one of its tools is about to run, the agent asks the user to approve it.
 
-An MCP server of your own solution, one the user never sees, is declared in code with `internalMcps` and called with the token of the user in each run. See [MCP servers](docs/mcp-servers.md#internal-mcp-servers).
+An MCP server of your own solution, one the user never registers, goes in a catalog that an administrator manages, limited to an organization and its groups, and authenticated with the integration of each person or a shared one. A server that is not part of a catalog is given in the run with `trustedMcps`. See [MCP servers](docs/mcp-servers.md#internal-mcp-servers).
 
 Blocking sensitive input:
 

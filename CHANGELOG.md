@@ -6,6 +6,8 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ### Added
 
+- `run` takes `trustedMcps`, a list of `{ name, url, headers }` that the agent trusts (no approval, no manifest review) for that run. They come already built, so building the token is the work of the code that calls `run`. They replace a server of the catalog with the same name, are never saved and have to be given in every run, also when a chat resumes after a confirmation. All the values of their headers are masked in the errors that are logged. See [trusted MCPs of a run](docs/mcp-servers.md#trusted-mcps-of-a-run).
+- `run` takes `organizationId`, the organization whose internal MCP servers the person may use. Without it the agent uses the active organization of the `actor` and, failing that, the first organization of the person; with none, only the servers without organization are available. The groups of the person in that organization (`nanosaas/groups`) decide the rest.
 - Internal MCP servers belong to an organization and can be limited to groups: `createInternalMcp` and `updateInternalMcp` take `organizationId`, `groupIds` (groups of that organization, see `nanosaas/groups`) and `credential`. A server without organization is visible to everyone, one with an organization to its members, and one with groups only to the members of one of them. `listInternalMcps` takes `organizationId`, and `listVisibleInternalMcps` and `findVisibleInternalMcp` (`@services/mcp-servers/internal`) answer what a person can see.
 - `credential` says how the server authenticates, by reference and never by name: `{ integrationId }` for a shared integration of the organization (an API key or an OAuth account; the agent sends the id of the user in `X-User-Id`) or `{ service }` for the integration of each person with that service. `resolveMcpHeaders` builds the headers of a connection with the access token of the integration, and a person that did not connect, or whose connection was revoked, is told apart.
 - `approveInternalMcp` connects to an internal server, with its credential, and pins the manifest it reads (`trust: 'approved'` and `approvedHash`). Changing the address or the credential of a server that has a trust state locks it again until it is approved again.
@@ -13,7 +15,14 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ### Changed
 
+- `nanosaas` updated to 0.5.0, in the development dependency and in the peer dependency (`^0.5.0`). It brings the groups, the integrations of each person and the services and providers that an app defines, which the internal MCP servers use.
+- The internal MCP servers of the catalog are loaded for the person, by organization and groups, and are checked again when the agent opens the connection: a server that was disabled, deleted or taken from the groups of the person after the run started is not opened. A server with a credential connects with the access token that its integration gives at that moment, in a chat and in an automation alike (an automation runs as its owner). A person who did not connect the service, or whose connection was revoked, finds the server unavailable with its reason in a trace, and the run continues. A server whose tools changed since an administrator approved them is unavailable for everybody until it is approved again.
 - The headers of the MCP servers, of the users and internal ones, are stored encrypted (one encrypted field, `headersCipher`, with the data key of `nanosaas`; it needs `<PREFIX>_ENCRYPTION_KEY_V1`). The functions still return the `headers` map and still read the records that have them in plain text, which are encrypted the next time they are saved. Run `migrateMcpHeaders` once per database after updating.
+
+### Removed
+
+- **Breaking.** `internalMcps` in the options of `Agent`, `Agent.addInternalMcp`, `mcpTokens` in `run`, `autonomousToken` and the `{{token}}` placeholder of the headers. They tied the token to the name of the server and mixed three ways of authenticating. Give the server in the run with `trustedMcps`, built with its token, or add it to the catalog with a `credential`. A server of the catalog that used `{{token}}` has to be given a `credential` (its header with `{{token}}` is sent as written now).
+- `listActiveInternalMcps` and `McpServerRepository.findActiveInternals`, replaced by `listVisibleInternalMcps` and `findVisibleInternalMcp`, which answer what one person can see.
 
 ## 0.12.0
 

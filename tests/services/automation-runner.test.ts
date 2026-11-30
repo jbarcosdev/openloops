@@ -85,37 +85,6 @@ describe('the runner of automations', () => {
             expect(runs().docs[0].status).toBe('completed')
         })
 
-        describe('with internal MCPs', () => {
-            const sofi = { name: 'sofi', url: 'https://api.sofi.cash/mcp', headers: { Authorization: 'Bearer {{token}}' } }
-
-            it('gives them their autonomous token and the id of the owner of the automation', async () => {
-                fakeMcp.setInternal([{ name: 'sofi' }])
-                env.llm.script({ actions: [act('search_tools', { server: 'sofi' })] }, say('done'))
-                await createAutomationFixture()
-                const runner = createAutomationRunner({ agent: { internalMcps: [{ ...sofi, autonomousToken: 'service-token' }] } })
-
-                await runner.tick()
-                await runner.stop()
-
-                expect(fakeMcp.connectHeaders.sofi).toEqual({ Authorization: 'Bearer service-token', 'X-User-Id': owner.userId })
-                expect(runs().docs[0].status).toBe('completed')
-            })
-
-            it('leaves them unavailable, without failing the run, when they have no autonomous token', async () => {
-                fakeMcp.setInternal([{ name: 'sofi' }])
-                env.llm.script(say('done'))
-                await createAutomationFixture()
-                const runner = createAutomationRunner({ agent: { internalMcps: [sofi] } })
-
-                await runner.tick()
-                await runner.stop()
-
-                expect(fakeMcp.connectAttempts).toEqual({})
-                expect(env.llm.opening(0).CONTEXT.unavailable_sources).toEqual(['sofi'])
-                expect(runs().docs[0].status).toBe('completed')
-            })
-        })
-
         it('asks for the options of every automation when they are given by a function', async () => {
             env.llm.script(say('done'))
             const id = await createAutomationFixture()
