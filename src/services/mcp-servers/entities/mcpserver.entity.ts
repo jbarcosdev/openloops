@@ -17,6 +17,7 @@ export interface McpServerProps extends BaseEntityProps {
     url?: string
     type?: McpType
     headers?: Record<string, string>
+    headersCipher?: string
     trust?: McpTrust
     approvedHash?: string | null
     history?: McpManifest[]

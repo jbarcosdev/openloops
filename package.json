@@ -102,6 +102,7 @@
     "test:coverage": "jest --coverage",
     "migrate:automations": "ts-node scripts/migrate-automations.ts",
     "migrate:chat-titles": "ts-node scripts/migrate-chat-titles.ts",
+    "migrate:mcp-headers": "ts-node scripts/migrate-mcp-headers.ts",
     "eval": "ts-node --project evals/tsconfig.json evals/run.ts",
     "eval:models": "ts-node --project evals/tsconfig.json evals/run.ts models",
     "eval:skills": "ts-node --project evals/tsconfig.json evals/run.ts skills",

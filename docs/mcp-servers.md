@@ -53,7 +53,7 @@ Creating a server connects to it once to read its manifest (tools and instructio
 
 The latest manifest is `history[0]`. The approved manifest is the entry of `history` whose hash equals `approvedHash`. What changed between them is computed when it is needed and is never stored.
 
-`headers` and `history` are returned as they are stored. If your API exposes these records to a client, mask the header values and leave out `history` in your controller.
+`headers` and `history` are returned in the clear. The headers are stored encrypted (see [encrypted headers](#encrypted-headers)), but the records that the functions return carry the values so the agent can connect. If your API exposes these records to a client, mask the header values and leave out `history` in your controller.
 
 ## Listing a user's servers
 
@@ -260,8 +260,25 @@ await updateInternalMcp({ id: mcp._id, payload: { enabled: false, __v: mcp.__v }
 - Deleting is permanent. Internal servers have no owner, so they are not listed to any user.
 - The normal functions (`getMcpServerById`, `updateMcpServer`, `deleteMcpServer`, `decideMcpServerTrust`, and the lists) never see them, not even for an admin, and `internal` and `enabled` in the payload of a user are ignored.
 - If a server declared in code has the same name, the one in code wins. A server of a user with the same name as an internal one is ignored for that run.
-- `headers` are stored as written, like the headers of the servers of the users. Mask them in your controller before sending a record to a client.
+- `headers` are stored encrypted, like the headers of the servers of the users. Mask them in your controller before sending a record to a client.
 - Run `ensureIndexes` after updating: it adds the unique index of the names of the internal servers.
+
+## Encrypted headers
+
+The headers of every MCP server, the ones of the users and the internal ones, are stored encrypted with the data key of `nanosaas` (the master key is `<PREFIX>_ENCRYPTION_KEY_V1`, `OPENLOOPS_ENCRYPTION_KEY_V1` by default). The record keeps them in one encrypted field and the functions return them as the `headers` map, so nothing changes for the code that calls them. A record saved by an earlier version still has its headers in plain text: it is read as it is and it is encrypted the next time the server is saved.
+
+**Encrypt the existing records once per database when you update**, so no secret stays in plain text. `migrateMcpHeaders` encrypts the headers of every server that still has them in the clear, and it can be run again without changing anything:
+
+```typescript
+import { migrateMcpHeaders } from 'openloops/db'
+
+const report = await migrateMcpHeaders(db, { dryRun: true })
+```
+
+1. **Run it with `dryRun: true`** and read the report: `encrypted` is how many records would change.
+2. **Run it for real**, with `dryRun: false` or without the option. `conflicts` counts the records that changed while the migration was running; run it again to pick them up. In a checkout of this repository you can use `yarn migrate:mcp-headers --dry-run` and `yarn migrate:mcp-headers`, which read `OPENLOOPS_DB_URI`, `OPENLOOPS_DB_NAME` and the encryption key.
+
+Update the code first and run the migration afterwards: the new code reads both formats, the old code cannot read the encrypted one.
 
 ## Tools of MCP servers
 

@@ -2,6 +2,16 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.13.0
+
+### Added
+
+- `migrateMcpHeaders(db, { dryRun })` (`openloops/db`) and `yarn migrate:mcp-headers` encrypt the headers that the MCP servers still have in plain text. It can be run again without changing anything. See [encrypted headers](docs/mcp-servers.md#encrypted-headers).
+
+### Changed
+
+- The headers of the MCP servers, of the users and internal ones, are stored encrypted (one encrypted field, `headersCipher`, with the data key of `nanosaas`; it needs `<PREFIX>_ENCRYPTION_KEY_V1`). The functions still return the `headers` map and still read the records that have them in plain text, which are encrypted the next time they are saved. Run `migrateMcpHeaders` once per database after updating.
+
 ## 0.12.0
 
 ### Changed

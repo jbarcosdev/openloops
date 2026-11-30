@@ -1,5 +1,6 @@
 
 process.env.JWT_SECRET = 'test-secret'
+process.env.OPENLOOPS_ENCRYPTION_KEY_V1 = 'test-encryption-key-with-more-than-32-characters'
 
 jest.requireActual('nanosaas/common').configure({ appName: 'openloops' })
 
