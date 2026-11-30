@@ -1,4 +1,3 @@
-import { Langfuse } from 'langfuse'
 import type {
     KnownProvider,
     Message,
@@ -22,7 +21,6 @@ const MAX_RATE_LIMIT_WAITS = 2
 const DEFAULT_CALL_TIMEOUT_MS = 60000
 const MAX_TIMEOUT_RETRIES = 2
 const HIGH_THINKING_TIMEOUT_FACTOR = 2
-const LANGFUSE_FLUSH_TIMEOUT_MS = 5000
 
 const REQUIRED_TOOL_CHOICE: Record<string, string> = {
     'anthropic-messages': 'any',
@@ -36,39 +34,21 @@ const REQUIRED_TOOL_CHOICE: Record<string, string> = {
     'openai-codex-responses': 'required',
 }
 
-interface TracedCall {
+interface RecordedCall {
     origin: string
     sessionId: string
     answerId: string
     actor?: ActorLike
-    modelName: string
-    provider: string
-    temperature: number
 }
 
 export class LLMClient {
     private static readonly modelsWithoutTemperature = new Set<string>()
 
     private readonly logger = new Logger()
-    private readonly langfuse?: Langfuse
-    private readonly langfuseEnabled: boolean
     private readonly callTimeoutMs: number
 
     constructor () {
         this.callTimeoutMs = numberSetting('LLM_CALL_TIMEOUT_MS', DEFAULT_CALL_TIMEOUT_MS)
-
-        const publicKey = secretManager.get('LANGFUSE_PUBLIC_KEY')
-        const secretKey = secretManager.get('LANGFUSE_SECRET_KEY')
-        const baseUrl = secretManager.get('LANGFUSE_BASE_URL')
-
-        this.langfuseEnabled = Boolean(publicKey && secretKey && baseUrl)
-
-        if (this.langfuseEnabled) {
-            this.langfuse = new Langfuse({ publicKey, secretKey, baseUrl })
-            this.logger.debug('[LLM Service] Langfuse enabled')
-        } else {
-            this.logger.debug('[LLM Service] Langfuse disabled: configuration variables missing')
-        }
     }
 
     async chat (params: LLMChatParams): Promise<LLMResponse> {
@@ -107,8 +87,8 @@ export class LLMClient {
                 : models.complete(model, context, options)
         })
 
-        const raw = await this.traced(
-            { origin, sessionId, answerId, actor, modelName, provider, temperature },
+        const raw = await this.recorded(
+            { origin, sessionId, answerId, actor },
             context,
             () => this.withoutRejectedTemperature({ provider, model: modelName, thinking: Boolean(reasoning) }, send),
         )
@@ -161,24 +141,6 @@ export class LLMClient {
         throw new LLMError('LLM_TIMEOUT', `the model did not answer within ${timeoutMs} ms in ${MAX_TIMEOUT_RETRIES + 1} attempts`)
     }
 
-    private async flushLangfuse (): Promise<void> {
-        if (!this.langfuseEnabled) return
-
-        let timer: NodeJS.Timeout | undefined
-        const deadline = new Promise<'timeout'>(resolve => {
-            timer = setTimeout(() => resolve('timeout'), LANGFUSE_FLUSH_TIMEOUT_MS)
-        })
-
-        try {
-            const outcome = await Promise.race([this.langfuse!.flushAsync().then(() => 'flushed' as const), deadline])
-            if (outcome === 'timeout') this.logger.warn({ timeoutMs: LANGFUSE_FLUSH_TIMEOUT_MS }, '[LLM Service] Langfuse did not flush in time, continuing')
-        } catch (error: any) {
-            this.logger.warn({ error: error?.message ?? error }, '[LLM Service] Langfuse flush failed, continuing')
-        } finally {
-            clearTimeout(timer)
-        }
-    }
-
     private async withoutRejectedTemperature (call: { provider: string, model: string, thinking: boolean }, send: (omitTemperature: boolean) => Promise<AssistantMessage>): Promise<AssistantMessage> {
         const key = `${call.provider}/${call.model}`
         const known = LLMClient.modelsWithoutTemperature.has(key)
@@ -207,8 +169,8 @@ export class LLMClient {
         return response
     }
 
-    private async traced (call: TracedCall, context: Context, run: () => Promise<AssistantMessage>): Promise<AssistantMessage> {
-        const { origin, sessionId, answerId, actor, modelName, provider, temperature } = call
+    private async recorded (call: RecordedCall, context: Context, run: () => Promise<AssistantMessage>): Promise<AssistantMessage> {
+        const { origin, sessionId, answerId, actor } = call
 
         this.logger.debug({
             origin,
@@ -219,57 +181,19 @@ export class LLMClient {
             }
         }, '[LLM Service] context')
 
-        const trace = this.langfuseEnabled ? this.langfuse!.trace({
-            sessionId,
-            name: origin,
-            userId: actor?.userId,
-            metadata: {
-                origin,
-                email: actor?.profile?.email,
-                sessionId,
-            },
-        }) : undefined
+        const response = await run()
 
-        const generation = trace?.generation({
-            name: 'llm-completion',
-            model: modelName,
-            modelParameters: { temperature, provider },
-            input: context,
-        })
+        this.logger.debug({
+            origin,
+            response: {
+                ...response,
+                content: this.formatContentForLog(response?.content)
+            }
+        }, '[LLM Service] Response')
 
-        try {
-            const response = await run()
+        await this.postResponse({ origin, sessionId, answerId, actor, response })
 
-            generation?.end({
-                output: response,
-                usage: response.usage ? {
-                    promptTokens: response.usage.input,
-                    completionTokens: response.usage.output,
-                    totalTokens: response.usage.totalTokens,
-                } : undefined,
-            })
-
-            await this.flushLangfuse()
-
-            this.logger.debug({
-                origin,
-                response: {
-                    ...response,
-                    content: this.formatContentForLog(response?.content)
-                }
-            }, '[LLM Service] Response')
-
-            await this.postResponse({ origin, sessionId, answerId, actor, response })
-
-            return response
-        } catch (error) {
-            generation?.end({
-                level: 'ERROR',
-                statusMessage: (error as Error).message,
-            })
-            await this.flushLangfuse()
-            throw error
-        }
+        return response
     }
 
     private async postResponse (params: LLMPostResponseParams): Promise<any>  {

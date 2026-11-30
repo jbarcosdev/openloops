@@ -4552,24 +4552,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"langfuse-core@npm:^3.39.2":
-  version: 3.39.2
-  resolution: "langfuse-core@npm:3.39.2"
-  dependencies:
-    mustache: "npm:^4.2.0"
-  checksum: 10c0/cffbb91e02a8a0c866293772bba805c93652062c70169f469c50bef1853a4fcb29fb514b3c8e29cc477ffe5435102f95d50b21eb151d4afcf8f37a8ecf74b103
-  languageName: node
-  linkType: hard
-
-"langfuse@npm:^3.39.2":
-  version: 3.39.2
-  resolution: "langfuse@npm:3.39.2"
-  dependencies:
-    langfuse-core: "npm:^3.39.2"
-  checksum: 10c0/dabe6f25116f03212147c583b4974ae20c7f951f5ba31c5cc03d50215966f381c7589db25f1bb5e918bab24134c30fbff6ce701205d67333cccd01616365cfd3
-  languageName: node
-  linkType: hard
-
 "leven@npm:^3.1.0":
   version: 3.1.0
   resolution: "leven@npm:3.1.0"
@@ -4897,15 +4879,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mustache@npm:^4.2.0":
-  version: 4.2.0
-  resolution: "mustache@npm:4.2.0"
-  bin:
-    mustache: bin/mustache
-  checksum: 10c0/1f8197e8a19e63645a786581d58c41df7853da26702dbc005193e2437c98ca49b255345c173d50c08fe4b4dbb363e53cb655ecc570791f8deb09887248dd34a2
-  languageName: node
-  linkType: hard
-
 "mylas@npm:^2.1.9":
   version: 2.1.14
   resolution: "mylas@npm:2.1.14"
@@ -5155,7 +5128,6 @@ __metadata:
     croner: "npm:^11.0.1"
     dotenv: "npm:^18.0.10"
     jest: "npm:^30.5.2"
-    langfuse: "npm:^3.39.2"
     nanosaas: "npm:0.5.0"
     ts-jest: "npm:^29.4.15"
     tsc-alias: "npm:^1.9.12"

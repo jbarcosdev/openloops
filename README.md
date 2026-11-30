@@ -92,7 +92,7 @@ You know the pattern: before you write a single line of what your agent actually
 - **Usage and cost tracking.** Every LLM call is recorded. Get the tokens and cost of a chat or an answer, and per-user statistics by model and by period. Cap what a user can spend in a day, a week or a month with `usageLimit`. See [usage](docs/usage.md) and [usage limit](docs/agent.md#usage-limit).
 - **Identity from `nanosaas`.** Users, login and tokens come from `nanosaas`, a peer dependency, so you don't need a parallel system just to have an identity to hand the `Agent`.
 - **Any LLM provider, including local ones.** Built on [`@earendil-works/pi-ai`](https://www.npmjs.com/package/@earendil-works/pi-ai), so OpenAI, Anthropic, Google, and self-hosted models (e.g. via Ollama) all work the same way, chosen per chat.
-- **Observability without ceremony.** Langfuse is built in: set the environment variables and every LLM call is traced. Errors go to one function that you register, so you report them to Sentry or to whatever tool you use. Every node, skill and guard also writes a trace you can read back.
+- **Observability without ceremony.** Every LLM call is stored with its usage and cost, and every node, skill and guard writes a trace you can read back. Errors go to one function that you register, so you report them to Sentry or to whatever tool you use.
 
 On the roadmap: **sub-agent orchestration**, where an agent launches and coordinates other agents to split up a problem. A guide will come with it.
 
@@ -156,7 +156,7 @@ This is a comparison against the self-hosted, open-source versions of LangGraph 
 | MCP support | Native: servers are a per-user record, tools load on demand, and every server goes through an approval flow | A separate package (`langchain-mcp-adapters`) with a client that you wire into the graph | Native `mcps` field on agents, or `MCPServerAdapter`. Servers are declared in code, not loaded per user |
 | User management | Through `nanosaas` (peer dependency) | Not included, you build your own | Not included, you build your own |
 | LLM usage/cost tracking | Included (`openloops/llmcalls`): per answer, per chat, and per-user statistics | Not included in OSS, available via paid LangSmith | Third-party integrations such as OpenLIT report token usage and cost |
-| Observability | Langfuse via env vars, a hook to report errors to the tool you use, and traces stored per chat | Your own tracing setup, or paid LangSmith | Third-party integrations (Langfuse, OpenLIT, Arize Phoenix, Opik, Weave) that you set up |
+| Observability | Traces and LLM calls stored per chat, and a hook to report errors to the tool you use | Your own tracing setup, or paid LangSmith | Third-party integrations (Langfuse, OpenLIT, Arize Phoenix, Opik, Weave) that you set up |
 | What you write | Your interface, your tools and MCP servers. The loop is included, and you can write your own | Nodes and the graph's edges, explicitly | Agents, tasks, and crew orchestration, declared per role |
 | Mental model | A ready-made chassis: you connect your tools and embed the agent in your app | A graph you declare and compile ahead of time | A crew of role-based agents coordinated for you |
 
@@ -212,11 +212,6 @@ MCP_TOOL_TIMEOUT_MS=
 # Optional, most MongoDB connections per process (default 3)
 OPENLOOPS_MONGO_MAX_POOL_SIZE=
 
-# Optional, see "Observability" below
-LANGFUSE_SECRET_KEY=
-LANGFUSE_PUBLIC_KEY=
-LANGFUSE_BASE_URL=
-
 # Optional, see "Web search" and "Slack" below
 SERPER_API_KEY=
 SLACK_BOT_TOKEN=
@@ -241,7 +236,7 @@ The built-in `sendSlackMessageTool` posts a message to a channel. Create a Slack
 ### Observability
 
 - **Errors**: register one function with `setErrorReporter` and send them to Sentry or to the tool you use. See [reporting errors](docs/error-reporting.md).
-- **Langfuse**: set `LANGFUSE_SECRET_KEY`, `LANGFUSE_PUBLIC_KEY`, and `LANGFUSE_BASE_URL` and every LLM call is traced automatically, with no code changes.
+- **LLM calls and traces**: every call is stored with its usage and cost (`openloops/llmcalls`), and every node, skill and guard writes a trace per chat that you can read back.
 
 ## The AGI loop, and your own if you need it
 

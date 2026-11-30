@@ -4,8 +4,6 @@ process.env.OPENLOOPS_ENCRYPTION_KEY_V1 = 'test-encryption-key-with-more-than-32
 
 jest.requireActual('nanosaas/common').configure({ appName: 'openloops' })
 
-jest.mock('langfuse', () => ({ Langfuse: class {} }))
-
 jest.mock('nanosaas/common', () => {
     class Logger {
         debug (): void {}

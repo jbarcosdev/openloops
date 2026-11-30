@@ -13,15 +13,6 @@ jest.mock('@earendil-works/pi-ai/providers/all', () => ({
     builtinModels: () => mockModels,
 }), { virtual: true })
 
-const mockLangfuse = { flushAsync: jest.fn(), trace: jest.fn() }
-
-jest.mock('langfuse', () => ({
-    Langfuse: class {
-        trace = (...args: any[]) => mockLangfuse.trace(...args)
-        flushAsync = () => mockLangfuse.flushAsync()
-    },
-}))
-
 const reply = () => ({
     role: 'assistant',
     content: [{ type: 'text', text: '{"ok":true}' }],
@@ -158,42 +149,6 @@ describe('timeout of the model call', () => {
 
         await expect(new LLMClient().chat(params())).rejects.toThrow('boom')
         expect(mockModels.complete).toHaveBeenCalledTimes(1)
-    })
-})
-
-describe('flush of Langfuse', () => {
-    beforeEach(() => {
-        jest.useFakeTimers()
-        ;(LLMClient as any).modelsWithoutTemperature.clear()
-        mockModels.getModel.mockReset().mockReturnValue({ id: 'm', api: 'x', provider: 'p' })
-        mockModels.complete.mockReset().mockResolvedValue(reply())
-        mockLangfuse.flushAsync.mockReset()
-        mockLangfuse.trace.mockReset().mockReturnValue({ generation: () => ({ end: () => undefined }) })
-        settings({ LANGFUSE_PUBLIC_KEY: 'pk', LANGFUSE_SECRET_KEY: 'sk', LANGFUSE_BASE_URL: 'http://langfuse.local' })
-    })
-
-    afterEach(() => {
-        jest.useRealTimers()
-        jest.restoreAllMocks()
-    })
-
-    it('answers even when Langfuse never finishes flushing', async () => {
-        mockLangfuse.flushAsync.mockImplementation(never)
-
-        const pending = new LLMClient().chat(params())
-        await jest.advanceTimersByTimeAsync(5000)
-        const response = await pending
-
-        expect(response.stopReason).toBe('stop')
-        expect(mockLangfuse.flushAsync).toHaveBeenCalled()
-    })
-
-    it('answers even when the flush fails', async () => {
-        mockLangfuse.flushAsync.mockRejectedValue(new Error('langfuse down'))
-
-        const response = await new LLMClient().chat(params())
-
-        expect(response.stopReason).toBe('stop')
     })
 })
 

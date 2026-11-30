@@ -115,8 +115,7 @@
   "dependencies": {
     "@earendil-works/pi-ai": "^1.7.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "croner": "^11.0.1",
-    "langfuse": "^3.39.2"
+    "croner": "^11.0.1"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",

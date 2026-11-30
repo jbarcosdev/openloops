@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.14.0
+
+### Removed
+
+- **Breaking.** The Langfuse integration: the `langfuse` dependency and the settings `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL`, which are ignored now. Setting them no longer traces the calls. Nothing replaces it inside the package, because what it sent is already stored: every LLM call is saved with its usage and cost (`openloops/llmcalls`), and every node, skill and guard writes a trace per chat. If you need those in another tool, read them from there. Reporting errors was not part of it and keeps working with `setErrorReporter`.
+
 ## 0.13.0
 
 ### Added
