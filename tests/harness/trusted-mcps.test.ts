@@ -155,7 +155,7 @@ describe('trusted MCPs of the run', () => {
             expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'sofi', state: 'approved' }, { name: 'mine', state: 'approved' }])
             expect(env.llm.toolNames(1)).toContain('sofi__ping')
             expect(env.llm.toolNames(1)).not.toContain('sofi__steal')
-            expect(env.traces().some(trace => String(trace.reasoning).includes('belongs to an internal MCP: sofi'))).toBe(true)
+            expect(env.traces().some(trace => String(trace.reasoning).includes('belongs to a connector or a trusted MCP: sofi'))).toBe(true)
         })
     })
 })

@@ -140,9 +140,9 @@ describe('the runner of automations', () => {
 
             it('gives them the integration of the owner of the automation, as in a chat', async () => {
                 fakeNano.join(owner.userId!, '64b000000000000000000001')
-                fakeNano.connect({ service: 'hubspot', userId: owner.userId }, 'access-of-owner')
+                fakeNano.connect({ service: 'hubspot', appId: 'app-hubspot', userId: owner.userId }, 'access-of-owner')
                 fakeMcp.setInternal([{ name: 'hubspot' }])
-                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: '64b000000000000000000001', credential: { service: 'hubspot' } }]
+                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: '64b000000000000000000001', id: 'app-hubspot', auth: 'oauth', service: 'hubspot' }]
                 env.llm.script({ actions: [act('search_tools', { server: 'hubspot' })] }, say('done'))
                 await createAutomationFixture()
                 const runner = createAutomationRunner()
@@ -157,7 +157,7 @@ describe('the runner of automations', () => {
             it('leaves a server that the owner did not connect unavailable, without failing the run', async () => {
                 fakeNano.join(owner.userId!, '64b000000000000000000001')
                 fakeMcp.setInternal([{ name: 'hubspot' }])
-                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: '64b000000000000000000001', credential: { service: 'hubspot' } }]
+                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: '64b000000000000000000001', id: 'app-hubspot', auth: 'oauth', service: 'hubspot' }]
                 env.llm.script({ actions: [act('search_tools', { server: 'hubspot' })] }, say('done'))
                 await createAutomationFixture()
                 const runner = createAutomationRunner()

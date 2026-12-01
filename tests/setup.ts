@@ -34,9 +34,9 @@ jest.mock('@services/mcp-servers', () => ({
     decideMcpServerTrust: (params: any) => require('./support/fake-mcp').fakeMcp.decide(params),
 }))
 
-jest.mock('@services/mcp-servers/internal', () => ({
-    listVisibleInternalMcps: (visibility: unknown) => require('./support/fake-mcp').fakeMcp.listVisible(visibility),
-    findVisibleInternalMcp: (id: string, visibility: unknown) => require('./support/fake-mcp').fakeMcp.findVisible(id, visibility),
+jest.mock('@services/connectors/visible', () => ({
+    listVisibleConnectors: (visibility: unknown) => require('./support/fake-mcp').fakeMcp.listVisible(visibility),
+    findVisibleConnector: (id: string, visibility: unknown) => require('./support/fake-mcp').fakeMcp.findVisible(id, visibility),
 }))
 
 jest.mock('nanosaas/groups', () => ({

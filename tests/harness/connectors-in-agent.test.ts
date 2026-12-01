@@ -7,7 +7,7 @@ const org = '64b000000000000000000001'
 const marketing = 'group-marketing'
 const finance = 'group-finance'
 
-describe('internal MCPs of the catalog', () => {
+describe('connectors in the agent', () => {
     const env = useHarness()
 
     afterEach(() => jest.restoreAllMocks())
@@ -108,22 +108,22 @@ describe('internal MCPs of the catalog', () => {
 
         it('uses the integration of the person for a personal service, with the token generated for the connection', async () => {
             fakeNano.join(user(), org)
-            fakeNano.connect({ service: 'hubspot', userId: user() }, 'access-of-ana')
-            fakeNano.connect({ service: 'hubspot', userId: 'someone-else' }, 'access-of-other')
+            fakeNano.connect({ service: 'hubspot', appId: 'app-hubspot', userId: user() }, 'access-of-ana')
+            fakeNano.connect({ service: 'hubspot', appId: 'app-hubspot', userId: 'someone-else' }, 'access-of-other')
             fakeMcp.setInternal([{ name: 'hubspot' }])
-            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' }, headers: { 'X-App': 'sofi' } }]
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, id: 'app-hubspot', auth: 'oauth', service: 'hubspot', headers: { 'X-App': 'sofi' } }]
             env.llm.script({ actions: [list('hubspot')] }, say('ok'))
             await env.send(env.agent(), 'hola')
 
             expect(fakeMcp.connectHeaders.hubspot).toEqual({ 'X-App': 'sofi', Authorization: 'Bearer access-of-ana' })
-            expect(fakeNano.lookups.tokens).toEqual([`service:hubspot:${user()}`])
+            expect(fakeNano.lookups.tokens).toEqual([`service:hubspot:app-hubspot:${user()}`])
         })
 
         it('does not ask for the token until the server is needed', async () => {
             fakeNano.join(user(), org)
-            fakeNano.connect({ service: 'hubspot', userId: user() })
+            fakeNano.connect({ service: 'hubspot', appId: 'app-hubspot', userId: user() })
             fakeMcp.setInternal([{ name: 'hubspot' }])
-            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' } }]
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, id: 'app-hubspot', auth: 'oauth', service: 'hubspot' }]
             env.llm.script(say('ok'))
             await env.send(env.agent(), 'hola')
 
@@ -131,11 +131,10 @@ describe('internal MCPs of the catalog', () => {
             expect(fakeMcp.connectAttempts).toEqual({})
         })
 
-        it('uses the shared integration and says who asks', async () => {
+        it('uses the shared key and says who asks', async () => {
             fakeNano.join(user(), org)
-            fakeNano.connect({ integrationId: 'int-1' }, 'shared-key')
             fakeMcp.setInternal([{ name: 'catalog' }])
-            fakeMcp.stored = [{ name: 'catalog', url: 'http://fake/catalog', organizationId: org, credential: { integrationId: 'int-1' } }]
+            fakeMcp.stored = [{ name: 'catalog', url: 'http://fake/catalog', organizationId: org, auth: 'shared', headers: { Authorization: 'Bearer shared-key' } }]
             env.llm.script({ actions: [list('catalog')] }, say('ok'))
             await env.send(env.agent(), 'hola')
 
@@ -144,19 +143,35 @@ describe('internal MCPs of the catalog', () => {
 
         it('does the same in an autonomous run, as in an automation', async () => {
             fakeNano.join(user(), org)
-            fakeNano.connect({ service: 'hubspot', userId: user() }, 'access-of-ana')
+            fakeNano.connect({ service: 'hubspot', appId: 'app-hubspot', userId: user() }, 'access-of-ana')
             fakeMcp.setInternal([{ name: 'hubspot' }])
-            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' } }]
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, id: 'app-hubspot', auth: 'oauth', service: 'hubspot' }]
             env.llm.script({ actions: [list('hubspot')] }, say('ok'))
             await env.send(env.agent(), 'hola', undefined, { executionMode: 'autonomous' })
 
             expect(fakeMcp.connectHeaders.hubspot).toEqual({ Authorization: 'Bearer access-of-ana' })
         })
 
+        it('keeps the connections of two connectors of the same service apart', async () => {
+            fakeNano.join(user(), org)
+            fakeNano.connect({ service: 'slack', appId: 'app-conauto', userId: user() }, 'access-conauto')
+            fakeMcp.setInternal([{ name: 'slack-conauto' }, { name: 'slack-ecuaquimica' }])
+            fakeMcp.stored = [
+                { id: 'app-conauto', name: 'slack-conauto', url: 'http://fake/slack-conauto', organizationId: org, auth: 'oauth', service: 'slack' },
+                { id: 'app-ecuaquimica', name: 'slack-ecuaquimica', url: 'http://fake/slack-ecuaquimica', organizationId: org, auth: 'oauth', service: 'slack' },
+            ]
+            env.llm.script({ actions: [list('slack-conauto'), list('slack-ecuaquimica')] }, say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(fakeMcp.connectHeaders['slack-conauto']).toEqual({ Authorization: 'Bearer access-conauto' })
+            expect(fakeMcp.connectAttempts['slack-ecuaquimica']).toBeUndefined()
+            expect(unavailable('slack-ecuaquimica')).toBe(true)
+        })
+
         it('is unavailable, with its reason, when the person has not connected the service', async () => {
             fakeNano.join(user(), org)
             fakeMcp.setInternal([{ name: 'hubspot' }])
-            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' } }]
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, id: 'app-hubspot', auth: 'oauth', service: 'hubspot' }]
             env.llm.script({ actions: [list('hubspot')] }, say('ok'))
             const result = await env.send(env.agent(), 'hola')
 
@@ -169,9 +184,9 @@ describe('internal MCPs of the catalog', () => {
 
         it('is unavailable, with its reason, when the connection of the person was revoked', async () => {
             fakeNano.join(user(), org)
-            fakeNano.connect({ service: 'hubspot', userId: user() }, 'revoked')
+            fakeNano.connect({ service: 'hubspot', appId: 'app-hubspot', userId: user() }, 'revoked')
             fakeMcp.setInternal([{ name: 'hubspot' }])
-            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, credential: { service: 'hubspot' } }]
+            fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: org, id: 'app-hubspot', auth: 'oauth', service: 'hubspot' }]
             env.llm.script({ actions: [list('hubspot')] }, say('ok'))
             await env.send(env.agent(), 'hola')
 

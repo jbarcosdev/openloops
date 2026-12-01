@@ -7,11 +7,6 @@ export * from './mcp-manifest'
 
 type McpType = 'http'
 
-export interface McpCredential {
-    integrationId?: string
-    service?: string
-}
-
 export type McpListedTool = Awaited<ReturnType<Client['listTools']>>['tools'][number]
 
 const MAX_HISTORY = 5
@@ -28,11 +23,7 @@ export interface McpServerProps extends BaseEntityProps {
     history?: McpManifest[]
     status?: McpStatus
     lastError?: string | null
-    internal?: boolean
-    enabled?: boolean
     environment?: string
-    groupIds?: string[]
-    credential?: McpCredential
 }
 
 export class McpServer extends BaseEntity {
@@ -50,11 +41,7 @@ export class McpServer extends BaseEntity {
             props.history,
             props.status || undefined,
             props.lastError,
-            props.internal,
-            props.enabled,
             props.environment,
-            props.groupIds,
-            props.credential,
         )
     }
 
@@ -69,11 +56,7 @@ export class McpServer extends BaseEntity {
         public history?: McpManifest[],
         public status?: McpStatus,
         public lastError?: string | null,
-        public internal?: boolean,
-        public enabled?: boolean,
         public environment?: string,
-        public groupIds?: string[],
-        public credential?: McpCredential,
     ) {
         super(props)
     }
@@ -90,11 +73,7 @@ export class McpServer extends BaseEntity {
             history: this.history,
             status: this.status,
             lastError: this.lastError,
-            internal: this.internal,
-            enabled: this.enabled,
             environment: this.environment,
-            groupIds: this.groupIds,
-            credential: this.credential,
         }
     }
 
@@ -116,17 +95,6 @@ export class McpServer extends BaseEntity {
         this.history = []
         this.status = 'unknown'
         this.lastError = null
-        this.internal = undefined
-        this.enabled = undefined
-        this.groupIds = undefined
-        this.credential = undefined
-        return this
-    }
-
-    initializeInternal (): this {
-        this.internal = true
-        this.enabled = this.enabled ?? true
-        this.type = this.type ?? 'http'
         return this
     }
 

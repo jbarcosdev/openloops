@@ -27,8 +27,8 @@ import { approvalRequest, confirmationGate, mcpChangeReview, autonomousAnswer } 
 import { inputCheck } from '@guardrails/input/input-check'
 import { createBlockInputOversize } from '@guardrails/input/create-block-input-oversize'
 import { listAllMcpServersByUser, verifyMcpServerConnection, decideMcpServerTrust } from '@services/mcp-servers'
-import { findVisibleInternalMcp, listVisibleInternalMcps, McpVisibility, StoredInternalMcp } from '@services/mcp-servers/internal'
-import { McpCredentialError, resolveMcpHeaders } from '@services/mcp-servers/credentials'
+import { findVisibleConnector, listVisibleConnectors, ConnectorVisibility, StoredConnector } from '@services/connectors/visible'
+import { ConnectorCredentialError, resolveConnectorHeaders } from '@services/connectors/credentials'
 import { rankToolsByKeywords, WeightedKeyword, ScoredTool } from './utils/rank-tools-by-keywords'
 import { AgentIdentity, AgentLoop, AgentLoopNode, AgentProductInfo, Harness, RunContext } from './agent-loop'
 import { AgentStatus, ActivityListener } from './agent-state'
@@ -65,7 +65,7 @@ interface McpEntry {
     id: string
     name: string
     internal?: boolean
-    managed?: StoredInternalMcp
+    connector?: StoredConnector
     server: McpServer
     tools: Tool[]
     access: McpAccess
@@ -731,16 +731,16 @@ export class Agent {
         if (!this.actor) return
 
         const trusted = this.trustedMcps
-        let managed: StoredInternalMcp[] = []
+        let connectors: StoredConnector[] = []
 
         try {
-            managed = (await listVisibleInternalMcps(await this.visibility())).filter(mcp => !trusted.some(candidate => candidate.name === mcp.name))
+            connectors = (await listVisibleConnectors(await this.visibility())).filter(mcp => !trusted.some(candidate => candidate.name === mcp.name))
         } catch (error: any) {
-            this.logger.error({ error: error?.message ?? error }, '[AGENT] Failed to list the internal MCP servers')
+            this.logger.error({ error: error?.message ?? error }, '[AGENT] Failed to list the connectors')
             this.mcpListingFailed = true
         }
 
-        this._mcps = [...trusted.map(mcp => this.toTrustedEntry(mcp)), ...managed.map(mcp => this.toManagedEntry(mcp))]
+        this._mcps = [...trusted.map(mcp => this.toTrustedEntry(mcp)), ...connectors.map(connector => this.toConnectorEntry(connector))]
 
         try {
             const response = await listAllMcpServersByUser({ actor: this.actor })
@@ -748,8 +748,8 @@ export class Agent {
             const stored = response.items.filter(props => {
                 if (!reserved.has(props.name as string)) return true
 
-                this.logger.error({ mcpServer: props.name }, '[AGENT] A server of the user was ignored because its name belongs to an internal MCP')
-                this.currentChat?.addTrace({ node: 'agent', kind: 'agent', reasoning: `A server of the user was ignored because its name belongs to an internal MCP: ${props.name}` })
+                this.logger.error({ mcpServer: props.name }, '[AGENT] A server of the user was ignored because its name belongs to a connector or a trusted MCP')
+                this.currentChat?.addTrace({ node: 'agent', kind: 'agent', reasoning: `A server of the user was ignored because its name belongs to a connector or a trusted MCP: ${props.name}` })
                 return false
             })
 
@@ -770,11 +770,11 @@ export class Agent {
         return { id: '', name: mcp.name, internal: true, server: McpServer.fromJSON({ name: mcp.name, url: mcp.url, type: 'http', headers: { ...mcp.headers } }), tools: [], access: 'not_connected' }
     }
 
-    private toManagedEntry (mcp: StoredInternalMcp): McpEntry {
-        return { id: mcp.id, name: mcp.name, internal: true, managed: mcp, server: McpServer.fromJSON({ name: mcp.name, url: mcp.url, type: 'http', headers: { ...mcp.headers } }), tools: [], access: 'not_connected' }
+    private toConnectorEntry (connector: StoredConnector): McpEntry {
+        return { id: connector.id, name: connector.name, internal: true, connector, server: McpServer.fromJSON({ name: connector.name, url: connector.url, type: 'http', headers: { ...connector.headers } }), tools: [], access: 'not_connected' }
     }
 
-    private async visibility (): Promise<McpVisibility> {
+    private async visibility (): Promise<ConnectorVisibility> {
         const organizationId = await this.organization()
         if (!organizationId) return {}
 
@@ -834,7 +834,7 @@ export class Agent {
         }
     }
 
-    private async prepareManaged (entry: McpEntry): Promise<boolean> {
+    private async prepareConnector (entry: McpEntry): Promise<boolean> {
         const unavailable = (reasoning: string) => {
             entry.tools = []
             entry.access = 'unavailable'
@@ -844,17 +844,17 @@ export class Agent {
         }
 
         try {
-            const current = await findVisibleInternalMcp(entry.managed!.id, await this.visibility())
+            const current = await findVisibleConnector(entry.connector!.id, await this.visibility())
             if (!current) return unavailable(`Tool source unavailable: ${entry.name} (it is no longer available to this user)`)
 
-            entry.managed = current
-            entry.server = McpServer.fromJSON({ name: current.name, url: current.url, type: 'http', headers: await resolveMcpHeaders(current, this.actor!) })
+            entry.connector = current
+            entry.server = McpServer.fromJSON({ name: current.name, url: current.url, type: 'http', headers: await resolveConnectorHeaders(current, this.actor!) })
 
             return true
         } catch (error: any) {
-            if (error instanceof McpCredentialError) return unavailable(`Tool source unavailable: ${entry.name} (${error.failure === 'revoked' ? 'the connection of the user was revoked' : 'the user has not connected it'})`)
+            if (error instanceof ConnectorCredentialError) return unavailable(`Tool source unavailable: ${entry.name} (${error.failure === 'revoked' ? 'the connection of the user was revoked' : 'the user has not connected it'})`)
 
-            this.logger.error({ error: this.mask(error, entry), mcpServer: entry.name }, '[AGENT] Failed to prepare the internal MCP server')
+            this.logger.error({ error: this.mask(error, entry), mcpServer: entry.name }, '[AGENT] Failed to prepare the connector')
 
             return unavailable(`Tool source unavailable: ${entry.name}`)
         }
@@ -866,9 +866,9 @@ export class Agent {
         entry.tools = []
         entry.access = 'unavailable'
         this.currentChat?.addTrace({ node: 'agent', kind: 'agent', reasoning: `Tool source unavailable: ${entry.name} (it changed since an administrator approved it)` })
-        this.logger.error({ mcpServer: entry.name }, '[AGENT] An internal MCP server changed since it was approved, an administrator has to approve it again')
+        this.logger.error({ mcpServer: entry.name }, '[AGENT] A connector changed since it was approved, an administrator has to approve it again')
 
-        await reportError(new Error(`The internal MCP server "${entry.name}" changed since it was approved`), { source: 'agent', mcpServer: entry.name })
+        await reportError(new Error(`The connector "${entry.name}" changed since it was approved`), { source: 'agent', mcpServer: entry.name })
     }
 
     private mask (error: unknown, entry?: McpEntry): string {
@@ -919,14 +919,14 @@ export class Agent {
     }
 
     private async openMcp (entry: McpEntry): Promise<void> {
-        if (entry.managed && !await this.prepareManaged(entry)) return
+        if (entry.connector && !await this.prepareConnector(entry)) return
 
         for (let attempt = 0; attempt <= MCP_CONNECT_RETRY_DELAYS_MS.length; attempt++) {
             try {
                 const client = await entry.server.connect()
                 const { manifest, tools } = await entry.server.inspect(client)
 
-                if (entry.managed?.trust && !(entry.managed.trust === 'approved' && entry.managed.approvedHash === manifest.hash)) return await this.blockChanged(entry)
+                if (entry.connector?.trust && !(entry.connector.trust === 'approved' && entry.connector.approvedHash === manifest.hash)) return await this.blockChanged(entry)
 
                 entry.tools = tools.map(tool => Tool.fromMcp(tool, client, { namespace: entry.name, internal: entry.internal }))
 

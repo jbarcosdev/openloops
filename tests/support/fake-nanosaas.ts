@@ -22,8 +22,8 @@ class FakeNanosaas {
         this.groups.set(`${organizationId}:${userId}`, groupIds)
     }
 
-    connect (key: { service?: string, integrationId?: string, userId?: string }, token: Token = 'token'): void {
-        this.tokens.set(key.integrationId ? `id:${key.integrationId}` : `service:${key.service}:${key.userId}`, token)
+    connect (key: { service?: string, appId?: string, userId?: string }, token: Token = 'token'): void {
+        this.tokens.set(`service:${key.service}:${key.appId ?? ''}:${key.userId}`, token)
     }
 
     async firstMembership (userId: string): Promise<{ organizationId: string } | null> {
@@ -48,8 +48,8 @@ class FakeNanosaas {
         return (this.groups.get(`${params.organizationId}:${params.actor.userId}`) ?? []).map(_id => ({ _id }))
     }
 
-    async getIntegrationAccessToken (params: { id?: string, service?: string, actor?: any }): Promise<{ accessToken: string }> {
-        const key = params.id ? `id:${params.id}` : `service:${params.service}:${params.actor?.userId}`
+    async getIntegrationAccessToken (params: { service?: string, appId?: string, actor?: any }): Promise<{ accessToken: string }> {
+        const key = `service:${params.service}:${params.appId ?? ''}:${params.actor?.userId}`
         this.lookups.tokens.push(key)
 
         const token = this.tokens.get(key) ?? 'missing'

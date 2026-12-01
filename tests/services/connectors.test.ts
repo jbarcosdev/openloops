@@ -18,6 +18,7 @@ jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), 
 jest.mock('nanosaas/db', () => jest.requireActual('nanosaas/db'))
 setMongoDBClientProvider(() => fakeMongo as any)
 jest.mock('@services/mcp-servers/entities', () => jest.requireActual('@services/mcp-servers/entities'))
+jest.mock('@services/connectors/visible', () => jest.requireActual('@services/connectors/visible'))
 jest.mock('nanosaas/integrations', () => ({ ...jest.requireActual('nanosaas/integrations'), getIntegrationAccessToken: jest.fn() }))
 
 const collection = () => fakeMongo.collection('connectors')
