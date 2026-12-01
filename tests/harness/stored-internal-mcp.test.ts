@@ -3,7 +3,7 @@ import { useHarness, fakeMcp, fakeNano, say, act } from '../support'
 
 const list = (server: string) => act('search_tools', { server })
 
-const org = 'org-1'
+const org = '64b000000000000000000001'
 const marketing = 'group-marketing'
 const finance = 'group-finance'
 
@@ -43,7 +43,7 @@ describe('internal MCPs of the catalog', () => {
 
         it('does not show the ones of another organization', async () => {
             fakeNano.join(user(), org)
-            fakeMcp.stored = [{ name: 'other', url: 'http://fake/other', organizationId: 'org-2' }]
+            fakeMcp.stored = [{ name: 'other', url: 'http://fake/other', organizationId: '64b000000000000000000002' }]
             env.llm.script(say('ok'))
             await env.send(env.agent(), 'hola')
 
@@ -60,10 +60,10 @@ describe('internal MCPs of the catalog', () => {
         })
 
         it('falls back to the servers without organization when the person is not in the organization the caller names', async () => {
-            fakeNano.join(user(), 'org-9')
-            fakeMcp.stored = [{ name: 'org-only', url: 'http://fake/org', organizationId: 'org-2' }, { name: 'open', url: 'http://fake/open' }]
+            fakeNano.join(user(), '64b000000000000000000009')
+            fakeMcp.stored = [{ name: 'org-only', url: 'http://fake/org', organizationId: '64b000000000000000000002' }, { name: 'open', url: 'http://fake/open' }]
             env.llm.script(say('ok'))
-            await env.send(env.agent(), 'hola', undefined, undefined, { organizationId: 'org-2' })
+            await env.send(env.agent(), 'hola', undefined, undefined, { organizationId: '64b000000000000000000002' })
 
             expect(fakeMcp.visibilityQueries).toEqual([{}])
             expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'open', state: 'approved' }])

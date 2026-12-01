@@ -20,7 +20,16 @@ export class AutomationRepository {
 	public async create (automation: Automation, scope: Scope): Promise<Automation> {
 		const { _id, ownerId, createdAt, createdBy } = await this._.createOne({ payload: automation.toJSON(), scope })
 		Object.assign(automation, { _id, ownerId, createdAt, createdBy })
+		if (automation.organizationId) await this.setOrganization(String(_id), String(automation.organizationId))
 		return automation
+	}
+
+	public async setOrganization (id: string, organizationId: string): Promise<void> {
+		await this._.patchOne({
+			scope: Scope.system('Remember the organization in which an automation was created, which its owner cannot write'),
+			where: { _id: this._.parseId(id) },
+			set: { organizationId: this._.parseId(organizationId) },
+		})
 	}
 
 	public async update (automation: Automation, scope: Scope, options?: { expectedVersion?: number }): Promise<AutomationProps | null> {

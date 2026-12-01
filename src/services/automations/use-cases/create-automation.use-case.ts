@@ -6,6 +6,7 @@ import { readAutomationFields, assertModel } from '../utils/automation-fields'
 
 export interface Params extends BaseUseCaseParams {
 	payload?: AutomationPayload
+	organizationId?: string
 }
 
 export type Output = AutomationProps
@@ -30,6 +31,7 @@ export class CreateAutomationUseCase extends BaseUseCase<Params, Output> {
 			eventTokenVersion: 1,
 			modelProvider: fields.modelProvider ?? undefined,
 			modelName: fields.modelName ?? undefined,
+			organizationId: params.organizationId ?? actor.activeOrganizationId,
 		})
 
 		automation.scheduleNextRun()

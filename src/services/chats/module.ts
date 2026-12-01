@@ -2,6 +2,7 @@ import { CreateChatUseCase, Params as CParams, Output as COutput } from './use-c
 import { UpdateChatUseCase, Params as UParams, Output as UOutput } from './use-cases/update-chat.use-case'
 import { GetChatByIdUseCase, Params as GParams, Output as GOutput } from './use-cases/get-chat-by-id.use-case'
 import { ListChatsByUserUseCase, Params as LParams, Output as LOutput } from './use-cases/list-chats-by-user.use-case'
+import { SetChatOrganizationUseCase, Params as OParams, Output as OOutput } from './use-cases/set-chat-organization.use-case'
 import { DeleteChatUseCase, Params as DParams, Output as DOutput } from './use-cases/delete-chat.use-case'
 
 export async function createChat (props: CParams): Promise<COutput> {
@@ -27,4 +28,9 @@ export async function listChatsByUser (props: LParams): Promise<LOutput> {
 export async function deleteChat (props: DParams): Promise<DOutput> {
     const deleteChatUseCase = new DeleteChatUseCase()
     return deleteChatUseCase.execute(props)
+}
+
+export async function setChatOrganization (props: OParams): Promise<OOutput> {
+    const setChatOrganizationUseCase = new SetChatOrganizationUseCase()
+    return setChatOrganizationUseCase.execute(props)
 }

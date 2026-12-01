@@ -203,6 +203,9 @@ export class MemoryDb {
             async findById (id: string, _scope: any, select?: Doc) {
                 return db.chats.findById(id, select)
             },
+            async setOrganization (id: string, organizationId: string) {
+                db.chats.patch(id, { organizationId }, [], { merge: true })
+            },
             async deleteById (id: string, _scope: any) {
                 return db.chats.remove(id)
             },

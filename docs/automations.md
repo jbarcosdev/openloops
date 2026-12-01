@@ -501,3 +501,8 @@ Version 0.5.0 lets an automation have a schedule and an event at the same time. 
 ## Limits
 
 How many automations a user can have, how often they can run and how much they can spend is not decided here. That belongs to the module of usage limits.
+
+## The organization of an automation
+
+An automation remembers the organization in which it was created: `createAutomation` takes `organizationId` (or uses the active organization of the `actor`) and nobody can change it afterwards. Every run holds its chat in that organization, so it sees the MCP servers of that organization, unless the `run` option of the runner answers another `organizationId`.
+

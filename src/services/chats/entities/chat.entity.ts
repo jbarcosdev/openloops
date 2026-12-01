@@ -23,13 +23,14 @@ export interface AgentTrace {
 }
 
 export class Chat extends BaseEntity {
-	static withDefaults (loopName?: string): Chat {
+	static withDefaults (loopName?: string, organizationId?: string): Chat {
 		const agentState = new AgentState()
 		agentState.cleanContext()
 
 		return Chat.fromJSON({
 			state: agentState.toJSON(),
 			settings: { loopName },
+			...(organizationId ? { organizationId } : {}),
 		})
 	}
 

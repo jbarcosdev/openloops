@@ -4,7 +4,7 @@ import { Logger, reportError, ActorLike, RequestContext } from 'nanosaas/common'
 import { listGroupsOfUser } from 'nanosaas/groups'
 import { OrganizationRepository, resolveOrganization } from 'nanosaas/organizations'
 import { McpServer, McpServerProps, McpManifest, McpManifestDiff, needsUserReview } from '@services/mcp-servers/entities'
-import { createChat, updateChat, getChatById } from '@services/chats'
+import { createChat, updateChat, getChatById, setChatOrganization } from '@services/chats'
 import { Chat, ChatProps } from '@services/chats/entities/chat.entity'
 import { ChatMessage, MessageSource } from '@services/chats/entities/chat-message.entity'
 import { ChatSettingsProps, ExecutionMode } from '@services/chats/entities/chat-settings.entity'
@@ -44,6 +44,7 @@ import { ModelRef, resolveModel, toModelRef } from '@clients/llm/model-resolutio
 const MCP_CONNECT_RETRY_DELAYS_MS = [1000, 2000]
 const MCP_DESCRIPTION_CHARS = 300
 const MAX_AUTOMATIC_ANSWERS = 3
+const ORGANIZATION_UNRESOLVED = 'The organization of the run could not be resolved, only the tool sources without organization are available'
 const AUTOMATIC_ANSWER_RESULTS = 5
 const AUTOMATIC_ANSWER_RESULT_CHARS = 1500
 
@@ -141,6 +142,7 @@ export class Agent {
     private trustedMcps: TrustedMcp[] = []
     private organizationId?: string
     private organizationLookup?: Promise<string | undefined>
+    private organizationFailed = false
     private _mcps: McpEntry[] = []
     private mcpListing?: Promise<void>
     private mcpListingFailed = false
@@ -179,13 +181,14 @@ export class Agent {
         })
     }
 
-    static async createChatSession (actor: ActorLike, loop?: AgentLoop): Promise<Chat> {
+    static async createChatSession (actor: ActorLike, loop?: AgentLoop, organizationId?: string): Promise<Chat> {
         if (!actor) throw new Error('[AGENT] actor is required to create a new chat')
 
-        const newChat = Chat.withDefaults(loop?.name)
+        const newChat = Chat.withDefaults(loop?.name, organizationId)
 
         const data = await createChat({
             payload: newChat.toJSON(),
+            organizationId,
             actor,
         })
 
@@ -270,6 +273,7 @@ export class Agent {
             this.trustedMcps = validateTrustedMcps(trustedMcps)
             this.organizationId = organizationId
             this.organizationLookup = undefined
+            this.organizationFailed = false
             this.model = undefined
             this.thinkingEffort = undefined
             this.usageLimit = usageLimit
@@ -367,11 +371,13 @@ export class Agent {
 
             if (!this.actor) throw new Error('[AGENT] ActorLike params is required')
 
-            this.currentChat = await Agent.createChatSession(this.actor, this._loop)
+            this.currentChat = await Agent.createChatSession(this.actor, this._loop, await this.organization())
             this.currentChat.settings?.setExecutionMode(this.executionMode)
+            if (this.organizationFailed) this.currentChat.addTrace({ node: 'agent', kind: 'agent', reasoning: ORGANIZATION_UNRESOLVED })
         } else {
             this.logger.debug('[AGENT] Existing chat found')
             this.currentChat = Chat.fromJSON(chatData)
+            await this.adoptChatOrganization()
             this.currentChat.state?.setStopRequested(false)
 
             this.currentChat.switchLoop(this._loop.name)
@@ -777,6 +783,28 @@ export class Agent {
         return { organizationId, groupIds: groups.map(group => String(group._id)) }
     }
 
+    private async adoptChatOrganization (): Promise<void> {
+        const stored = this.currentChat.organizationId ? String(this.currentChat.organizationId) : undefined
+
+        if (!stored) {
+            const organizationId = await this.organization()
+
+            if (organizationId) {
+                await setChatOrganization({ id: String(this.currentChat._id), organizationId, actor: this.actor })
+                this.currentChat.organizationId = new ObjectId(organizationId)
+            }
+
+            return
+        }
+
+        if (this.organizationId && this.organizationId !== stored) throw new Error('[AGENT] The chat belongs to another organization')
+
+        if (this.organizationId !== stored) {
+            this.organizationId = stored
+            this.organizationLookup = undefined
+        }
+    }
+
     private organization (): Promise<string | undefined> {
         this.organizationLookup ??= this.lookupOrganization()
 
@@ -799,7 +827,8 @@ export class Agent {
             return id
         } catch (error: any) {
             this.logger.error({ error: error?.message ?? error }, '[AGENT] The organization of the run could not be resolved, only the MCP servers without organization are available')
-            this.currentChat?.addTrace({ node: 'agent', kind: 'agent', reasoning: 'The organization of the run could not be resolved, only the tool sources without organization are available' })
+            this.organizationFailed = true
+            this.currentChat?.addTrace({ node: 'agent', kind: 'agent', reasoning: ORGANIZATION_UNRESOLVED })
 
             return undefined
         }

@@ -72,6 +72,39 @@ describe('the runner of automations', () => {
             expect(automations().docs[0].lockedBy).toBeUndefined()
         })
 
+        it('keeps the organization in which the automation was created and runs its chat there', async () => {
+            const organization = '64b000000000000000000001'
+            fakeNano.join(owner.userId!, organization, ['group-1'])
+            env.llm.script(say('Here is the report'))
+            const data = await new CreateAutomationUseCase().execute({
+                payload: { name: 'Report', instructions: 'Summarize', triggers: { schedule: { recurrence: { type: 'daily', time: '08:00' }, timezone: 'UTC' } } } as any,
+                actor: owner,
+                organizationId: organization,
+            })
+            automations().docs.find(doc => String(doc._id) === String(data._id))!.triggers.schedule.nextRunAt = new Date(Date.now() - HOUR)
+            const runner = createAutomationRunner()
+
+            await runner.tick()
+            await runner.stop()
+
+            expect(String(automations().docs[0].organizationId)).toBe(organization)
+            expect(String(env.db.chats.all()[0].organizationId)).toBe(organization)
+            expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: organization, groupIds: ['group-1'] }])
+        })
+
+        it('lets the integrator choose another organization for a run', async () => {
+            const organization = '64b000000000000000000002'
+            fakeNano.join(owner.userId!, organization)
+            env.llm.script(say('done'))
+            await createAutomationFixture()
+            const runner = createAutomationRunner({ run: () => ({ organizationId: organization }) })
+
+            await runner.tick()
+            await runner.stop()
+
+            expect(String(env.db.chats.all()[0].organizationId)).toBe(organization)
+        })
+
         it('uses the options of the agent that the integrator gave', async () => {
             const w = warehouseTools()
             env.llm.script({ actions: [act('t_get', { id: 'a1' })] }, say('done'))
@@ -93,23 +126,23 @@ describe('the runner of automations', () => {
                 env.llm.script({ actions: [act('search_tools', { server: 'sofi' })] }, say('done'))
                 const id = await createAutomationFixture()
                 const seen: any[] = []
-                const runner = createAutomationRunner({ run: ({ automation, actor }) => { seen.push([String(automation._id), actor.userId]); return { trustedMcps: [sofi], organizationId: 'org-1' } } })
-                fakeNano.join(owner.userId!, 'org-1', ['group-1'])
+                const runner = createAutomationRunner({ run: ({ automation, actor }) => { seen.push([String(automation._id), actor.userId]); return { trustedMcps: [sofi], organizationId: '64b000000000000000000001' } } })
+                fakeNano.join(owner.userId!, '64b000000000000000000001', ['group-1'])
 
                 await runner.tick()
                 await runner.stop()
 
                 expect(seen).toEqual([[id, owner.userId]])
                 expect(fakeMcp.connectHeaders.sofi).toEqual({ Authorization: 'Bearer service-token' })
-                expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: 'org-1', groupIds: ['group-1'] }])
+                expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: '64b000000000000000000001', groupIds: ['group-1'] }])
                 expect(runs().docs[0].status).toBe('completed')
             })
 
             it('gives them the integration of the owner of the automation, as in a chat', async () => {
-                fakeNano.join(owner.userId!, 'org-1')
+                fakeNano.join(owner.userId!, '64b000000000000000000001')
                 fakeNano.connect({ service: 'hubspot', userId: owner.userId }, 'access-of-owner')
                 fakeMcp.setInternal([{ name: 'hubspot' }])
-                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: 'org-1', credential: { service: 'hubspot' } }]
+                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: '64b000000000000000000001', credential: { service: 'hubspot' } }]
                 env.llm.script({ actions: [act('search_tools', { server: 'hubspot' })] }, say('done'))
                 await createAutomationFixture()
                 const runner = createAutomationRunner()
@@ -122,9 +155,9 @@ describe('the runner of automations', () => {
             })
 
             it('leaves a server that the owner did not connect unavailable, without failing the run', async () => {
-                fakeNano.join(owner.userId!, 'org-1')
+                fakeNano.join(owner.userId!, '64b000000000000000000001')
                 fakeMcp.setInternal([{ name: 'hubspot' }])
-                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: 'org-1', credential: { service: 'hubspot' } }]
+                fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: '64b000000000000000000001', credential: { service: 'hubspot' } }]
                 env.llm.script({ actions: [act('search_tools', { server: 'hubspot' })] }, say('done'))
                 await createAutomationFixture()
                 const runner = createAutomationRunner()

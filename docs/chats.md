@@ -131,3 +131,8 @@ await Agent.interruptExecution(chatId, actor)
 ```
 
 See [agent](agent.md#stopping-a-running-turn).
+
+## The organization of a chat
+
+A chat is held in one organization, and the MCP servers that it can use are the ones of that organization. `agent.run` creates a new chat in the `organizationId` of the run (or, failing that, the active organization of the `actor`, or the first one of the person) and the chat keeps it: when the chat goes on, its organization wins, no need to give it again, and asking to go on with it from another organization fails with `The chat belongs to another organization`. A chat created before this had none, and gets the one of the next run. `createChat` takes `organizationId` as a parameter and ignores the one in the `payload`, and nobody can change it afterwards, not even the owner of the chat: `updateChat` does not write it. `setChatOrganization({ id, organizationId, actor })` sets it once on a chat that has none.
+

@@ -4,6 +4,11 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ## 0.16.0
 
+### Added
+
+- A chat belongs to an organization. A new chat is created in the `organizationId` of the run, or in the active organization of the `actor`, or in the first one of the person, and keeps it: when it goes on, the organization of the chat wins and asking for another one fails. A chat that has none (an old one) gets the one of the next run. The owner cannot change it (`createChat` takes it as a parameter and `updateChat` does not write it), and `setChatOrganization` sets it once on a chat that has none. See [the organization of a chat](docs/chats.md#the-organization-of-a-chat).
+- An automation keeps the organization in which it was created (`createAutomation` takes `organizationId` or uses the active organization of the `actor`) and the runner holds the chat of every run in it, unless the `run` option answers another one. See [the organization of an automation](docs/automations.md#the-organization-of-an-automation).
+
 ### Changed
 
 - `nanosaas` updated to 0.7.0, in the development dependency and in the peer dependency (`^0.7.0`), for the organizations without an owner, the origin of a membership and the `appId` of an integration.

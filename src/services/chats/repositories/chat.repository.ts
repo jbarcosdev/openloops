@@ -12,7 +12,16 @@ export class ChatRepository {
 	public async create (chat: Chat, scope: Scope): Promise<Chat> {
 		const { _id, ownerId, createdAt, createdBy } = await this._.createOne({ payload: chat.toJSON(), scope })
 		Object.assign(chat, { _id, ownerId, createdAt, createdBy })
+		if (chat.organizationId) await this.setOrganization(String(_id), String(chat.organizationId))
 		return chat
+	}
+
+	public async setOrganization (id: string, organizationId: string): Promise<void> {
+		await this._.patchOne({
+			scope: Scope.system('Remember the organization in which a chat is held, which the owner of the chat cannot write'),
+			where: { _id: this._.parseId(id), organizationId: null } as any,
+			set: { organizationId: this._.parseId(organizationId) },
+		})
 	}
 
 	public async update (chat: Chat, scope: Scope): Promise<ChatProps | null> {

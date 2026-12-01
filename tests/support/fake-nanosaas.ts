@@ -1,7 +1,7 @@
 type Token = string | 'missing' | 'revoked'
 
 class FakeNanosaas {
-    memberships = new Map<string, string>()
+    memberships = new Map<string, string[]>()
     groups = new Map<string, string[]>()
     tokens = new Map<string, Token>()
     organizationFails = false
@@ -18,7 +18,7 @@ class FakeNanosaas {
     }
 
     join (userId: string, organizationId: string, groupIds: string[] = []): void {
-        this.memberships.set(userId, organizationId)
+        this.memberships.set(userId, [...new Set([...(this.memberships.get(userId) ?? []), organizationId])])
         this.groups.set(`${organizationId}:${userId}`, groupIds)
     }
 
@@ -30,13 +30,13 @@ class FakeNanosaas {
         this.lookups.organization++
         if (this.organizationFails) throw new Error('organizations are down')
 
-        const organizationId = this.memberships.get(userId)
+        const organizationId = this.memberships.get(userId)?.[0]
 
         return organizationId ? { organizationId } : null
     }
 
     async resolveOrganization (params: { actor: any, organizationId: string }): Promise<any> {
-        if (this.memberships.get(params.actor.userId) !== params.organizationId) throw Object.assign(new Error('not a member'), { statusCode: 404 })
+        if (!this.memberships.get(params.actor.userId)?.includes(params.organizationId)) throw Object.assign(new Error('not a member'), { statusCode: 404 })
 
         return Object.assign(Object.create(Object.getPrototypeOf(params.actor)), params.actor, { activeOrganizationId: params.organizationId, activeOrganizationRole: 'member' })
     }

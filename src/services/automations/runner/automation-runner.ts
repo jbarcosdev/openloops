@@ -199,24 +199,26 @@ export class AutomationRunner {
 
 		const model = automation.modelProvider && automation.modelName ? { modelProvider: automation.modelProvider, modelName: automation.modelName } : {}
 
-		const draft = Chat.withDefaults(loop.name)
+		const runOptions = await this.options.run?.({ automation, actor }) ?? {}
+		const organizationId = runOptions.organizationId ?? (automation.organizationId ? String(automation.organizationId) : undefined)
+
+		const draft = Chat.withDefaults(loop.name, organizationId)
 		draft.setTitle(automation.name)
 		draft.settings?.setExecutionMode('autonomous')
 		if (model.modelProvider) draft.settings?.setModelProvider(model.modelProvider)
 		if (model.modelName) draft.settings?.setModelName(model.modelName)
 
-		const created = await createChat({ payload: draft.toJSON(), actor })
+		const created = await createChat({ payload: draft.toJSON(), organizationId, actor })
 		const chatId = String(created?._id)
 
 		await new AttachAutomationRunChatUseCase().execute({ runId: String(run._id), chatId })
-
-		const runOptions = await this.options.run?.({ automation, actor }) ?? {}
 
 		const result = await agent.run({
 			input: { message: buildMessage(automation.instructions as string, run.payload), chatId },
 			options: { executionMode: 'autonomous', ...model },
 			actor,
 			...runOptions,
+			organizationId,
 			requestContext: RequestContext.fromJSON({ situation: { timezone: profile.preferences?.timezone?.ianaIdentifier } }),
 		})
 
