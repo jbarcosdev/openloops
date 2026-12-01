@@ -126,7 +126,7 @@
     "@types/node": "^26.6.11",
     "dotenv": "^18.0.10",
     "jest": "^30.5.2",
-    "nanosaas": "0.10.0",
+    "nanosaas": "0.11.0",
     "ts-jest": "^29.4.15",
     "tsc-alias": "^1.9.12",
     "tsconfig-paths": "^4.2.0",
@@ -134,7 +134,7 @@
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "nanosaas": "^0.10.0"
+    "nanosaas": "^0.11.0"
   },
   "engines": {
     "node": ">=22.0.0"
