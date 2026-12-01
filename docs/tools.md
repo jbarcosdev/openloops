@@ -127,7 +127,7 @@ An LLM-backed tool for ad-hoc analysis, summarization, extraction or transformat
 
 ## MCP tools
 
-Tools exposed by a connected MCP server are converted to `Tool` instances by `openloops`. See [MCP servers](mcp-servers.md). Their names are prefixed with the server's name (for example `my-server__search`) so two servers never collide.
+Tools exposed by a connected MCP server are converted to `Tool` instances by `openloops`. See [MCP servers](mcp-servers.md). Their names are prefixed with the name of the server, normalized to lowercase snake case (for example `my_server__search` for a server called `My Server`) so two servers never collide. Accents are dropped, any other character becomes `_`, the prefix is at most 24 characters, a name with no latin letters (Chinese, emoji) gets `server_` and a short hash, and two servers that end with the same prefix get `_2`, `_3`. The model can still pass the original name of the server to `search_tools`.
 
 An MCP tool differs from a local one in three ways:
 

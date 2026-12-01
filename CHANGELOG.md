@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.19.0
+
+### Changed
+
+- The tools of an MCP server or a connector are prefixed with the name of the server normalized to lowercase snake case (`Slack ROI` gives `slack_roi__send_message`). A name with spaces, accents, Chinese or emoji used to make every tool of the server vanish without an error, because the full tool name must be letters, numbers, `_` and `-`. The prefix has at most 24 characters, a name with no latin letters gets `server_` and a short hash, and two servers with the same prefix are told apart with `_2`, `_3`. A server with a hyphen in the name (`my-server`) is now `my_server`. `search_tools` accepts the original name of the server or the prefix.
+
 ## 0.18.1
 
 ### Added

@@ -36,6 +36,7 @@ import { AgentStatus, ActivityListener } from './agent-state'
 import { AgentWorkspace } from './workspace'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
+import { toolNamespace, uniqueToolNamespace } from './utils/tool-namespace'
 import { buildToolCatalog, isDeclarable, needsSearch, McpIndexEntry } from './tool-catalog'
 import { LLMError } from '@clients/llm/llm-error'
 import { UsageLimit, UsageLimitError, USAGE_LIMIT_REACHED, checkUsageLimit, validateUsageLimit } from './usage-limit'
@@ -65,6 +66,7 @@ export interface McpRunOptions {
 interface McpEntry {
     id: string
     name: string
+    namespace: string
     internal?: boolean
     connector?: StoredConnector
     server: McpServer
@@ -759,20 +761,31 @@ export class Agent {
             this.logger.error({ error: error?.message ?? error }, '[AGENT] Failed to list MCP servers')
             this.mcpListingFailed = true
         }
+
+        this.dedupeNamespaces()
+    }
+
+    private dedupeNamespaces (): void {
+        const taken = new Set<string>()
+
+        for (const entry of this._mcps) {
+            entry.namespace = uniqueToolNamespace(entry.namespace, taken)
+            taken.add(entry.namespace)
+        }
     }
 
     private toMcpEntry (props: McpServerProps): McpEntry {
         const server = McpServer.fromJSON(props)
 
-        return { id: String(props._id ?? ''), name: props.name ?? 'mcp', server, tools: [], access: server.trust === 'blocked' ? 'blocked' : 'not_connected' }
+        return { id: String(props._id ?? ''), name: props.name ?? 'mcp', namespace: toolNamespace(props.name ?? 'mcp'), server, tools: [], access: server.trust === 'blocked' ? 'blocked' : 'not_connected' }
     }
 
     private toTrustedEntry (mcp: TrustedMcp): McpEntry {
-        return { id: '', name: mcp.name, internal: true, server: McpServer.fromJSON({ name: mcp.name, url: mcp.url, type: 'http', headers: { ...mcp.headers } }), tools: [], access: 'not_connected' }
+        return { id: '', name: mcp.name, namespace: toolNamespace(mcp.name), internal: true, server: McpServer.fromJSON({ name: mcp.name, url: mcp.url, type: 'http', headers: { ...mcp.headers } }), tools: [], access: 'not_connected' }
     }
 
     private toConnectorEntry (connector: StoredConnector): McpEntry {
-        return { id: connector.id, name: connector.name, internal: true, connector, server: McpServer.fromJSON({ name: connector.name, url: connector.url, type: 'http', headers: { ...connector.headers } }), tools: [], access: 'not_connected' }
+        return { id: connector.id, name: connector.name, namespace: toolNamespace(connector.name), internal: true, connector, server: McpServer.fromJSON({ name: connector.name, url: connector.url, type: 'http', headers: { ...connector.headers } }), tools: [], access: 'not_connected' }
     }
 
     private async visibility (): Promise<ConnectorVisibility> {
@@ -887,8 +900,8 @@ export class Agent {
 
     private entryOf (toolName?: string): McpEntry | undefined {
         return this._mcps
-            .filter(entry => toolName?.startsWith(`${entry.name}__`))
-            .sort((a, b) => b.name.length - a.name.length)[0]
+            .filter(entry => toolName?.startsWith(`${entry.namespace}__`))
+            .sort((a, b) => b.namespace.length - a.namespace.length)[0]
     }
 
     private isGatedEntry (entry: McpEntry): boolean {
@@ -897,7 +910,7 @@ export class Agent {
 
     private isGated (tool: Tool): boolean {
         if (tool.origin !== 'mcp') return false
-        const entry = this._mcps.find(candidate => candidate.name === tool.server)
+        const entry = this._mcps.find(candidate => candidate.namespace === tool.server)
         return !!entry && this.isGatedEntry(entry)
     }
 
@@ -924,7 +937,7 @@ export class Agent {
 
                 if (entry.connector?.trust && !(entry.connector.trust === 'approved' && entry.connector.approvedHash === manifest.hash)) return await this.blockChanged(entry)
 
-                entry.tools = tools.map(tool => Tool.fromMcp(tool, client, { namespace: entry.name, internal: entry.internal }))
+                entry.tools = tools.map(tool => Tool.fromMcp(tool, client, { namespace: entry.namespace, label: entry.name, internal: entry.internal }))
 
                 if (entry.internal) {
                     entry.hash = manifest.hash
@@ -1247,7 +1260,7 @@ export class Agent {
         let pool: Tool[]
 
         if (opts?.server) {
-            const entry = this._mcps.find(candidate => candidate.name === opts.server)
+            const entry = this._mcps.find(candidate => candidate.name === opts.server || candidate.namespace === opts.server)
 
             if (!entry) throw new Error(`There is no server named "${opts.server}". Available servers: ${this._mcps.map(candidate => candidate.name).join(', ') || 'none'}`)
             if (entry.access === 'blocked') throw new Error(`The server "${entry.name}" is blocked by the user: its tools cannot be listed or used`)

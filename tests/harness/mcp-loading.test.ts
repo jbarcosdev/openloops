@@ -52,6 +52,17 @@ describe('MCP servers in the agent', () => {
         expect(env.llm.toolNames(1)).toContain('srv__ping')
     })
 
+    it('prefixes the tools with a normalized name and still answers to the name of the server', async () => {
+        fakeMcp.set([{ name: 'Slack ROI' }, { name: 'slack-roi' }, { name: '飞书' }])
+        env.llm.script({ actions: [list('Slack ROI')] }, say('ok'))
+        await env.send(env.agent(), 'hola')
+
+        const [observation] = env.llm.observations(1)
+        expect(observation.output.tools.map((tool: any) => tool.name)).toEqual(['slack_roi__ping'])
+        expect(env.llm.toolNames(1)).toContain('slack_roi__ping')
+        expect(fakeMcp.connectAttempts).toEqual({ 'Slack ROI': 1 })
+    })
+
     it('searches across all the connectable servers when no server is given', async () => {
         fakeMcp.set([{ name: 'a', tools: [{ name: 'weather', description: 'weather forecast' }] }, { name: 'b', tools: [{ name: 'stocks', description: 'stock prices' }] }, { name: 'c', trust: 'blocked' }])
         env.llm.script({ actions: [act('search_tools', { keywords: [{ keyword: 'weather', weight: 1 }] })] }, say('ok'))
