@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.16.0
+
+### Changed
+
+- `nanosaas` updated to 0.7.0, in the development dependency and in the peer dependency (`^0.7.0`), for the organizations without an owner, the origin of a membership and the `appId` of an integration.
+
 ## 0.15.0
 
 ### Changed
