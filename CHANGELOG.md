@@ -2,6 +2,16 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.18.0
+
+### Added
+
+- The OAuth app of a connector takes `scopeParameter` (the query parameter that carries the scopes, `scope` by default), `codeTokenPath` (where the answer of the code exchange keeps the tokens, the root by default) and `claims` (the names of the fields of the account that `userInfoEndpoint` answers), and gives them to the provider. They describe providers that differ from the usual OAuth 2, such as Slack with `user_scope` and `authed_user`. Without them nothing changes.
+
+### Changed
+
+- Requires nanosaas 0.10.0.
+
 ## 0.17.1
 
 ### Changed

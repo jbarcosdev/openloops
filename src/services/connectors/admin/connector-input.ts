@@ -55,6 +55,9 @@ const cleanOAuth = (input: ConnectorOAuth, current: ConnectorOAuth | undefined, 
     if (scopes !== undefined && (!Array.isArray(scopes) || scopes.some(scope => !text(scope)))) fail('scopes must be a list of texts')
 
     const userInfoEndpoint = input.userInfoEndpoint ?? current?.userInfoEndpoint
+    const scopeParameter = text(input.scopeParameter ?? current?.scopeParameter)
+    const codeTokenPath = text(input.codeTokenPath ?? current?.codeTokenPath)
+    const claims = input.claims ?? current?.claims
 
     return {
         authorizationEndpoint: address(input.authorizationEndpoint ?? current?.authorizationEndpoint, 'authorizationEndpoint', fail),
@@ -64,6 +67,9 @@ const cleanOAuth = (input: ConnectorOAuth, current: ConnectorOAuth | undefined, 
         ...(scopes?.length ? { scopes: scopes.map(scope => scope.trim()) } : {}),
         ...(userInfoEndpoint ? { userInfoEndpoint: address(userInfoEndpoint, 'userInfoEndpoint', fail) } : {}),
         ...(authorizationParams && Object.keys(authorizationParams).length ? { authorizationParams: record(authorizationParams, 'authorizationParams', fail) } : {}),
+        ...(scopeParameter ? { scopeParameter } : {}),
+        ...(codeTokenPath ? { codeTokenPath } : {}),
+        ...(claims && Object.keys(claims).length ? { claims: record(claims, 'claims', fail) } : {}),
     }
 }
 

@@ -16,6 +16,9 @@ export interface ConnectorOAuth {
     scopes?: string[]
     userInfoEndpoint?: string
     authorizationParams?: Record<string, string>
+    scopeParameter?: string
+    codeTokenPath?: string
+    claims?: Record<string, string>
 }
 
 export interface ConnectorProps extends BaseEntityProps {

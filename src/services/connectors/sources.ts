@@ -34,6 +34,9 @@ export const connectorProviders = (repository = new ConnectorRepository()): OAut
             services: { [service]: { scopes: oauth.scopes ?? [], required: [] } },
             ...(oauth.authorizationParams ? { authorizationParams: oauth.authorizationParams } : {}),
             ...(oauth.userInfoEndpoint ? { userInfoEndpoint: oauth.userInfoEndpoint } : {}),
+            ...(oauth.scopeParameter ? { scopeParameter: oauth.scopeParameter } : {}),
+            ...(oauth.codeTokenPath ? { codeTokenPath: oauth.codeTokenPath } : {}),
+            ...(oauth.claims ? { claims: oauth.claims } : {}),
         })
     },
 })

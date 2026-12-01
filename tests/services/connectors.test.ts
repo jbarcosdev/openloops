@@ -421,6 +421,17 @@ describe('connectors of the back office', () => {
             expect(await source.find('slack', String(new ObjectId()))).toBeUndefined()
         })
 
+        it('build the provider with the scope parameter and the token path of the app', async () => {
+            const created = await create({ ...payload, auth: ConnectorAuth.OAUTH, service: 'slack', oauth: { ...oauth, scopeParameter: 'user_scope', codeTokenPath: 'authed_user', claims: { accountId: 'user_id', handle: 'user' } } })
+            const provider: any = await connectorProviders().find('slack', String(created._id))
+            const query = new URL(provider.authorizationUrl({ service: 'slack', state: 's', redirectUri: 'https://api/cb', codeChallenge: 'c' })).searchParams
+
+            expect(query.has('user_scope')).toBe(true)
+            expect(query.has('scope')).toBe(false)
+            expect(provider.tokensOfCode({ authed_user: { access_token: 'token-1' } })).toEqual({ access_token: 'token-1' })
+            expect(provider.profileOf({ user_id: 'U1', user: 'jose' })).toMatchObject({ accountId: 'U1', handle: 'jose' })
+        })
+
         it('give no provider to a connector that does not use oauth', async () => {
             const created = await create({ ...payload, auth: ConnectorAuth.API_KEY, service: 'zainar' })
 
