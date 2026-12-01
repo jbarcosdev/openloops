@@ -4,6 +4,7 @@ import { Connector, ConnectorProps } from '../../entities'
 import { ConnectorRepository } from '../../repositories'
 import { AdminParams } from '../admin-params'
 import { cleanConnector, ConnectorInput, presentConnector } from '../connector-input'
+import { leavesConnectorOpen, NEEDS_RECIPIENTS } from '../shared-with'
 
 export interface Params extends AdminParams {
     payload?: ConnectorInput
@@ -21,6 +22,8 @@ export class CreateConnectorUseCase extends BaseUseCase<Params, Output> {
         const scope = params.scope ?? Scope.asAdmin(actor)
 
         const clean = cleanConnector(payload ?? {}, message => this.throwHttpError({ statusCode: 400, errorMessage: message }))
+
+        if (await leavesConnectorOpen(clean)) this.throwHttpError({ statusCode: 400, errorMessage: NEEDS_RECIPIENTS })
 
         if (await this.connectorRepository.findByName(clean.name!, scope)) {
             this.throwHttpError({ statusCode: 409, errorMessage: `There is already a connector named "${clean.name}"` })

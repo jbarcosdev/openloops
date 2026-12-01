@@ -44,7 +44,7 @@ describe('the organization of a chat', () => {
         const result = await env.send(env.agent(), 'otra vez', chatId)
 
         expect(result.error).toBeUndefined()
-        expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: conauto, groupIds: [] }])
+        expect(fakeMcp.visibilityQueries).toEqual([{ userId: user(), organizationId: conauto, groupIds: [] }])
     })
 
     it('refuses to go on with a chat in another organization', async () => {

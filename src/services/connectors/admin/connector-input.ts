@@ -1,4 +1,4 @@
-import { BaseEntity } from 'nanosaas/common'
+import { BaseEntity, createShares, SharePermission, ShareProps, ShareType } from 'nanosaas/common'
 import { Connector, ConnectorAuth, ConnectorOAuth, ConnectorProps } from '../entities'
 
 export const CONNECTOR_SECRET_MASK = '********'
@@ -14,8 +14,7 @@ export interface ConnectorInput {
     oauth?: ConnectorOAuth | null
     enabled?: boolean
     environment?: string
-    organizationId?: string | null
-    groupIds?: string[]
+    sharedWith?: { type: ShareType, id: string }[]
 }
 
 type Fail = (message: string) => never
@@ -85,17 +84,23 @@ export function cleanConnector (input: ConnectorInput, fail: Fail, current?: Con
 
     const oauth = auth === ConnectorAuth.OAUTH ? cleanOAuth(input.oauth ?? {}, current?.oauth, fail) : undefined
     const headers = input.headers !== undefined ? keepSecrets(record(input.headers, 'headers', fail), current?.headers) : current?.headers
-    const organizationId = input.organizationId === undefined ? current?.organizationId : input.organizationId === null ? undefined : String(BaseEntity.toObjectId(input.organizationId))
+    let sharedWith: ShareProps[] | undefined = current?.sharedWith
 
-    let groupIds = current?.groupIds
+    if (input.sharedWith !== undefined) {
+        if (!Array.isArray(input.sharedWith)) fail('sharedWith must be a list of { type, id }')
 
-    if (input.groupIds !== undefined) {
-        if (!Array.isArray(input.groupIds) || input.groupIds.some(id => !text(id))) fail('groupIds must be a list of group ids')
+        const recipients = input.sharedWith.map(item => {
+            if (!item || !Object.values(ShareType).includes(item.type)) return fail(`sharedWith type must be one of ${Object.values(ShareType).join(', ')}`)
 
-        groupIds = input.groupIds.length ? [...new Set(input.groupIds.map(id => id.trim()))] : undefined
+            try {
+                return { type: item.type, id: String(BaseEntity.toObjectId(item.id)), permission: SharePermission.READ }
+            } catch {
+                return fail('sharedWith id must be an id')
+            }
+        })
+
+        sharedWith = createShares(recipients)
     }
-
-    if (groupIds?.length && !organizationId) fail('The groups belong to an organization, set organizationId')
 
     return {
         ...(current?._id ? { _id: current._id } : {}),
@@ -108,8 +113,7 @@ export function cleanConnector (input: ConnectorInput, fail: Fail, current?: Con
         ...(headers && Object.keys(headers).length ? { headers } : {}),
         enabled: input.enabled ?? current?.enabled ?? true,
         ...((input.environment ?? current?.environment) ? { environment: input.environment ?? current?.environment } : {}),
-        ...(organizationId ? { organizationId } : {}),
-        ...(groupIds?.length ? { groupIds } : {}),
+        ...(sharedWith?.length ? { sharedWith } : {}),
     }
 }
 

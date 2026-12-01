@@ -4,6 +4,15 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ## 0.17.0
 
+### Added
+
+- A connector is shared with `sharedWith`, a list of `{ type, id }` where `type` is `organization`, `group` or `user`, instead of one `organizationId` and a list of `groupIds`. It reaches several organizations, groups of different organizations and single people, and a chat still sees only what is shared with its organization. A connector with no recipients is open, and it is refused (400) while the tenant has organizations, so a connector of a company is never left open by mistake. One shared with an organization that was deleted is seen by nobody.
+- `listConnectorsOfPerson`, `connectConnector`, `disconnectConnector`, `connectorVisibility` and `ConnectorStatus` (`openloops/connectors`): what a person does with the connectors they see, which was code of the integrator. `ConnectorVisibility` has the `userId` of the person.
+
+### Removed
+
+- **Breaking.** `organizationId` and `groupIds` of a connector, in the entity, in `createConnector` and `updateConnector`: use `sharedWith`. No migration: nothing in production had them.
+
 ### Changed
 
 - The integration of a connector belongs to the person and not to the active organization (`nanosaas` 0.8.0): the same connection works from any organization of the person, or from none. The organization and the groups of the connector only decide who sees it.

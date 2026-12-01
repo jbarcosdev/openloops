@@ -28,6 +28,7 @@ import { inputCheck } from '@guardrails/input/input-check'
 import { createBlockInputOversize } from '@guardrails/input/create-block-input-oversize'
 import { listAllMcpServersByUser, verifyMcpServerConnection, decideMcpServerTrust } from '@services/mcp-servers'
 import { findVisibleConnector, listVisibleConnectors, ConnectorVisibility, StoredConnector } from '@services/connectors/visible'
+import { connectorVisibility } from '@services/connectors/person'
 import { ConnectorCredentialError, resolveConnectorHeaders } from '@services/connectors/credentials'
 import { rankToolsByKeywords, WeightedKeyword, ScoredTool } from './utils/rank-tools-by-keywords'
 import { AgentIdentity, AgentLoop, AgentLoopNode, AgentProductInfo, Harness, RunContext } from './agent-loop'
@@ -775,12 +776,7 @@ export class Agent {
     }
 
     private async visibility (): Promise<ConnectorVisibility> {
-        const organizationId = await this.organization()
-        if (!organizationId) return {}
-
-        const groups = await listGroupsOfUser({ actor: this.actor!, organizationId })
-
-        return { organizationId, groupIds: groups.map(group => String(group._id)) }
+        return connectorVisibility(this.actor!, await this.organization())
     }
 
     private async adoptChatOrganization (): Promise<void> {

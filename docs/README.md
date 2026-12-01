@@ -36,7 +36,7 @@ Start with the [README](../README.md) for what `openloops` is and how to run it.
 | Page | What it covers |
 | --- | --- |
 | [MCP servers](mcp-servers.md) | Registering servers, the trust flow, approving and blocking, and how the agent uses them. |
-| [Connectors](connectors.md) | The MCP servers of your own solution: a catalog for an administrator, visible by organization and groups, that each person connects with their own account or key. |
+| [Connectors](connectors.md) | The MCP servers of your own solution: a catalog for an administrator, shared with organizations, groups or people, that each person connects with their own account or key. |
 
 ## Users and cost
 

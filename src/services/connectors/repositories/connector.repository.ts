@@ -1,13 +1,14 @@
-import { getDatabaseName } from 'nanosaas/common'
+import { getDatabaseName, ShareType } from 'nanosaas/common'
 import { MongoRepository, QueryOptions, Scope } from 'nanosaas/db'
 import { Connector, ConnectorAuth, ConnectorProps } from '../entities'
 
 export interface ConnectorVisibility {
+	userId?: string
 	organizationId?: string
 	groupIds?: string[]
 }
 
-const MANAGED = ['name', 'url', 'type', 'auth', 'service', 'oauth', 'enabled', 'environment', 'groupIds', 'organizationId', 'trust', 'approvedHash', 'history', 'status', 'lastError']
+const MANAGED = ['name', 'url', 'type', 'auth', 'service', 'oauth', 'enabled', 'environment', 'sharedWith', 'trust', 'approvedHash', 'history', 'status', 'lastError']
 
 const reveal = <T extends ConnectorProps | null>(doc: T): T => {
 	if (!doc?.headersCipher) return doc
@@ -59,7 +60,7 @@ export class ConnectorRepository {
 	}
 
 	public async findPage (scope: Scope, options: QueryOptions, organizationId?: string): Promise<{ items: ConnectorProps[], hasMore: boolean }> {
-		const { items, hasMore } = await this._.findManyPaginated({ scope, where: { ...(organizationId ? { organizationId: this._.parseId(organizationId) } : {}) } as any, options })
+		const { items, hasMore } = await this._.findManyPaginated({ scope, where: { ...(organizationId ? { sharedWith: { $elemMatch: { type: ShareType.ORGANIZATION, id: this._.parseId(organizationId) } } } : {}) } as any, options })
 
 		return { items: items.map(reveal), hasMore }
 	}
@@ -102,10 +103,13 @@ export class ConnectorRepository {
 		return [...new Set(items.map(item => item.service).filter((service): service is string => Boolean(service)))]
 	}
 
-	private visibleTo ({ organizationId, groupIds }: ConnectorVisibility): Record<string, unknown>[] {
-		const organization = organizationId ? { $or: [{ organizationId: null }, { organizationId: this._.parseId(organizationId) }] } : { organizationId: null }
-		const groups = { $or: [{ groupIds: null }, ...(groupIds?.length ? [{ groupIds: { $in: groupIds } }] : [])] }
+	private visibleTo ({ userId, organizationId, groupIds }: ConnectorVisibility): Record<string, unknown>[] {
+		const recipients: Record<string, unknown>[] = [
+			...(userId ? [{ type: ShareType.USER, id: this._.parseId(userId) }] : []),
+			...(organizationId ? [{ type: ShareType.ORGANIZATION, id: this._.parseId(organizationId) }] : []),
+			...(groupIds?.length ? [{ type: ShareType.GROUP, id: { $in: groupIds.map(id => this._.parseId(id)) } }] : []),
+		]
 
-		return [organization, groups]
+		return [{ $or: [{ sharedWith: null }, ...(recipients.length ? [{ sharedWith: { $elemMatch: { $or: recipients } } }] : [])] }]
 	}
 }

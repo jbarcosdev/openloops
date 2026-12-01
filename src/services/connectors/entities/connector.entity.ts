@@ -29,7 +29,6 @@ export interface ConnectorProps extends BaseEntityProps {
     oauth?: ConnectorOAuth
     enabled?: boolean
     environment?: string
-    groupIds?: string[]
     trust?: McpTrust
     approvedHash?: string | null
     history?: McpManifest[]
@@ -50,7 +49,6 @@ export class Connector extends BaseEntity {
             props.oauth || undefined,
             props.enabled ?? true,
             props.environment || undefined,
-            props.groupIds?.length ? props.groupIds : undefined,
             props.trust || undefined,
             props.approvedHash,
             props.history,
@@ -70,7 +68,6 @@ export class Connector extends BaseEntity {
         public oauth?: ConnectorOAuth,
         public enabled = true,
         public environment?: string,
-        public groupIds?: string[],
         public trust?: McpTrust,
         public approvedHash?: string | null,
         public history?: McpManifest[],
@@ -92,7 +89,6 @@ export class Connector extends BaseEntity {
             oauth: this.oauth,
             enabled: this.enabled,
             environment: this.environment,
-            groupIds: this.groupIds,
             trust: this.trust,
             approvedHash: this.approvedHash,
             history: this.history,

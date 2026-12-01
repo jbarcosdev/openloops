@@ -49,7 +49,7 @@ class FakeMcpRegistry {
     storedFails = false
     live = new Map<string, { tools: FakeMcpToolSpec[]; failures: number; instructions?: string }>()
     listFails = false
-    visibilityQueries: { organizationId?: string, groupIds?: string[] }[] = []
+    visibilityQueries: { userId?: string, organizationId?: string, groupIds?: string[] }[] = []
     connectAttempts: Record<string, number> = {}
     connectHeaders: Record<string, Record<string, string>> = {}
     calls: { server: string; tool: string; arguments: Record<string, any> }[] = []
@@ -99,7 +99,7 @@ class FakeMcpRegistry {
         for (const spec of servers) this.live.set(spec.name, { tools: spec.tools ?? DEFAULT_TOOLS, failures: spec.failures ?? 0, instructions: spec.instructions })
     }
 
-    private visibleTo (item: FakeStoredMcp, visibility: { organizationId?: string, groupIds?: string[] }): boolean {
+    private visibleTo (item: FakeStoredMcp, visibility: { userId?: string, organizationId?: string, groupIds?: string[] }): boolean {
         if (item.enabled === false) return false
         if (item.organizationId && item.organizationId !== visibility.organizationId) return false
 
@@ -112,14 +112,14 @@ class FakeMcpRegistry {
         return item as FakeStoredMcp & { id: string }
     }
 
-    async listVisible (visibility: { organizationId?: string, groupIds?: string[] }): Promise<(FakeStoredMcp & { id: string })[]> {
+    async listVisible (visibility: { userId?: string, organizationId?: string, groupIds?: string[] }): Promise<(FakeStoredMcp & { id: string })[]> {
         this.visibilityQueries.push(clone(visibility))
         if (this.storedFails) throw new Error('internal listing is down')
 
         return this.stored.filter(item => this.visibleTo(item, visibility)).map(item => clone(this.identified(item)))
     }
 
-    async findVisible (id: string, visibility: { organizationId?: string, groupIds?: string[] }): Promise<(FakeStoredMcp & { id: string }) | null> {
+    async findVisible (id: string, visibility: { userId?: string, organizationId?: string, groupIds?: string[] }): Promise<(FakeStoredMcp & { id: string }) | null> {
         const item = this.stored.find(candidate => this.identified(candidate).id === id)
 
         return item && this.visibleTo(item, visibility) ? clone(this.identified(item)) : null

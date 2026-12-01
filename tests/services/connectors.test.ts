@@ -12,6 +12,8 @@ import { findVisibleConnector, listVisibleConnectors } from '@services/connector
 import { resolveConnectorHeaders } from '@services/connectors/credentials'
 import { connectorProviders, connectorServices } from '@services/connectors/sources'
 import { getIntegrationAccessToken } from 'nanosaas/integrations'
+import { listManagedOrganizations } from 'nanosaas/organizations'
+import { SharePermission, ShareType } from 'nanosaas/common'
 import { fakeMongo } from '../support/fake-mongo-client'
 
 jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
@@ -19,6 +21,7 @@ jest.mock('nanosaas/db', () => jest.requireActual('nanosaas/db'))
 setMongoDBClientProvider(() => fakeMongo as any)
 jest.mock('@services/mcp-servers/entities', () => jest.requireActual('@services/mcp-servers/entities'))
 jest.mock('@services/connectors/visible', () => jest.requireActual('@services/connectors/visible'))
+jest.mock('nanosaas/organizations', () => ({ ...jest.requireActual('nanosaas/organizations'), listManagedOrganizations: jest.fn(async () => []) }))
 jest.mock('nanosaas/integrations', () => ({ ...jest.requireActual('nanosaas/integrations'), getIntegrationAccessToken: jest.fn() }))
 
 const collection = () => fakeMongo.collection('connectors')
@@ -37,6 +40,7 @@ describe('connectors of the back office', () => {
 
     beforeEach(() => {
         fakeMongo.reset()
+        jest.mocked(listManagedOrganizations).mockResolvedValue([])
         jest.spyOn(McpServer.prototype, 'fetchManifest').mockResolvedValue({ hash: 'h', tools: [] } as any)
     })
 
@@ -169,45 +173,72 @@ describe('connectors of the back office', () => {
         })
     })
 
-    describe('organizations and groups', () => {
+    describe('who they are shared with', () => {
         const organizationId = new ObjectId().toHexString()
         const otherOrganizationId = new ObjectId().toHexString()
+        const ana = new ObjectId().toHexString()
         const groups = { marketing: new ObjectId().toHexString(), finance: new ObjectId().toHexString(), sales: new ObjectId().toHexString() }
+        const org = (id: string) => ({ type: ShareType.ORGANIZATION, id })
+        const group = (id: string) => ({ type: ShareType.GROUP, id })
+        const person = (id: string) => ({ type: ShareType.USER, id })
+
+        const withOrganizations = (count: number) => (listManagedOrganizations as jest.Mock).mockResolvedValue(Array.from({ length: count }, () => ({ _id: new ObjectId().toHexString() })))
 
         const seed = async () => {
             await create({ name: 'everyone', url: 'http://fake/everyone' })
-            await create({ name: 'org-wide', url: 'http://fake/org-wide', organizationId })
-            await create({ name: 'marketing-only', url: 'http://fake/marketing', organizationId, groupIds: [groups.marketing] })
-            await create({ name: 'finance-or-sales', url: 'http://fake/finance', organizationId, groupIds: [groups.finance, groups.sales] })
-            await create({ name: 'other-org', url: 'http://fake/other', organizationId: otherOrganizationId })
-            await create({ name: 'off', url: 'http://fake/off', organizationId, enabled: false })
+            withOrganizations(2)
+            await create({ name: 'org-wide', url: 'http://fake/org-wide', sharedWith: [org(organizationId)] })
+            await create({ name: 'marketing-only', url: 'http://fake/marketing', sharedWith: [group(groups.marketing)] })
+            await create({ name: 'finance-or-sales', url: 'http://fake/finance', sharedWith: [group(groups.finance), group(groups.sales)] })
+            await create({ name: 'other-org', url: 'http://fake/other', sharedWith: [org(otherOrganizationId)] })
+            await create({ name: 'only-ana', url: 'http://fake/ana', sharedWith: [person(ana)] })
+            await create({ name: 'off', url: 'http://fake/off', sharedWith: [org(organizationId)], enabled: false })
         }
 
-        const names = async (visibility: { organizationId?: string, groupIds?: string[] }) => (await listVisibleConnectors(visibility)).map(item => item.name).sort()
+        const names = async (visibility: { userId?: string, organizationId?: string, groupIds?: string[] }) => (await listVisibleConnectors(visibility)).map(item => item.name).sort()
 
-        it('stores the organization and the groups', async () => {
-            const created = await create({ ...payload, organizationId, groupIds: [groups.marketing, groups.marketing] })
+        beforeEach(() => withOrganizations(0))
 
-            expect(created.groupIds).toEqual([groups.marketing])
-            expect(String(stored().organizationId)).toBe(organizationId)
+        it('stores who it is shared with, once and for reading only', async () => {
+            withOrganizations(1)
+            const created = await create({ ...payload, sharedWith: [org(organizationId), org(organizationId), group(groups.marketing)] })
+
+            expect(created.sharedWith).toEqual([
+                { type: ShareType.ORGANIZATION, id: new ObjectId(organizationId), permission: SharePermission.READ },
+                { type: ShareType.GROUP, id: new ObjectId(groups.marketing), permission: SharePermission.READ },
+            ])
+            expect(stored().sharedWith).toHaveLength(2)
         })
 
-        it('refuses groups without an organization, a bad list of groups and a bad organization', async () => {
-            await expect(create({ ...payload, groupIds: [groups.marketing] })).rejects.toMatchObject({ statusCode: 400 })
-            await expect(create({ ...payload, organizationId, groupIds: ['', groups.sales] })).rejects.toMatchObject({ statusCode: 400 })
-            await expect(create({ ...payload, organizationId: 'nope' })).rejects.toMatchObject({ statusCode: 400 })
+        it('refuses an unknown type, a bad id and something that is not a list', async () => {
+            await expect(create({ ...payload, sharedWith: [{ type: 'team', id: organizationId }] })).rejects.toMatchObject({ statusCode: 400 })
+            await expect(create({ ...payload, sharedWith: [org('nope')] })).rejects.toMatchObject({ statusCode: 400 })
+            await expect(create({ ...payload, sharedWith: org(organizationId) })).rejects.toMatchObject({ statusCode: 400 })
             expect(collection().docs).toHaveLength(0)
         })
 
-        it('shows everybody the connectors of no organization, and an organization only its own', async () => {
+        it('leaves a connector open to everybody only when the tenant has no organizations', async () => {
+            await expect(create(payload)).resolves.toMatchObject({ name: 'crm' })
+
+            withOrganizations(1)
+
+            await expect(create({ ...payload, name: 'second' })).rejects.toMatchObject({ statusCode: 400 })
+            await expect(update(String(stored()._id), { enabled: false })).rejects.toMatchObject({ statusCode: 400 })
+            await expect(update(String(stored()._id), { sharedWith: [org(organizationId)] })).resolves.toMatchObject({ name: 'crm' })
+            await expect(update(String(stored()._id), { enabled: false })).resolves.toMatchObject({ enabled: false })
+            await expect(update(String(stored()._id), { sharedWith: [] })).rejects.toMatchObject({ statusCode: 400 })
+        })
+
+        it('shows everybody the open ones, and each recipient only what is shared with them', async () => {
             await seed()
 
             expect(await names({})).toEqual(['everyone'])
-            expect(await names({ organizationId: otherOrganizationId })).toEqual(['everyone', 'other-org'])
+            expect(await names({ userId: ana })).toEqual(['everyone', 'only-ana'])
+            expect(await names({ userId: ana, organizationId: otherOrganizationId })).toEqual(['everyone', 'only-ana', 'other-org'])
             expect(await names({ organizationId })).toEqual(['everyone', 'org-wide'])
         })
 
-        it('shows a connector with groups only to the people of one of them', async () => {
+        it('shows a connector shared with groups only to the people of one of them', async () => {
             await seed()
 
             expect(await names({ organizationId, groupIds: [groups.marketing] })).toEqual(['everyone', 'marketing-only', 'org-wide'])
@@ -215,40 +246,45 @@ describe('connectors of the back office', () => {
             expect(await names({ organizationId, groupIds: [new ObjectId().toHexString()] })).toEqual(['everyone', 'org-wide'])
         })
 
+        it('hides a connector shared with an organization that does not exist anymore, instead of opening it', async () => {
+            withOrganizations(1)
+            await create({ ...payload, sharedWith: [org(new ObjectId().toHexString())] })
+
+            expect(await names({ userId: ana, organizationId })).toEqual([])
+        })
+
         it('checks one connector again for the person, so a disabled one is gone', async () => {
             await seed()
-            const marketing = (await listVisibleConnectors({ organizationId, groupIds: [groups.marketing] })).find(item => item.name === 'marketing-only')!
+            const visibility = { organizationId, groupIds: [groups.marketing] }
+            const marketing = (await listVisibleConnectors(visibility)).find(item => item.name === 'marketing-only')!
 
-            expect(await findVisibleConnector(marketing.id, { organizationId, groupIds: [groups.marketing] })).toMatchObject({ name: 'marketing-only' })
+            expect(await findVisibleConnector(marketing.id, visibility)).toMatchObject({ name: 'marketing-only' })
             expect(await findVisibleConnector(marketing.id, { organizationId, groupIds: [groups.sales] })).toBeNull()
 
             await update(marketing.id, { enabled: false })
 
-            expect(await findVisibleConnector(marketing.id, { organizationId, groupIds: [groups.marketing] })).toBeNull()
+            expect(await findVisibleConnector(marketing.id, visibility)).toBeNull()
         })
 
-        it('changes and clears the organization and the groups', async () => {
-            const created = await create({ ...payload, organizationId, groupIds: [groups.marketing] })
+        it('changes who it is shared with, and clears it when nobody has organizations', async () => {
+            withOrganizations(1)
+            const created = await create({ ...payload, sharedWith: [org(organizationId)] })
             const id = String(created._id)
 
-            await update(id, { groupIds: [groups.sales] })
-            expect(stored().groupIds).toEqual([groups.sales])
+            await update(id, { sharedWith: [group(groups.sales), person(ana)] })
+            expect(stored().sharedWith.map((item: any) => item.type)).toEqual([ShareType.GROUP, ShareType.USER])
 
-            await update(id, { groupIds: [] })
-            expect(stored().groupIds).toBeUndefined()
-            expect(String(stored().organizationId)).toBe(organizationId)
-
-            await expect(update(id, { organizationId: null, groupIds: [groups.sales] })).rejects.toMatchObject({ statusCode: 400 })
-            await update(id, { organizationId: null })
-            expect(stored().organizationId).toBeUndefined()
+            withOrganizations(0)
+            await update(id, { sharedWith: [] })
+            expect(stored().sharedWith).toBeUndefined()
         })
 
-        it('lists the connectors of one organization', async () => {
+        it('lists the connectors that are shared with one organization', async () => {
             await seed()
 
             const page = await new ListConnectorsUseCase().execute({ actor: admin, organizationId, options: { limit: 20 } })
 
-            expect(page.items.map(item => item.name).sort()).toEqual(['finance-or-sales', 'marketing-only', 'off', 'org-wide'])
+            expect(page.items.map(item => item.name).sort()).toEqual(['off', 'org-wide'])
         })
     })
 

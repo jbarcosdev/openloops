@@ -23,7 +23,7 @@ describe('connectors in the agent', () => {
             await env.send(env.agent(), 'hola')
 
             expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'crm', state: 'approved' }])
-            expect(fakeMcp.visibilityQueries).toEqual([{}])
+            expect(fakeMcp.visibilityQueries).toEqual([{ userId: user() }])
         })
 
         it('asks for the ones of the organization and the groups of the person', async () => {
@@ -37,7 +37,7 @@ describe('connectors in the agent', () => {
             env.llm.script(say('ok'))
             await env.send(env.agent(), 'hola')
 
-            expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: org, groupIds: [marketing] }])
+            expect(fakeMcp.visibilityQueries).toEqual([{ userId: user(), organizationId: org, groupIds: [marketing] }])
             expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'hubspot', state: 'approved' }, { name: 'wiki', state: 'approved' }])
         })
 
@@ -55,7 +55,7 @@ describe('connectors in the agent', () => {
             env.llm.script(say('ok'))
             await env.send(env.agent(), 'hola', undefined, undefined, { organizationId: org })
 
-            expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: org, groupIds: [marketing] }])
+            expect(fakeMcp.visibilityQueries).toEqual([{ userId: user(), organizationId: org, groupIds: [marketing] }])
             expect(fakeNano.lookups.organization).toBe(0)
         })
 
@@ -65,7 +65,7 @@ describe('connectors in the agent', () => {
             env.llm.script(say('ok'))
             await env.send(env.agent(), 'hola', undefined, undefined, { organizationId: '64b000000000000000000002' })
 
-            expect(fakeMcp.visibilityQueries).toEqual([{}])
+            expect(fakeMcp.visibilityQueries).toEqual([{ userId: user() }])
             expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([{ name: 'open', state: 'approved' }])
             expect(env.traces().some(trace => String(trace.reasoning).includes('organization of the run could not be resolved'))).toBe(true)
         })

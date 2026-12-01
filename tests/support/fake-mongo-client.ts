@@ -35,6 +35,7 @@ function matchesValue (actual: any, wanted: any): boolean {
                 case '$lt': return present && comparable(actual) < comparable(expected)
                 case '$gte': return present && comparable(actual) >= comparable(expected)
                 case '$gt': return present && comparable(actual) > comparable(expected)
+                case '$elemMatch': return Array.isArray(actual) && actual.some(item => matches(item, expected as Doc))
                 case '$in': return (expected as any[]).some(item => (Array.isArray(actual) ? actual : [actual]).some(value => String(comparable(item)) === String(comparable(value))))
                 default: throw new Error(`The fake mongo client does not support ${operator}`)
             }

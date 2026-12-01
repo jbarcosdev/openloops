@@ -89,7 +89,7 @@ describe('the runner of automations', () => {
 
             expect(String(automations().docs[0].organizationId)).toBe(organization)
             expect(String(env.db.chats.all()[0].organizationId)).toBe(organization)
-            expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: organization, groupIds: ['group-1'] }])
+            expect(fakeMcp.visibilityQueries).toEqual([{ userId: owner.userId, organizationId: organization, groupIds: ['group-1'] }])
         })
 
         it('lets the integrator choose another organization for a run', async () => {
@@ -134,7 +134,7 @@ describe('the runner of automations', () => {
 
                 expect(seen).toEqual([[id, owner.userId]])
                 expect(fakeMcp.connectHeaders.sofi).toEqual({ Authorization: 'Bearer service-token' })
-                expect(fakeMcp.visibilityQueries).toEqual([{ organizationId: '64b000000000000000000001', groupIds: ['group-1'] }])
+                expect(fakeMcp.visibilityQueries).toEqual([{ userId: owner.userId, organizationId: '64b000000000000000000001', groupIds: ['group-1'] }])
                 expect(runs().docs[0].status).toBe('completed')
             })
 
