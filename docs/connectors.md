@@ -16,8 +16,7 @@ const slack = await createConnector({
     payload: {
         name: 'slack-conauto',
         url: 'https://mcp.slack.example/mcp',
-        organizationId,
-        groupIds: [financeId],
+        sharedWith: [{ type: 'organization', id: organizationId }],
         auth: 'oauth',
         service: 'slack',
         oauth: {
@@ -38,7 +37,7 @@ Connectors are trusted: the user is not asked to approve them, their tools are n
 
 - Every function needs an admin as `actor` and answers 403 otherwise. The sub-route separates the code, the permission is what protects it.
 - `name` and `url` are required (a web address), `type` is always `http`, `environment` is optional and `enabled` defaults to `true`. A disabled connector is not loaded. The name is unique (409).
-- **Who sees it.** Without `organizationId` every user sees it. With one, only the members of that organization, and a chat is held in one organization (see [the organization of a chat](chats.md#the-organization-of-a-chat)), so a connector of one organization never shows up in a chat of another. With `groupIds`, only the members of one of those groups of the organization (see `nanosaas/groups`); groups need an organization (400). `listConnectors` takes `organizationId` to list the ones of one organization.
+- **Who sees it.** `sharedWith` is a list of `{ type, id }` with the type `organization`, `group` or `user` (stored with the permission `read`, the only one a connector needs). An organization reaches its members, a group (see `nanosaas/groups`) the people that are in it and a user that person. A chat is held in one organization (see [the organization of a chat](chats.md#the-organization-of-a-chat)), so a connector shared with one organization, or with a group of it, never shows up in a chat of another. A connector with an empty `sharedWith` is open: everybody sees it. That is only allowed while the tenant has no organizations (the ones that your app created, not the personal ones): once there is one, creating or editing a connector without recipients is refused (400), so a connector that stands for a company is never left open by mistake. A connector shared with an organization that was deleted is seen by nobody, it does not become open. `listConnectors` takes `organizationId` to list the ones shared with an organization.
 - **How it authenticates.** `auth` is one of:
     - `none`: nothing is sent but the `headers`.
     - `shared`: one secret for everybody, such as the key of a service account. It goes in `headers`, which are [encrypted](mcp-servers.md#encrypted-headers), and the agent sends the id of the user in `X-User-Id` so the server knows who asks.
@@ -53,6 +52,15 @@ Connectors are trusted: the user is not asked to approve them, their tools are n
 - If a server of a user has the same name as a connector, the one of the user is ignored for that run, so nobody can impersonate a connector.
 - Deleting is permanent. The integrations that people made with it stay in their accounts, and deleting them is up to your code.
 - Run `ensureIndexes` after updating: it creates the indexes of the `connectors` collection.
+
+## What each person does
+
+The functions of `openloops/connectors` are for the person, not the administrator, and they work with the integration of that person (it belongs to them, not to an organization):
+
+- `listConnectorsOfPerson({ actor, organizationId })` lists what the person sees in that organization (or none) with the state of their connection: `ready` (nothing to connect), `connected`, `needs_connection` or `needs_reconnection` (`ConnectorStatus`).
+- `connectConnector({ actor, connectorId, organizationId, requestContext, returnPath, apiKey })` answers `{ authorizationUrl }` for an `oauth` connector, with the client of its own app, and `{ connected: true }` after saving the key of an `api_key` one. A connector that the person does not see answers 404, and one that nobody connects, or a missing key, 400.
+- `disconnectConnector({ actor, connectorId, organizationId })` removes the connection (404 when there is none).
+- `connectorVisibility(actor, organizationId)` is what the agent uses to know what a person sees: their id, the organization and their groups in it.
 
 ## Services and providers of the connectors
 
