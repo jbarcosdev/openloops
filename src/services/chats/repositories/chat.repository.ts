@@ -7,6 +7,7 @@ export class ChatRepository {
 		database: getDatabaseName,
 		collection: 'chats',
 		scoped: true,
+		organizationContext: true,
 	})
 
 	public async create (chat: Chat, scope: Scope): Promise<Chat> {

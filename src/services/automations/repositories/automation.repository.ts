@@ -15,6 +15,7 @@ export class AutomationRepository {
 		database: getDatabaseName,
 		collection: 'automations',
 		scoped: true,
+		organizationContext: true,
 	})
 
 	public async create (automation: Automation, scope: Scope): Promise<Automation> {

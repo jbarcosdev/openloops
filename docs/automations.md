@@ -137,6 +137,7 @@ await deleteAutomation({ id, actor })
 - **Changing the schedule** (its recurrence or timezone, you can send only the one that changes) **or turning it on** calculates `nextRunAt` again from now. Changing only the event does not move it.
 - **Adding a trigger** is sending its key. A schedule that does not exist yet needs its `recurrence` and `timezone`.
 - **Removing a trigger** is sending `null` in its key. The last trigger cannot be removed. Removing the event is not the same as turning it off. Turning it off keeps `eventTokenVersion`, so the tokens issued before work again when it is turned on. Removing it counts as a rotation: `eventTokenVersion` goes up by one, so no token issued before works, not even when the event is added again.
+- **The organization of an automation** is the one in which it is created (`createAutomation({ organizationId })`, or the active one of the actor) and never changes: its owner cannot write it, and every run happens in it, with the connectors that organization sees. When the actor has an active organization, the automations and their runs are limited to that organization plus the ones that have none, and the runs follow the automation they belong to.
 - **A run that is in progress is not interrupted** by turning a trigger off, removing it or deleting the automation.
 - **`__v`** in the payload works as in the other use cases: if the automation changed since it was read, the update fails with a `VersionConflictError`.
 - **Deleting** is a soft delete. An admin can delete for good with `hardDelete: true`.

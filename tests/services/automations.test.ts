@@ -326,6 +326,48 @@ describe('automations', () => {
         })
     })
 
+    describe('by company', () => {
+        const company = new ObjectId().toHexString()
+        const other = new ObjectId().toHexString()
+        const inCompany = (organizationId: string | undefined, name: string) => new CreateAutomationUseCase().execute({ payload: valid({ name }) as any, organizationId, actor: user })
+        const asMemberOf = (organizationId: string): any => ({ ...user, activeOrganizationId: organizationId, activeOrganizationRole: 'member' })
+
+        it('lists only the automations of the active company and the ones that have none', async () => {
+            await inCompany(company, 'here')
+            await inCompany(other, 'there')
+            await inCompany(undefined, 'before companies')
+
+            const list = new ListAutomationsByUserUseCase()
+
+            expect((await list.execute({ actor: asMemberOf(company) })).items.map(automation => automation.name).sort()).toEqual(['before companies', 'here'])
+            expect((await list.execute({ actor: asMemberOf(other) })).items.map(automation => automation.name).sort()).toEqual(['before companies', 'there'])
+            expect((await list.execute({ actor: user })).items).toHaveLength(3)
+        })
+
+        it('keeps the company of an automation when its owner edits it', async () => {
+            const automation = await inCompany(company, 'here')
+
+            await update(String(automation._id), { name: 'renamed', organizationId: other })
+
+            expect(String(stored().organizationId)).toBe(company)
+        })
+
+        it('lists only the runs of the automations of the active company', async () => {
+            const here = await inCompany(company, 'here')
+            const there = await inCompany(other, 'there')
+            const owner = new ObjectId(OWNER)
+
+            for (const [automation, status, offset] of [[here, 'completed', 1], [there, 'failed', 2]] as const) {
+                await runs().insertOne({ automationId: automation._id, ownerId: owner, status, trigger: 'schedule', createdAt: new Date(NOW.getTime() + offset * 1000), __v: 1 })
+            }
+
+            const list = new ListAutomationRunsByUserUseCase()
+
+            expect((await list.execute({ actor: asMemberOf(company) })).items.map(run => run.status)).toEqual(['completed'])
+            expect((await list.execute({ actor: user })).items).toHaveLength(2)
+        })
+    })
+
     describe('deleting', () => {
         it('removes it from the lists and from what the worker takes', async () => {
             const automation = await create()

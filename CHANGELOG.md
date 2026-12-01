@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.22.0
+
+### Changed
+
+- The chats and the automations are organization aware (`organizationContext` of nanosaas 0.12.0): when the actor has an active organization, `listChatsByUser`, `listAutomationsByUser`, `listAutomationRunsByUser` and every other operation on them reach only what belongs to that organization plus what has none, and a new chat or automation is stamped with it. Without an active organization nothing changes. The runs follow the automation they belong to, and the organization of an automation is still written only when it is created. Requires nanosaas 0.12.0.
+
 ## 0.21.0
 
 ### Added

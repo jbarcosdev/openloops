@@ -58,6 +58,8 @@ const found = await listChatsByUser({ search: 'netflix', actor })
 const history = await listChatsByUser({ search: 'netflix', select: { title: 1, updatedAt: 1 }, actor })
 ```
 
+The chats of a person live inside the organization where they were created (`organizationId`). When the actor has an active organization (`resolveOrganization` of nanosaas), `listChatsByUser` and every other operation on chats only reach the chats of that organization plus the ones that have none (created before the person belonged to any), so an app that works as one space per company shows each person only what belongs to the company they are in. An actor without an active organization reaches all their chats. A new chat is stamped with the active organization.
+
 `select` is optional and limits the fields that come back, as in `getChatById`. Without it every chat comes complete, with all its messages. A history list only needs a few fields, and `_id` always comes. `search` does not depend on `select`: it still looks in the messages when they are not returned, and the chat that the user picks is loaded with `getChatById`. A history without messages cannot show the first message of a chat that has no title, so [migrate the old chats](#migrating-to-080).
 
 ## The title
