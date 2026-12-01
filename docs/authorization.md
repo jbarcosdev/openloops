@@ -61,7 +61,7 @@ await createUser({ payload, scope: Scope.system('sign up') })
 
 ## Sharing
 
-`sharedWith` is a list of `{ userId, permission }` where `permission` is `read`, `write` or `manage`. Nothing reads it yet: while no one is shared, the three user scopes only reach the records of the owner.
+`sharedWith` is a list of `{ type, id, permission }` where `type` is `user`, `group` or `organization` and `permission` is `read`, `write` or `manage` (see `nanosaas/sharing`). The repositories of `openloops` do not read it yet: the three user scopes only reach the records of the owner.
 
 ## Migrating from 0.5
 
