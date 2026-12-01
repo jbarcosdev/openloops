@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.21.0
+
+### Added
+
+- `testConnector` (`openloops/connectors`) tests the connection of a person with a connector: it opens the server with their credential and answers the tools that it gives (`{ ok: true, tools }`), or the reason why not (`needs_connection`, `revoked` or `unreachable`) without the error of the server, which can carry secrets. It saves nothing.
+
 ## 0.20.0
 
 ### Changed

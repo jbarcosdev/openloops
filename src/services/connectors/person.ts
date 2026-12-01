@@ -2,6 +2,8 @@ import { ActorLike, ErrorMessage, HttpError, HttpStatus, RequestContext } from '
 import { listGroupsOfUser } from 'nanosaas/groups'
 import { CredentialStatus, CredentialType, createIntegration, deleteIntegration, listIntegrations, updateIntegration } from 'nanosaas/integrations'
 import { OAuthPurpose, startAuthorization } from 'nanosaas/oauth'
+import { McpServer } from '@services/mcp-servers/entities'
+import { ConnectorCredentialError, resolveConnectorHeaders } from './credentials'
 import { ConnectorAuth } from './entities'
 import { ConnectorVisibility } from './repositories'
 import { findVisibleConnector, listVisibleConnectors, StoredConnector } from './visible'
@@ -11,6 +13,18 @@ export enum ConnectorStatus {
     CONNECTED = 'connected',
     NEEDS_CONNECTION = 'needs_connection',
     NEEDS_RECONNECTION = 'needs_reconnection',
+}
+
+export enum ConnectorTestFailure {
+    NEEDS_CONNECTION = 'needs_connection',
+    REVOKED = 'revoked',
+    UNREACHABLE = 'unreachable',
+}
+
+export interface ConnectorTest {
+    ok: boolean
+    tools: { name: string, description?: string }[]
+    failure?: ConnectorTestFailure
 }
 
 export interface PersonConnector {
@@ -99,4 +113,29 @@ export async function disconnectConnector (params: PersonParams & { connectorId:
     if (!connection) throw new HttpError({ statusCode: HttpStatus.NOT_FOUND, errorMessage: ErrorMessage.RESOURCE_NOT_FOUND })
 
     await deleteIntegration({ actor: params.actor, id: String(connection._id) })
+}
+
+export async function testConnector (params: PersonParams & { connectorId: string }): Promise<ConnectorTest> {
+    const connector = await visibleOrFail(params, params.connectorId)
+    let headers: Record<string, string>
+
+    try {
+        headers = await resolveConnectorHeaders(connector, params.actor)
+    } catch (error) {
+        if (!(error instanceof ConnectorCredentialError)) throw error
+
+        return { ok: false, tools: [], failure: error.failure === 'revoked' ? ConnectorTestFailure.REVOKED : ConnectorTestFailure.NEEDS_CONNECTION }
+    }
+
+    const server = McpServer.fromJSON({ name: connector.name, url: connector.url, type: 'http', headers })
+
+    try {
+        const { tools } = await server.inspect(await server.connect())
+
+        return { ok: true, tools: tools.map(tool => ({ name: tool.name, ...(tool.description ? { description: tool.description } : {}) })) }
+    } catch {
+        return { ok: false, tools: [], failure: ConnectorTestFailure.UNREACHABLE }
+    } finally {
+        await server.disconnect().catch(() => undefined)
+    }
 }

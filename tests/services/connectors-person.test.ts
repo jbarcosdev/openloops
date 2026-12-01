@@ -7,7 +7,8 @@ import { listGroupsOfUser } from 'nanosaas/groups'
 import { McpServer } from '@services/mcp-servers/entities'
 import { CreateConnectorUseCase } from '@services/connectors/admin/use-cases/create-connector.use-case'
 import { ConnectorAuth } from '@services/connectors/entities'
-import { connectConnector, connectorVisibility, ConnectorStatus, disconnectConnector, listConnectorsOfPerson } from '@services/connectors/person'
+import { connectConnector, connectorVisibility, ConnectorStatus, ConnectorTestFailure, disconnectConnector, listConnectorsOfPerson, testConnector } from '@services/connectors/person'
+import { getIntegrationAccessToken } from 'nanosaas/integrations'
 import { fakeMongo } from '../support/fake-mongo-client'
 
 jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
@@ -18,7 +19,7 @@ jest.mock('@services/connectors/visible', () => jest.requireActual('@services/co
 jest.mock('nanosaas/organizations', () => ({ ...jest.requireActual('nanosaas/organizations'), listManagedOrganizations: jest.fn(async () => []) }))
 jest.mock('nanosaas/groups', () => ({ listGroupsOfUser: jest.fn(async () => []) }))
 jest.mock('nanosaas/oauth', () => ({ ...jest.requireActual('nanosaas/oauth'), startAuthorization: jest.fn(async () => ({ authorizationUrl: 'https://slack.test/authorize?state=s' })) }))
-jest.mock('nanosaas/integrations', () => ({ ...jest.requireActual('nanosaas/integrations'), listIntegrations: jest.fn(), createIntegration: jest.fn(), updateIntegration: jest.fn(), deleteIntegration: jest.fn() }))
+jest.mock('nanosaas/integrations', () => ({ ...jest.requireActual('nanosaas/integrations'), listIntegrations: jest.fn(), createIntegration: jest.fn(), updateIntegration: jest.fn(), deleteIntegration: jest.fn(), getIntegrationAccessToken: jest.fn() }))
 
 const admin: any = { userId: new ObjectId().toHexString(), isAdmin: () => true }
 const ana: any = { userId: new ObjectId().toHexString() }
@@ -118,5 +119,53 @@ describe('the connectors of a person', () => {
         await disconnectConnector({ actor: ana, connectorId: key })
 
         expect(deleteIntegration).toHaveBeenCalledWith({ actor: ana, id: String(connection) })
+    })
+    describe('testing a connection', () => {
+        const reachable = (tools: any[]) => {
+            jest.spyOn(McpServer.prototype, 'connect').mockResolvedValue({} as any)
+            jest.spyOn(McpServer.prototype, 'inspect').mockResolvedValue({ manifest: { hash: 'h', tools: [] }, tools } as any)
+            jest.spyOn(McpServer.prototype, 'disconnect').mockResolvedValue(undefined)
+        }
+
+        it('lists the tools that the connection gives', async () => {
+            const slack = await create({ name: 'slack', url: 'http://fake/slack', auth: ConnectorAuth.OAUTH, service: 'slack', oauth })
+            jest.mocked(getIntegrationAccessToken).mockResolvedValue({ accessToken: 'token-1' } as any)
+            reachable([{ name: 'send_message', description: 'Sends a message' }, { name: 'search' }])
+
+            expect(await testConnector({ actor: ana, connectorId: slack })).toEqual({ ok: true, tools: [{ name: 'send_message', description: 'Sends a message' }, { name: 'search' }] })
+            expect(McpServer.prototype.disconnect).toHaveBeenCalled()
+        })
+
+        it('tests a connector that needs no credential of the person', async () => {
+            const open = await create({ name: 'crm', url: 'http://fake/crm' })
+            reachable([{ name: 'ping' }])
+
+            expect(await testConnector({ actor: ana, connectorId: open })).toEqual({ ok: true, tools: [{ name: 'ping' }] })
+        })
+
+        it('says that the person has to connect or reconnect', async () => {
+            const slack = await create({ name: 'slack', url: 'http://fake/slack', auth: ConnectorAuth.OAUTH, service: 'slack', oauth })
+
+            jest.mocked(getIntegrationAccessToken).mockRejectedValue({ statusCode: 404 })
+            expect(await testConnector({ actor: ana, connectorId: slack })).toEqual({ ok: false, tools: [], failure: ConnectorTestFailure.NEEDS_CONNECTION })
+
+            jest.mocked(getIntegrationAccessToken).mockRejectedValue({ statusCode: 409 })
+            expect(await testConnector({ actor: ana, connectorId: slack })).toEqual({ ok: false, tools: [], failure: ConnectorTestFailure.REVOKED })
+        })
+
+        it('says that the server cannot be reached, without leaking the error', async () => {
+            const open = await create({ name: 'crm', url: 'http://fake/crm' })
+            jest.spyOn(McpServer.prototype, 'connect').mockRejectedValue(new Error('secret-token-in-the-url'))
+            jest.spyOn(McpServer.prototype, 'disconnect').mockResolvedValue(undefined)
+
+            const result = await testConnector({ actor: ana, connectorId: open })
+
+            expect(result).toEqual({ ok: false, tools: [], failure: ConnectorTestFailure.UNREACHABLE })
+            expect(JSON.stringify(result)).not.toContain('secret')
+        })
+
+        it('answers 404 for a connector that the person does not see', async () => {
+            await expect(testConnector({ actor: ana, connectorId: new ObjectId().toHexString() })).rejects.toMatchObject({ statusCode: 404 })
+        })
     })
 })

@@ -60,6 +60,7 @@ The functions of `openloops/connectors` are for the person, not the administrato
 - `listConnectorsOfPerson({ actor, organizationId })` lists what the person sees in that organization (or none) with the state of their connection: `ready` (nothing to connect), `connected`, `needs_connection` or `needs_reconnection` (`ConnectorStatus`).
 - `connectConnector({ actor, connectorId, organizationId, requestContext, returnPath, apiKey })` answers `{ authorizationUrl }` for an `oauth` connector, with the client of its own app, and `{ connected: true }` after saving the key of an `api_key` one. A connector that the person does not see answers 404, and one that nobody connects, or a missing key, 400.
 - `disconnectConnector({ actor, connectorId, organizationId })` removes the connection (404 when there is none).
+- `testConnector({ actor, connectorId, organizationId })` opens the server with the credential of the person and answers `{ ok, tools, failure? }`: the names and descriptions of the tools that the connection gives, or `failure` (`ConnectorTestFailure`: `needs_connection`, `revoked` or `unreachable`). It never answers the error of the server, which can carry secrets, and it does not save anything (404 when the person does not see the connector).
 - `connectorVisibility(actor, organizationId)` is what the agent uses to know what a person sees: their id, the organization and their groups in it.
 
 ## Services and providers of the connectors
