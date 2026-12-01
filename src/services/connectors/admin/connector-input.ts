@@ -1,0 +1,128 @@
+import { BaseEntity } from 'nanosaas/common'
+import { Connector, ConnectorAuth, ConnectorOAuth, ConnectorProps } from '../entities'
+
+export const CONNECTOR_SECRET_MASK = '********'
+
+const SERVICE = /^[a-z][a-z0-9_-]{0,39}$/
+
+export interface ConnectorInput {
+    name?: string
+    url?: string
+    headers?: Record<string, string>
+    auth?: ConnectorAuth
+    service?: string
+    oauth?: ConnectorOAuth | null
+    enabled?: boolean
+    environment?: string
+    organizationId?: string | null
+    groupIds?: string[]
+}
+
+type Fail = (message: string) => never
+
+const text = (value: unknown): string | undefined => typeof value === 'string' && value.trim() ? value.trim() : undefined
+
+const address = (value: unknown, label: string, fail: Fail): string => {
+    const candidate = text(value)
+
+    try {
+        const url = new URL(candidate ?? '')
+        if (url.protocol === 'https:' || url.protocol === 'http:') return url.toString()
+    } catch {
+        fail(`${label} must be a web address`)
+    }
+
+    return fail(`${label} must be a web address`)
+}
+
+const record = (value: unknown, label: string, fail: Fail): Record<string, string> => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return fail(`${label} must be an object of texts`)
+
+    const entries = Object.entries(value as Record<string, unknown>)
+    if (entries.some(([key, item]) => !key.trim() || typeof item !== 'string')) return fail(`${label} must be an object of texts`)
+
+    return Object.fromEntries(entries.map(([key, item]) => [key.trim(), item as string]))
+}
+
+const keepSecrets = (next: Record<string, string>, current?: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(next).map(([key, value]) => [key, value === CONNECTOR_SECRET_MASK && current?.[key] !== undefined ? current[key] : value]))
+
+const cleanOAuth = (input: ConnectorOAuth, current: ConnectorOAuth | undefined, fail: Fail): ConnectorOAuth => {
+    const secret = text(input.clientSecret)
+    const clientSecret = secret && secret !== CONNECTOR_SECRET_MASK ? secret : current?.clientSecret
+    const scopes = input.scopes ?? current?.scopes
+    const authorizationParams = input.authorizationParams ?? current?.authorizationParams
+
+    if (!clientSecret) fail('An OAuth connector needs the client secret of its app')
+    if (scopes !== undefined && (!Array.isArray(scopes) || scopes.some(scope => !text(scope)))) fail('scopes must be a list of texts')
+
+    const userInfoEndpoint = input.userInfoEndpoint ?? current?.userInfoEndpoint
+
+    return {
+        authorizationEndpoint: address(input.authorizationEndpoint ?? current?.authorizationEndpoint, 'authorizationEndpoint', fail),
+        tokenEndpoint: address(input.tokenEndpoint ?? current?.tokenEndpoint, 'tokenEndpoint', fail),
+        clientId: text(input.clientId ?? current?.clientId) ?? fail('An OAuth connector needs the client id of its app'),
+        clientSecret,
+        ...(scopes?.length ? { scopes: scopes.map(scope => scope.trim()) } : {}),
+        ...(userInfoEndpoint ? { userInfoEndpoint: address(userInfoEndpoint, 'userInfoEndpoint', fail) } : {}),
+        ...(authorizationParams && Object.keys(authorizationParams).length ? { authorizationParams: record(authorizationParams, 'authorizationParams', fail) } : {}),
+    }
+}
+
+export function cleanConnector (input: ConnectorInput, fail: Fail, current?: ConnectorProps): ConnectorProps {
+    const name = text(input.name ?? current?.name)
+    const url = input.url !== undefined || current?.url ? address(input.url ?? current?.url, 'url', fail) : undefined
+
+    if (!name || !url) fail('A connector needs a name and a url')
+
+    const auth = input.auth ?? current?.auth ?? ConnectorAuth.NONE
+    if (!Object.values(ConnectorAuth).includes(auth)) fail(`auth must be one of ${Object.values(ConnectorAuth).join(', ')}`)
+
+    const usesIntegration = auth === ConnectorAuth.API_KEY || auth === ConnectorAuth.OAUTH
+    const service = usesIntegration ? text(input.service ?? current?.service) : undefined
+
+    if (usesIntegration && !service) fail('A connector that each person connects needs a service, such as slack')
+    if (service && !SERVICE.test(service)) fail('service is a lowercase word that can have numbers, dashes and underscores')
+
+    const oauth = auth === ConnectorAuth.OAUTH ? cleanOAuth(input.oauth ?? {}, current?.oauth, fail) : undefined
+    const headers = input.headers !== undefined ? keepSecrets(record(input.headers, 'headers', fail), current?.headers) : current?.headers
+    const organizationId = input.organizationId === undefined ? current?.organizationId : input.organizationId === null ? undefined : String(BaseEntity.toObjectId(input.organizationId))
+
+    let groupIds = current?.groupIds
+
+    if (input.groupIds !== undefined) {
+        if (!Array.isArray(input.groupIds) || input.groupIds.some(id => !text(id))) fail('groupIds must be a list of group ids')
+
+        groupIds = input.groupIds.length ? [...new Set(input.groupIds.map(id => id.trim()))] : undefined
+    }
+
+    if (groupIds?.length && !organizationId) fail('The groups belong to an organization, set organizationId')
+
+    return {
+        ...(current?._id ? { _id: current._id } : {}),
+        name,
+        url,
+        type: 'http',
+        auth,
+        ...(service ? { service } : {}),
+        ...(oauth ? { oauth } : {}),
+        ...(headers && Object.keys(headers).length ? { headers } : {}),
+        enabled: input.enabled ?? current?.enabled ?? true,
+        ...((input.environment ?? current?.environment) ? { environment: input.environment ?? current?.environment } : {}),
+        ...(organizationId ? { organizationId } : {}),
+        ...(groupIds?.length ? { groupIds } : {}),
+    }
+}
+
+const endpointOf = (connector: ConnectorProps) => JSON.stringify([connector.url, connector.auth, connector.service, connector.oauth?.clientId, connector.oauth?.authorizationEndpoint, connector.oauth?.tokenEndpoint])
+
+export const changesEndpoint = (next: ConnectorProps, current: ConnectorProps): boolean => endpointOf(next) !== endpointOf(current)
+
+export function presentConnector (connector: ConnectorProps | Connector): ConnectorProps {
+    const { headers, oauth, ...rest } = connector instanceof Connector ? connector.toJSON() : connector
+
+    return {
+        ...rest,
+        ...(headers ? { headers: Object.fromEntries(Object.keys(headers).map(key => [key, CONNECTOR_SECRET_MASK])) } : {}),
+        ...(oauth ? { oauth: { ...oauth, ...(oauth.clientSecret ? { clientSecret: CONNECTOR_SECRET_MASK } : {}) } } : {}),
+    }
+}

@@ -6,6 +6,7 @@ import { agentActions } from './agent-actions'
 import { agentTraces } from './agent-traces'
 import { workspaceItems } from './workspace-items'
 import { mcpServers } from './mcp-servers'
+import { connectors } from './connectors'
 import { automations } from './automations'
 import { automationRuns } from './automation-runs'
 
@@ -17,6 +18,7 @@ export const indexes: Record<string, IndexDescription[]> = {
 	agent_traces: agentTraces,
 	workspace_items: workspaceItems,
 	mcp_servers: mcpServers,
+	connectors,
 	automations,
 	automation_runs: automationRuns,
 }

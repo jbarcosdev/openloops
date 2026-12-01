@@ -63,6 +63,14 @@
       "types": "./dist/services/mcp-servers/admin/index.d.ts",
       "default": "./dist/services/mcp-servers/admin/index.js"
     },
+    "./connectors": {
+      "types": "./dist/services/connectors/index.d.ts",
+      "default": "./dist/services/connectors/index.js"
+    },
+    "./connectors/admin": {
+      "types": "./dist/services/connectors/admin/index.d.ts",
+      "default": "./dist/services/connectors/admin/index.js"
+    },
     "./automations": {
       "types": "./dist/services/automations/index.d.ts",
       "default": "./dist/services/automations/index.js"

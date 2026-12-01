@@ -1,0 +1,35 @@
+import { BaseUseCase } from 'nanosaas/common'
+import { Scope } from 'nanosaas/db'
+import { Connector, ConnectorProps } from '../../entities'
+import { ConnectorRepository } from '../../repositories'
+import { AdminParams } from '../admin-params'
+import { cleanConnector, ConnectorInput, presentConnector } from '../connector-input'
+
+export interface Params extends AdminParams {
+    payload?: ConnectorInput
+}
+
+export type Output = ConnectorProps
+
+export class CreateConnectorUseCase extends BaseUseCase<Params, Output> {
+    constructor (private readonly connectorRepository = new ConnectorRepository()) {
+        super()
+    }
+
+    async execute (params: Params): Promise<Output> {
+        const { payload, actor } = params
+        const scope = params.scope ?? Scope.asAdmin(actor)
+
+        const clean = cleanConnector(payload ?? {}, message => this.throwHttpError({ statusCode: 400, errorMessage: message }))
+
+        if (await this.connectorRepository.findByName(clean.name!, scope)) {
+            this.throwHttpError({ statusCode: 409, errorMessage: `There is already a connector named "${clean.name}"` })
+        }
+
+        const connector = Connector.fromJSON(clean)
+
+        await this.connectorRepository.create(connector, scope)
+
+        return presentConnector(connector)
+    }
+}
