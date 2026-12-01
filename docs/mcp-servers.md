@@ -144,52 +144,9 @@ A server that cannot be reached after a few retries is reported as unavailable f
 
 Connections are closed at the end of every turn, including when the turn fails.
 
-## Internal MCP servers
+## Servers of your own solution
 
-An internal MCP server belongs to your solution, not to the user. The user never registers it: an administrator adds it to a catalog, the people who may use it see it in their agent, and the agent queries it behind the scenes. Internal servers are trusted: the user is not asked to approve them, their tools are not marked as written by a third party, and a tool with `destructiveHint` still asks before it runs.
-
-There are two ways to give the agent an internal server. They are never mixed in one place: the catalog is stored and managed, and the trusted MCPs of a run are given by the code that calls `run`.
-
-### The catalog
-
-Internal servers are stored in the same collection as the servers of the users, with `internal: true`, and are managed from a back office, with no deploy. They live in their own entry point, so the screens of the users never import them:
-
-```typescript
-import {
-    createInternalMcp,
-    updateInternalMcp,
-    getInternalMcpById,
-    listInternalMcps,
-    deleteInternalMcp,
-    approveInternalMcp,
-} from 'openloops/mcps/admin'
-
-const hubspot = await createInternalMcp({
-    payload: {
-        name: 'hubspot',
-        url: 'https://mcp.hubspot.example/mcp',
-        organizationId,
-        groupIds: [marketingId, salesId],
-        credential: { service: 'hubspot' },
-    },
-    actor: admin,
-})
-
-await approveInternalMcp({ id: hubspot._id, actor: admin })
-```
-
-- Every function needs an admin as `actor` and answers 403 otherwise. The sub-route separates the code, the permission is what protects it.
-- `name` and `url` are required, `type` is always `http`, `environment` is optional and `enabled` defaults to `true`. A disabled server is not loaded. The name must be unique among the internal servers (409).
-- **Who sees it.** Without `organizationId` every user sees it. With one, only the members of that organization (the organization of the run is the one the caller gives, the active one of the actor or, failing both, the first one of the user). With `groupIds`, only the members of one of those groups of the organization (see `nanosaas/groups`); groups need an organization (400). A server of another organization is never loaded. `listInternalMcps` takes `organizationId` to list the ones of one organization.
-- **How it authenticates, by reference.** `credential` is `{ service }`, the integration of each person with that service (every person connects their own account; see [OAuth and integrations](https://github.com/jbarcosdev/nanosaas/blob/main/docs/oauth-and-integrations.md)), or `{ integrationId }`, one integration of the organization that everybody shares (an API key of a service account or an OAuth account), in which case the agent sends the id of the user in the header `X-User-Id` so the server knows who asks. Never both. The agent asks the integration for an access token when it opens the connection, not before, and sends it as `Authorization: Bearer <token>` over any `Authorization` header in `headers`. The token is never stored. `headers` keep only what is not a secret, and what is, is [encrypted](#encrypted-headers).
-- **The same in a chat and in an automation.** An automation runs as its owner, so it uses the integration of its owner, exactly as a chat does. There is no token of the session and no service account behind: if the owner did not connect, or the connection was revoked, the server is unavailable for that run, the agent writes a trace with the reason and the run continues without it.
-- **Pinning the tools.** `approveInternalMcp` connects to the server, with its credential (a server with a personal service is read with the integration of the admin, so the admin has to connect first), and pins the manifest it reads: `trust: 'approved'` and `approvedHash`. From then on the agent uses the server only while its tools are the approved ones. If they change, the server is unavailable for everybody, nobody is asked, a trace says so and the error reporter is told, until an administrator approves it again. Changing the address or the credential of a pinned server locks it again (`trust: 'locked'`, also unavailable). A server that was never approved has no trust state and is used as it is.
-- **Turning one off.** The server is checked when the run starts and again, for that person, when the agent opens the connection, which is the first time the model needs it. Disabling it, deleting it or taking the person out of the group stops any connection that was not open yet. A call that is already running finishes. An action that was waiting for the confirmation of the user on a server that is not visible anymore cannot run.
-- The normal functions (`getMcpServerById`, `updateMcpServer`, `deleteMcpServer`, `decideMcpServerTrust`, and the lists) never see them, not even for an admin, and `internal`, `enabled`, `groupIds` and `credential` in the payload of a user are ignored.
-- Deleting is permanent. Internal servers have no owner, so they are not listed to any user.
-- If a server of a user has the same name as an internal one, the one of the user is ignored for that run, so nobody can impersonate an internal server.
-- `headers` and `credential` come back as they are stored. Mask the headers in your controller before sending a record to a client.
-- Run `ensureIndexes` after updating: it adds the unique index of the names of the internal servers.
+An MCP server that belongs to your solution, not to the user, is a [connector](connectors.md): an administrator adds it to a catalog of its own, apart from the servers of the users, and the people who may use it see it in their agent. The user is not asked to approve a connector, and its tools are not marked as written by a third party. A server that is not part of that catalog is given in the run.
 
 ### Trusted MCPs of a run
 
@@ -211,7 +168,7 @@ await agent.run({
 
 - `name` and `url` are required and the name must be unique among the trusted MCPs of the run. `headers` is optional and is sent exactly as it is: building the token is the work of the code that calls `run`. There is no placeholder, no name map of tokens and no token for automations.
 - They are trusted and have no visibility rule: whoever calls `run` decides who gets them. Do not put a token in `options`, which is saved in the chat; nothing of a trusted MCP is saved, so give it again in every run, also when a chat resumes after a confirmation.
-- A trusted MCP replaces a server of the catalog with the same name for that run, headers and address included. A server of the user with the same name is ignored.
+- A trusted MCP replaces a connector with the same name for that run, headers and address included. A server of the user with the same name is ignored.
 - Every value of the headers is masked in the errors that the agent logs.
 - In the runner of the automations, give them with the `run` option, which is asked for every automation and answers the options of that run:
 
@@ -228,7 +185,7 @@ const runner = createAutomationRunner({
 
 ## Encrypted headers
 
-The headers of every MCP server, the ones of the users and the internal ones, are stored encrypted with the data key of `nanosaas` (the master key is `<PREFIX>_ENCRYPTION_KEY_V1`, `OPENLOOPS_ENCRYPTION_KEY_V1` by default). The record keeps them in one encrypted field and the functions return them as the `headers` map, so nothing changes for the code that calls them. A record saved by an earlier version still has its headers in plain text: it is read as it is and it is encrypted the next time the server is saved.
+The headers of every MCP server, the ones of the users and the ones of the connectors, are stored encrypted with the data key of `nanosaas` (the master key is `<PREFIX>_ENCRYPTION_KEY_V1`, `OPENLOOPS_ENCRYPTION_KEY_V1` by default). The record keeps them in one encrypted field and the functions return them as the `headers` map, so nothing changes for the code that calls them. A record saved by an earlier version still has its headers in plain text: it is read as it is and it is encrypted the next time the server is saved.
 
 **Encrypt the existing records once per database when you update**, so no secret stays in plain text. `migrateMcpHeaders` encrypts the headers of every server that still has them in the clear, and it can be run again without changing anything:
 

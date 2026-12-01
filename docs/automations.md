@@ -324,7 +324,7 @@ A new `Agent` is created for every run, so the options are the same but nothing 
 
 ### MCP servers in an automation
 
-An automation runs as its owner, in autonomous mode, and the runner calls `run` by itself. The [internal MCP servers of the catalog](mcp-servers.md#the-catalog) work as in a chat: the agent finds the organization and the groups of the owner, and for a server with a personal service it uses the integration of the owner to get a fresh access token when the server is needed, so an automation never uses the session of the user nor a token that expires in an hour. If the owner did not connect the service, or the connection was revoked, that server is unavailable for the run, which continues without it.
+An automation runs as its owner, in autonomous mode, and the runner calls `run` by itself. The [connectors](connectors.md) work as in a chat: the agent finds the organization and the groups of the owner, and for a server with a personal service it uses the integration of the owner to get a fresh access token when the server is needed, so an automation never uses the session of the user nor a token that expires in an hour. If the owner did not connect the service, or the connection was revoked, that server is unavailable for the run, which continues without it.
 
 To give other servers to the automations, or to name the organization, use the `run` option of the runner, asked for every automation:
 

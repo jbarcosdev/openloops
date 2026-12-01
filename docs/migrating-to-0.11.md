@@ -151,7 +151,7 @@ await ensureOpenloopsIndexes(db)
 
 - The `users` collection is the same one, and the documents are readable as they are. `marketing` and `acquisition` are no longer fields of the package: if you use them, register them with `registerUserExtension` (see the extensions page of `nanosaas`).
 - `nanosaas` knows the roles `admin` and `user`. If your users have another role (`agent`, `guest`), register it before the first use case runs, with `userRoles.register('agent', 'guest')` from `nanosaas/users`, or convert them.
-- `UserRole.ADMIN` is only the operator of the platform. The administrator of an agent is the actor of a delegated token (`verifyDelegatedToken`), and the internal MCP admin functions of `openloops/mcps/admin` accept it as `actor`.
+- `UserRole.ADMIN` is only the operator of the platform. The administrator of an agent is the actor of a delegated token (`verifyDelegatedToken`), and the connector admin functions of `openloops/connectors/admin` accept it as `actor`.
 - `defaultModel` is no longer a field of the user in the package. Call `registerDefaultModelExtension()` once when your process starts, and set it with `setDefaultModel` (it checks that the model exists, and only the user or an operator can set it). It is not writable with `updateUser`. The stored value stays where it was, in `preferences.defaultModel`.
 
 ## 10. Tests

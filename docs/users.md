@@ -22,7 +22,7 @@ const actor = Actor.fromClaims({ userId })
 
 The agent reads the stored profile of the user once per run (`profileOf` of `nanosaas/users`), and uses it for the default model, the language and the time zone. If you already have the profile, hand it over with `actor.withProfile(profile)` and nothing is read. `actor.isAdmin()` tells if the user is an operator of the platform, and only operators can use `Scope.asAdmin`. See [authorization](authorization.md).
 
-The administrator of an agent is not a user of its database: it is the actor of a delegated token (`verifyDelegatedToken` of `nanosaas/authentication`), which the internal MCP admin functions accept as `actor`.
+The administrator of an agent is not a user of its database: it is the actor of a delegated token (`verifyDelegatedToken` of `nanosaas/authentication`), which the connector admin functions of `openloops/connectors/admin` accept as `actor`.
 
 ## Default model
 

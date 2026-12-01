@@ -10,8 +10,13 @@ All notable changes to `openloops` are written here, newest first. The format fo
 - A chat belongs to an organization. A new chat is created in the `organizationId` of the run, or in the active organization of the `actor`, or in the first one of the person, and keeps it: when it goes on, the organization of the chat wins and asking for another one fails. A chat that has none (an old one) gets the one of the next run. The owner cannot change it (`createChat` takes it as a parameter and `updateChat` does not write it), and `setChatOrganization` sets it once on a chat that has none. See [the organization of a chat](docs/chats.md#the-organization-of-a-chat).
 - An automation keeps the organization in which it was created (`createAutomation` takes `organizationId` or uses the active organization of the `actor`) and the runner holds the chat of every run in it, unless the `run` option answers another one. See [the organization of an automation](docs/automations.md#the-organization-of-an-automation).
 
+### Removed
+
+- **Breaking.** The internal MCP servers are gone from the collection `mcp_servers`: `openloops/mcps/admin` (`createInternalMcp`, `updateInternalMcp`, `getInternalMcpById`, `listInternalMcps`, `deleteInternalMcp` and `approveInternalMcp`), the fields `internal`, `enabled`, `groupIds` and `credential` of an MCP server, `McpServer.initializeInternal`, the functions `listVisibleInternalMcps` and `findVisibleInternalMcp` and `resolveMcpHeaders`. The servers of your solution are [connectors](docs/connectors.md) now: create each one again with `createConnector` (the shared integration of `credential: { integrationId }` becomes `auth: 'shared'` with its key in `headers`, and the personal one of `credential: { service }` becomes `auth: 'oauth'` or `'api_key'` with the same `service`), approve it with `approveConnector`, and delete the old documents with `internal: true` from `mcp_servers`. A connection that a person made with an integration of a service is not tied to a connector yet: they connect again, because the integration of a connector carries its `appId`. The unique index of the names of the internal servers is not created anymore, and the old one in your database does no harm.
+
 ### Changed
 
+- The agent reads the catalog of connectors, not the internal servers of `mcp_servers`. A server of the user whose name is the one of a connector or of a trusted MCP is still ignored for that run.
 - `nanosaas` updated to 0.7.0, in the development dependency and in the peer dependency (`^0.7.0`), for the organizations without an owner, the origin of a membership and the `appId` of an integration.
 
 ## 0.15.0
