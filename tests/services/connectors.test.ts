@@ -366,7 +366,7 @@ describe('connectors of the back office', () => {
 
             const source = connectorServices()
 
-            expect(await source.find('slack')).toEqual({ service: 'slack', kind: 'connector', provider: 'slack', ownership: 'user' })
+            expect(await source.find('slack')).toEqual({ service: 'slack', kind: 'connector', provider: 'slack' })
             expect(await source.find('open')).toBeUndefined()
             expect((await source.list()).map(item => item.service).sort()).toEqual(['slack', 'zainar'])
         })

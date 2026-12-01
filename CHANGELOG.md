@@ -2,6 +2,14 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.17.0
+
+### Changed
+
+- The integration of a connector belongs to the person and not to the active organization (`nanosaas` 0.8.0): the same connection works from any organization of the person, or from none. The organization and the groups of the connector only decide who sees it.
+- The service definitions that the connectors give to `nanosaas` no longer carry `ownership`, which `nanosaas` removed (every integration is personal now).
+- `nanosaas` updated to 0.8.0, in the development dependency and in the peer dependency (`^0.8.0`). `sharedWith` is now a list of `{ type, id, permission }`.
+
 ## 0.16.0
 
 ### Added

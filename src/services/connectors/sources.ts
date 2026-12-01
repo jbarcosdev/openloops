@@ -1,11 +1,11 @@
-import { IntegrationOwnership, IntegrationServiceSource, ServiceDefinition } from 'nanosaas/integrations'
+import { IntegrationServiceSource, ServiceDefinition } from 'nanosaas/integrations'
 import { GenericOAuthProvider, OAuthProviderSource } from 'nanosaas/oauth'
 import { ConnectorAuth } from './entities'
 import { ConnectorRepository } from './repositories'
 
 export const CONNECTOR_KIND = 'connector'
 
-const definitionOf = (service: string): ServiceDefinition => ({ service, kind: CONNECTOR_KIND, provider: service, ownership: IntegrationOwnership.USER })
+const definitionOf = (service: string): ServiceDefinition => ({ service, kind: CONNECTOR_KIND, provider: service })
 
 export const connectorServices = (repository = new ConnectorRepository()): IntegrationServiceSource => ({
     async find (service: string) {

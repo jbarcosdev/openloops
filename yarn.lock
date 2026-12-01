@@ -4897,9 +4897,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nanosaas@npm:0.7.0":
-  version: 0.7.0
-  resolution: "nanosaas@npm:0.7.0"
+"nanosaas@npm:0.8.0":
+  version: 0.8.0
+  resolution: "nanosaas@npm:0.8.0"
   dependencies:
     "@types/jsonwebtoken": "npm:^9.0.10"
     bcryptjs: "npm:^3.0.3"
@@ -4907,7 +4907,7 @@ __metadata:
     jsonwebtoken: "npm:^9.0.3"
     mongodb: "npm:^7.8.0"
     pino: "npm:^10.4.0"
-  checksum: 10c0/3eb34568a92e65f56f5174cdb2a032609e9d8ccaf36509fdf90c2f45964ec9711159f49c01d3b704877563b3f3fc11b0f0f25f0107e3c8fb5bacaa09930cd8de
+  checksum: 10c0/3e2873f9eba342ff10c6a79c4520e23d77cd00812247b75acf04c29941a5115c8d34ad1ddfb5f810d15fa93152afb7a9ad9d32f153de40ff73e232eb35f00de7
   languageName: node
   linkType: hard
 
@@ -5128,14 +5128,14 @@ __metadata:
     croner: "npm:^11.0.1"
     dotenv: "npm:^18.0.10"
     jest: "npm:^30.5.2"
-    nanosaas: "npm:0.7.0"
+    nanosaas: "npm:0.8.0"
     ts-jest: "npm:^29.4.15"
     tsc-alias: "npm:^1.9.12"
     tsconfig-paths: "npm:^4.2.0"
     tsup: "npm:^9.0.0"
     typescript: "npm:^6.0.3"
   peerDependencies:
-    nanosaas: ^0.7.0
+    nanosaas: ^0.8.0
   languageName: unknown
   linkType: soft
 
