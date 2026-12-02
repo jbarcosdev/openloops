@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.22.1
+
+### Changed
+
+- Works with nanosaas 0.14.0, the new peer range (`^0.14.0`). It brings the origin of a user and the verifications. Nothing else changes.
+
 ## 0.22.0
 
 ### Changed
