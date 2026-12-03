@@ -172,7 +172,7 @@ describe('Skill.run', () => {
             const result: any = await new Skill({ name: 's', version: '9.9.9', systemInstructions: {} }).run({ ...base, chat, tools: [{ name: 't', description: 'd', parameters: {} }] })
 
             expect(result.reasoning).toBe('r1')
-            expect(result.callInfo).toEqual({ skill: 's', skillVersion: '9.9.9', mode: 'plain_chat', model: 'm1', provider: 'p1', blocks: 2 })
+            expect(result.callInfo).toEqual({ skill: 's', skillVersion: '9.9.9', mode: 'plain_chat', model: 'm1', provider: 'p1', blocks: 2, temperature: 0.7, thinking: 'low' })
             expect(chat.addTrace).toHaveBeenCalledWith({ node: 's', reasoning: expect.stringContaining('2 text blocks; block 1 was used') })
         })
 
@@ -257,7 +257,7 @@ describe('Skill.run', () => {
         const addTrace = jest.fn()
 
         await expect(new Skill({ name: 's', systemInstructions: {} }).run({ ...base, chat: { addTrace } as any })).rejects.toThrow('provider down')
-        expect(addTrace).toHaveBeenCalledWith({ node: 's', reasoning: 'Failed: provider down' })
+        expect(addTrace).toHaveBeenCalledWith({ node: 's', reasoning: 'Failed: provider down', durationMs: expect.any(Number) })
     })
 })
 

@@ -2,6 +2,22 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.27.0
+
+### Added
+
+- Observability. A model call that fails is saved too, with `status`, `error` and `durationMs`. Every LLM call has `status` and `durationMs`, and the ones of a task have `taskId`, `turn` and `iteration`.
+- Every turn of a task saves `answerId`, `startedAt`, `durationMs`, `openloopsVersion`, `temperature`, `thinking`, the notice of the harness (`harness`) and `request`, the references to the prompt and the tool list sent to the model. Every action created by a turn has `answerId`, and every trace has `startedAt` and `durationMs`.
+- New collection `llm_snapshots`: each prompt and tool list of the reasoning cycle is saved once, whatever the number of calls that use it.
+- `rebuildLLMInput` and `snapshotHashesOf` (`openloops/tasks`) rebuild what a turn sent to the model.
+- New indexes on `llm_snapshots` (unique `hash`), `agent_traces` (`answerId`, `createdAt`) and `agent_actions` (`answerId`). Run `ensureIndexes` from `openloops/db` on your database if you need them: nothing creates them on its own. Without them everything works, but listing and reading runs is slower as the data grows.
+
+### Changed
+
+- The AGI loop is 1.12.0.
+- Calls that failed count as calls in the usage reports, with no tokens and no cost.
+- Data saved by earlier versions does not get these fields.
+
 ## 0.26.0
 
 ### Changed

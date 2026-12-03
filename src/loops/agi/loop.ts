@@ -4,6 +4,7 @@ import { fastResponder } from '../shared/skills'
 import { ungroundedIdentifiers, UNGROUNDED_PHRASE } from '@harness/utils/grounding'
 import { reasoningEngine } from './skills/reasoning-engine'
 import { cleanActivity } from '@harness/utils/activity'
+import { OPENLOOPS_VERSION } from '@common/constants/version'
 
 const MAX_TURNS = 20
 const MAX_TOOL_CALLS = 40
@@ -32,7 +33,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.11.0'
+        return '1.12.0'
     }
 
     get author () {
@@ -113,16 +114,21 @@ export class AgiLoop extends AgentLoop {
         const lastCompletedTask = ctx.chat.lastCompletedTask()
         const catalog = await harness.toolCatalog()
 
+        const notice = {
+            budget: { turns_left: MAX_TURNS - task.turnCount, tool_calls_left: MAX_TOOL_CALLS - task.toolCallCount },
+            ...(warning ? { warning } : {}),
+            ...(task.known ? { known: task.known } : {}),
+            ...(task.schemas ? { schemas: task.schemas } : {}),
+            ...(stopReason ? { stop_reason: stopReason } : {}),
+        }
+        const history = task.history(notice)
+        const startedAt = new Date()
+
         const result = await reasoningEngine.run({
             ...ctx.skillParams,
+            callRef: { ...ctx.skillParams.callRef, taskId: task.id, turn: task.nextTurn },
             thinking: ctx.thinkingEffort,
-            history: task.history({
-                budget: { turns_left: MAX_TURNS - task.turnCount, tool_calls_left: MAX_TOOL_CALLS - task.toolCallCount },
-                ...(warning ? { warning } : {}),
-                ...(task.known ? { known: task.known } : {}),
-                ...(task.schemas ? { schemas: task.schemas } : {}),
-                ...(stopReason ? { stop_reason: stopReason } : {}),
-            }),
+            history,
             tools: catalog.tools,
             contextInjection: {
                 ...this.context(ctx),
@@ -131,6 +137,8 @@ export class AgiLoop extends AgentLoop {
                 ...(lastCompletedTask ? { last_completed_task: { goal: lastCompletedTask.goal, summary: lastCompletedTask.summary } } : {}),
             },
         })
+
+        const durationMs = Date.now() - startedAt.getTime()
 
         if (result.opening) task.opening = result.opening
 
@@ -148,7 +156,7 @@ export class AgiLoop extends AgentLoop {
             declaredTools: catalog.tools.map(tool => tool.name),
             invoker: findInvoker(catalog.tools),
             notJson: Boolean(rawText),
-            meta: { ...callInfo, rawResponse: rawText, loopVersion: this.version, executionMode: harness.executionMode, costInUsd: result.costInUsd, blocks: callInfo.blocks > 1 ? callInfo.blocks : undefined },
+            meta: { ...callInfo, rawResponse: rawText, loopVersion: this.version, executionMode: harness.executionMode, costInUsd: result.costInUsd, blocks: callInfo.blocks > 1 ? callInfo.blocks : undefined, answerId: ctx.answerId, startedAt, durationMs, openloopsVersion: OPENLOOPS_VERSION, harness: history.length ? structuredClone(notice) : undefined },
         })
 
         if (stopReason) {

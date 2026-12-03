@@ -12,6 +12,7 @@ export interface AgentTraceEntryProps extends BaseEntityProps {
 	kind?: 'skill' | 'node' | 'agent' | 'guard'
 	iteration?: number
 	durationMs?: number
+	startedAt?: Date | string
 }
 
 export class AgentTraceEntry extends BaseEntity {
@@ -28,6 +29,7 @@ export class AgentTraceEntry extends BaseEntity {
 			props.kind,
 			props.iteration,
 			props.durationMs,
+			props.startedAt ? new Date(props.startedAt) : undefined,
 		)
 	}
 
@@ -43,6 +45,7 @@ export class AgentTraceEntry extends BaseEntity {
 		public kind?: 'skill' | 'node' | 'agent' | 'guard',
 		public iteration?: number,
 		public durationMs?: number,
+		public startedAt?: Date,
 	) {
 		super(props)
 	}
@@ -60,6 +63,7 @@ export class AgentTraceEntry extends BaseEntity {
 			kind: this.kind,
 			iteration: this.iteration,
 			durationMs: this.durationMs,
+			startedAt: this.startedAt,
 		}
 	}
 }

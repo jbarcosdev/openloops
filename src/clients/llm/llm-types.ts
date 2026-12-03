@@ -53,7 +53,14 @@ export type SelectableThinkingEffort = typeof SELECTABLE_THINKING_EFFORTS[number
 
 export const isSelectableThinkingEffort = (value: unknown): value is SelectableThinkingEffort => SELECTABLE_THINKING_EFFORTS.includes(value as SelectableThinkingEffort)
 
+export interface LLMCallRef {
+    taskId?: string
+    turn?: number
+    iteration?: number
+}
+
 export interface LLMChatParams {
+    callRef?: LLMCallRef
     origin: string
     sessionId: string
     answerId: string

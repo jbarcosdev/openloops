@@ -312,4 +312,5 @@ export interface ActionDescriptor {
 	callId?: string
 	turn?: number
 	requestedName?: string
+	answerId?: string
 }

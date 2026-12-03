@@ -1,5 +1,6 @@
 import { Db, IndexDescription } from 'nanosaas/db'
 import { llmCalls } from './llm-calls'
+import { llmSnapshots } from './llm-snapshots'
 import { chats } from './chats'
 import { agentTasks } from './agent-tasks'
 import { agentActions } from './agent-actions'
@@ -15,6 +16,7 @@ import { quotaWindows } from './quota-windows'
 
 export const indexes: Record<string, IndexDescription[]> = {
 	llm_calls: llmCalls,
+	llm_snapshots: llmSnapshots,
 	chats,
 	agent_tasks: agentTasks,
 	agent_actions: agentActions,

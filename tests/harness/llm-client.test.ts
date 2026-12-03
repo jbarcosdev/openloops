@@ -110,6 +110,14 @@ describe('LLMClient.chat', () => {
 
     afterEach(() => timer.mockRestore())
 
+    it('saves a call that fails, with its error, its duration and where it happened', async () => {
+        mockModels.completeSimple.mockRejectedValue(new Error('socket hang up'))
+
+        await expect(new LLMClient().chat({ origin: 'reasoning_engine', sessionId: 's', answerId: 'a', messages: [{ role: 'user', content: 'hi' }], thinking: 'low', callRef: { taskId: 't', turn: 2, iteration: 3 } })).rejects.toThrow('socket hang up')
+
+        expect(createLLMCall).toHaveBeenLastCalledWith(expect.objectContaining({ payload: expect.objectContaining({ status: 'failed', error: 'socket hang up', taskId: 't', turn: 2, iteration: 3, durationMs: expect.any(Number) }) }))
+    })
+
     it('returns the parsed response and records the call', async () => {
         mockModels.complete.mockResolvedValue(reply('{"a":1}'))
         const response = await new LLMClient().chat(params())

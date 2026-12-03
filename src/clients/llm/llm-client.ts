@@ -9,7 +9,8 @@ import { secretManager, ActorLike, Logger } from 'nanosaas/common'
 import { numberSetting } from '@common/utils/number-setting'
 import { extractJSON } from '@common/helpers'
 import { createLLMCall } from '@services/llmcalls'
-import { LLMChatParams, LLMResponse } from './llm-types'
+import { LLMCallStatus } from '@services/llmcalls/entities/llmcall.entity'
+import { LLMCallRef, LLMChatParams, LLMResponse } from './llm-types'
 import { toPiContext, fromPiMessage } from './pi-ai-adapter'
 import { resolveModel, toModelRef } from './model-resolution'
 import { omitsTemperature } from './sampling-rules'
@@ -21,6 +22,7 @@ const MAX_RATE_LIMIT_WAITS = 2
 const DEFAULT_CALL_TIMEOUT_MS = 60000
 const MAX_TIMEOUT_RETRIES = 2
 const HIGH_THINKING_TIMEOUT_FACTOR = 2
+const ERROR_CHARS = 1000
 
 const REQUIRED_TOOL_CHOICE: Record<string, string> = {
     'anthropic-messages': 'any',
@@ -39,6 +41,9 @@ interface RecordedCall {
     sessionId: string
     answerId: string
     actor?: ActorLike
+    callRef?: LLMCallRef
+    provider: string
+    model: string
 }
 
 export class LLMClient {
@@ -62,6 +67,7 @@ export class LLMClient {
             toolChoice,
             temperature = DEFAULT_TEMPERATURE,
             thinking,
+            callRef,
         } = params
 
         const { provider, model: modelName } = this.chooseModel(params)
@@ -88,7 +94,7 @@ export class LLMClient {
         })
 
         const raw = await this.recorded(
-            { origin, sessionId, answerId, actor },
+            { origin, sessionId, answerId, actor, callRef, provider, model: modelName },
             context,
             () => this.withoutRejectedTemperature({ provider, model: modelName, thinking: Boolean(reasoning) }, send),
         )
@@ -170,7 +176,7 @@ export class LLMClient {
     }
 
     private async recorded (call: RecordedCall, context: Context, run: () => Promise<AssistantMessage>): Promise<AssistantMessage> {
-        const { origin, sessionId, answerId, actor } = call
+        const { origin, sessionId, answerId, actor, callRef } = call
 
         this.logger.debug({
             origin,
@@ -181,7 +187,17 @@ export class LLMClient {
             }
         }, '[LLM Service] context')
 
-        const response = await run()
+        const startedAt = Date.now()
+        let response: AssistantMessage
+
+        try {
+            response = await run()
+        } catch (error: any) {
+            await this.recordFailure(call, error, Date.now() - startedAt)
+            throw error
+        }
+
+        const durationMs = Date.now() - startedAt
 
         this.logger.debug({
             origin,
@@ -191,13 +207,14 @@ export class LLMClient {
             }
         }, '[LLM Service] Response')
 
-        await this.postResponse({ origin, sessionId, answerId, actor, response })
+        await this.postResponse({ origin, sessionId, answerId, actor, callRef, response, durationMs })
 
         return response
     }
 
     private async postResponse (params: LLMPostResponseParams): Promise<any>  {
-        const { origin, sessionId, answerId, actor, response } = params ?? {}
+        const { origin, sessionId, answerId, actor, callRef, response, durationMs, error } = params ?? {}
+        const failed = response.stopReason === 'error' || response.stopReason === 'aborted'
 
         await createLLMCall({
             payload: {
@@ -206,9 +223,35 @@ export class LLMClient {
                 answerId,
                 response,
                 costInUsd: response?.usage?.cost?.total,
+                taskId: callRef?.taskId,
+                turn: callRef?.turn,
+                iteration: callRef?.iteration,
+                durationMs,
+                status: failed ? LLMCallStatus.FAILED : LLMCallStatus.COMPLETED,
+                ...(failed ? { error: (error ?? response.errorMessage ?? response.stopReason).slice(0, ERROR_CHARS) } : {}),
             },
             actor
         })
+    }
+
+    private async recordFailure (call: RecordedCall, error: any, durationMs: number): Promise<void> {
+        const message = String(error?.message ?? error)
+        const response = {
+            role: 'assistant',
+            content: [],
+            provider: call.provider,
+            model: call.model,
+            usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+            stopReason: 'error',
+            errorMessage: message.slice(0, ERROR_CHARS),
+            timestamp: Date.now(),
+        } as unknown as AssistantMessage
+
+        try {
+            await this.postResponse({ ...call, response, durationMs, error: message })
+        } catch (failure: any) {
+            this.logger.error({ error: failure?.message ?? failure }, '[LLM Service] The failed call could not be saved')
+        }
     }
 
     private formatContentForLog (records?: any[]): any[] | undefined {
@@ -248,4 +291,7 @@ export interface LLMPostResponseParams {
     answerId: string
     actor?: ActorLike
     response: AssistantMessage
+    callRef?: LLMCallRef
+    durationMs?: number
+    error?: string
 }

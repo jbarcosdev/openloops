@@ -507,6 +507,8 @@ export class Agent {
             let result: GuardResult
             let failed = false
 
+            const startedAt = Date.now()
+
             try {
                 result = await guard.run(context)
             } catch (error: any) {
@@ -522,7 +524,7 @@ export class Agent {
 
             userMessage.excludeFromContext = true
             this.reply(`${reply}\n\nRef: ${guard.ref}`, { source: 'harness', excludeFromContext: true })
-            this.currentChat.addTrace({ node: guard.name, kind: 'guard', reasoning: `${guard.type} guard, Ref ${guard.ref}: ${result.reason ?? 'Blocked'}` })
+            this.currentChat.addTrace({ node: guard.name, kind: 'guard', reasoning: `${guard.type} guard, Ref ${guard.ref}: ${result.reason ?? 'Blocked'}`, durationMs: Date.now() - startedAt })
 
             return false
         }
@@ -780,11 +782,12 @@ export class Agent {
                     node: trace.node,
                     reasoning: trace.reasoning,
                     timestamp: trace.timestamp,
+                    startedAt: new Date(new Date(trace.timestamp ?? Date.now()).getTime() - (trace.durationMs ?? 0)),
                     answerId: this.answerId,
                     messageId: this.userMessageId,
                     kind: trace.kind ?? 'skill',
                     iteration: trace.iteration ?? this.iteration,
-                    durationMs: trace.durationMs,
+                    durationMs: trace.durationMs ?? 0,
                 })),
                 actor: this.actor,
             })
@@ -1433,6 +1436,7 @@ export class Agent {
                 actor: this.actor,
                 requestContext: this.requestContext,
                 chat: this.currentChat,
+                callRef: { iteration: this.iteration, taskId: this.currentChat.activeTask?.id },
             },
             logger: this.logger,
         }

@@ -4,6 +4,7 @@ import { ChatRepository } from '@services/chats/repositories'
 import { AgentTaskRepository, AgentActionRepository } from '@services/tasks/repositories'
 import { WorkspaceItemRepository } from '@services/workspaces/repositories'
 import { AgentTraceRepository } from '@services/traces/repositories'
+import { LLMSnapshotRepository } from '@services/llmcalls/repositories/llm-snapshot.repository'
 
 type Doc = Record<string, any>
 
@@ -179,6 +180,7 @@ export class MemoryDb {
     readonly actions = new MemoryCollection()
     readonly workspace = new MemoryCollection()
     readonly traces = new MemoryCollection()
+    readonly snapshots = new MemoryCollection()
 
     reset (): void {
         this.chats.clear()
@@ -186,6 +188,7 @@ export class MemoryDb {
         this.actions.clear()
         this.workspace.clear()
         this.traces.clear()
+        this.snapshots.clear()
     }
 
     install (): this {
@@ -267,6 +270,12 @@ export class MemoryDb {
             },
             async deleteById (id: string, _scope: any) {
                 return db.workspace.remove(id)
+            },
+        })
+
+        provide(LLMSnapshotRepository, {
+            async saveOnce (snapshot: any) {
+                if (!db.snapshots.find({ hash: snapshot.hash }).length) db.snapshots.insert(snapshot.toJSON())
             },
         })
 

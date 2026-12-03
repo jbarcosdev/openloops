@@ -1,6 +1,7 @@
 import { extractJSON } from '@common/helpers'
 import { LLMClient } from '@clients/llm/llm-client'
-import { LLMMessage, LLMToolDefinition, ThinkingEffort } from '@clients/llm/llm-types'
+import { LLMCallRef, LLMMessage, LLMToolDefinition, ThinkingEffort } from '@clients/llm/llm-types'
+import { LLMRequestRefs, saveRequestSnapshots } from '@services/llmcalls/utils/save-request'
 import { ActorLike, RequestContext, Logger } from 'nanosaas/common'
 import type { Chat } from '@services/chats/entities/chat.entity'
 import { buildRuntimeContext } from './runtime-context'
@@ -51,6 +52,8 @@ export interface SkillRunOptions<TInput = Record<string, any>> {
     mode?: SkillMode
     /** Thinking effort for this call. It replaces the one of the skill. */
     thinking?: ThinkingEffort
+    /** Where the call happens, saved with the LLM call. With a `turn`, the prompt and the tool list are also saved once. */
+    callRef?: LLMCallRef
 }
 
 export interface SkillCallInfo {
@@ -61,6 +64,9 @@ export interface SkillCallInfo {
     provider?: string
     blocks: number
     rawText?: string
+    temperature?: number
+    thinking?: ThinkingEffort
+    request?: LLMRequestRefs
 }
 
 export class Skill<TResponse = Record<string, any>> {
@@ -85,7 +91,8 @@ export class Skill<TResponse = Record<string, any>> {
     }
 
     async run (options: SkillRunOptions): Promise<TResponse & { responseId: string, costInUsd: number, opening?: string, callInfo: SkillCallInfo }> {
-        const { provider, modelName, sessionId, answerId, userMessage, actor, requestContext, contextInjection = {}, input = {}, chat, history = [], chatHistory = [], tools, mode = this.mode, thinking = this.thinking } = options
+        const { provider, modelName, sessionId, answerId, userMessage, actor, requestContext, contextInjection = {}, input = {}, chat, history = [], chatHistory = [], tools, mode = this.mode, thinking = this.thinking, callRef } = options
+        const startedAt = Date.now()
 
         const misplaced = RESERVED_CONTEXT_KEYS.filter(key => key in contextInjection)
         if (misplaced.length) throw new Error(`[SKILL:${this.name}] ${misplaced.join(', ')} must be passed as run options, not inside contextInjection`)
@@ -116,7 +123,10 @@ export class Skill<TResponse = Record<string, any>> {
 
             const call = buildModeCall({ mode, skill: this.name, systemInstructions: this.systemInstructions, systemRole: this.systemRole, conversation, tools })
 
+            const request = callRef?.turn ? await saveRequestSnapshots(call) : undefined
+
             const response = await llmClient.chat({
+                callRef,
                 provider,
                 modelName,
                 sessionId,
@@ -146,16 +156,16 @@ export class Skill<TResponse = Record<string, any>> {
                 responseId: response.responseId ?? '',
                 costInUsd: response.usage.costInUsd,
                 ...(opening ? { opening } : {}),
-                callInfo: { skill: this.name, skillVersion: this.version, mode, model: response.model, provider: response.provider ?? provider, blocks: reading.blocks, ...(rawText ? { rawText } : {}) },
+                callInfo: { skill: this.name, skillVersion: this.version, mode, model: response.model, provider: response.provider ?? provider, blocks: reading.blocks, temperature: this.temperature ?? 0.7, thinking, ...(request ? { request } : {}), ...(rawText ? { rawText } : {}) },
             }
 
             const reasoning = (result as any)?.reasoning
 
-            chat?.addTrace({ node: this.name, reasoning })
+            chat?.addTrace({ node: this.name, reasoning, durationMs: Date.now() - startedAt })
 
             return result
         } catch (error: any) {
-            chat?.addTrace({ node: this.name, reasoning: `Failed: ${error?.message ?? error}` })
+            chat?.addTrace({ node: this.name, reasoning: `Failed: ${error?.message ?? error}`, durationMs: Date.now() - startedAt })
             throw error
         }
     }

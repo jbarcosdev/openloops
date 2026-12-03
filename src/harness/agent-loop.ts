@@ -25,7 +25,7 @@ export interface RunContext {
     answerId: string
     tools: Tool[]
     baseParams: BaseParams
-    skillParams: Pick<SkillRunOptions, 'provider' | 'modelName' | 'sessionId' | 'answerId' | 'userMessage' | 'actor' | 'requestContext' | 'chat'>
+    skillParams: Pick<SkillRunOptions, 'provider' | 'modelName' | 'sessionId' | 'answerId' | 'userMessage' | 'actor' | 'requestContext' | 'chat' | 'callRef'>
     logger: Logger
 }
 

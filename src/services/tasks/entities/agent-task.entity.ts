@@ -1,6 +1,7 @@
 import { ObjectId } from 'nanosaas/db'
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
-import type { LLMMessage } from '@clients/llm/llm-types'
+import type { LLMMessage, ThinkingEffort } from '@clients/llm/llm-types'
+import type { LLMRequestRefs } from '@services/llmcalls/utils/save-request'
 import { AgentAction, ActionDescriptor, truncateForPrompt } from './agent-action.entity'
 
 export enum TaskStatus {
@@ -45,6 +46,14 @@ export interface TurnMeta {
 	costInUsd?: number
 	blocks?: number
 	rawResponse?: string
+	answerId?: string
+	startedAt?: Date
+	durationMs?: number
+	openloopsVersion?: string
+	temperature?: number
+	thinking?: ThinkingEffort
+	request?: LLMRequestRefs
+	harness?: Record<string, any>
 }
 
 export interface TurnRecord extends TurnMeta {
@@ -393,6 +402,7 @@ export class AgentTask extends BaseEntity {
 			callId: descriptor.callId,
 			turn: descriptor.turn,
 			requestedName: descriptor.requestedName,
+			answerId: descriptor.answerId,
 		})
 		this.actions.push(action)
 		return action
@@ -444,6 +454,10 @@ export class AgentTask extends BaseEntity {
 	get pendingQuestion (): string | undefined {
 		const ask = this.actions.find(a => a.name === ASK_USER && a.status === 'pending')
 		return ask ? String(ask.args?.question ?? '') : undefined
+	}
+
+	get nextTurn (): number {
+		return this.turns.reduce((max, t) => Math.max(max, t.turn), 0) + 1
 	}
 
 	get turnCount (): number {
@@ -549,7 +563,7 @@ export class AgentTask extends BaseEntity {
 	}
 
 	addTurn (output: TurnOutput, opts?: { author?: string; declaredTools?: string[]; invoker?: string; meta?: TurnMeta; notJson?: boolean }): AgentAction[] {
-		const turn = this.turns.reduce((max, t) => Math.max(max, t.turn), 0) + 1
+		const turn = this.nextTurn
 
 		this.remember(output.learned)
 
@@ -558,7 +572,7 @@ export class AgentTask extends BaseEntity {
 		const requests = Array.isArray(output.actions) ? output.actions : []
 
 		if (!requests.length) {
-			const action = this.addAction({ name: INVALID_RESPONSE, args: {}, stepId: `${turn}_1`, turn, author: opts?.author })
+			const action = this.addAction({ name: INVALID_RESPONSE, args: {}, stepId: `${turn}_1`, turn, author: opts?.author, answerId: opts?.meta?.answerId })
 			action.markFailed({ message: opts?.notJson ? NOT_JSON_MESSAGE : 'Your response had no actions. Return at least one action; to finish the task use the respond tool with your final answer.', retryable: false })
 			return [action]
 		}
@@ -572,7 +586,7 @@ export class AgentTask extends BaseEntity {
 			const name = hidden ? opts!.invoker : resolved ?? written
 			const args = hidden ? { name: hiddenName, arguments: given } : given
 
-			const action = this.addAction({ name: name ?? INVALID_ACTION, args, stepId: `${turn}_${position + 1}`, turn, author: opts?.author, requestedName: resolved || hidden ? written : undefined })
+			const action = this.addAction({ name: name ?? INVALID_ACTION, args, stepId: `${turn}_${position + 1}`, turn, author: opts?.author, requestedName: resolved || hidden ? written : undefined, answerId: opts?.meta?.answerId })
 
 			const invalid = !name ? 'Each action needs a "tool" name'
 				: badArguments ? badArguments
