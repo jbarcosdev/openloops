@@ -1,5 +1,6 @@
 import { getDatabaseName, ShareType } from 'nanosaas/common'
 import { MongoRepository, QueryOptions, Scope } from 'nanosaas/db'
+import { connectorKey } from '../connector-key'
 import { Connector, ConnectorAuth, ConnectorProps } from '../entities'
 
 export interface ConnectorVisibility {
@@ -55,8 +56,11 @@ export class ConnectorRepository {
 		return reveal(await this._.findOne({ scope, where: { _id: this._.parseId(id) } }))
 	}
 
-	public async findByName (name: string, scope: Scope): Promise<ConnectorProps | null> {
-		return reveal(await this._.findOne({ scope, where: { name } }))
+	public async findByName (name: string, scope: Scope, exceptId?: string): Promise<ConnectorProps | null> {
+		const items = await this._.findAll({ scope, where: {} as any, select: { _id: 1, name: 1 } as any })
+		const key = connectorKey(name)
+
+		return items.find(item => String(item._id) !== exceptId && connectorKey(item.name!) === key) ?? null
 	}
 
 	public async findPage (scope: Scope, options: QueryOptions, organizationId?: string): Promise<{ items: ConnectorProps[], hasMore: boolean }> {

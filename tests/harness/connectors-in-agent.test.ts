@@ -210,6 +210,19 @@ describe('connectors in the agent', () => {
             expect(JSON.stringify([env.db.chats.all(), env.tasks(), env.actions(), env.traces()])).not.toContain('session-of-ana')
         })
 
+        it('matches the session with the connector whatever the case, spaces or signs of its name', async () => {
+            fakeMcp.setInternal([{ name: 'Casa Alba' }])
+            fakeMcp.stored = [{ name: 'Casa Alba', url: 'http://fake/casa', auth: 'user_session' }]
+            env.llm.script({ actions: [list('casa_alba')] }, say('ok'))
+            await env.send(env.agent(), 'hola', undefined, undefined, { connectorTokens: { casaalba: 'session-of-ana' } })
+
+            expect(fakeMcp.connectHeaders['Casa Alba']).toEqual({ Authorization: 'Bearer session-of-ana' })
+        })
+
+        it('refuses two sessions for the same connector', async () => {
+            expect((await env.send(env.agent(), 'hola', undefined, undefined, { connectorTokens: { 'Casa Alba': 'a', 'casa-alba': 'b' } })).error).toContain('more than once')
+        })
+
         it('gives the context of the application to the model', async () => {
             env.llm.script(say('ok'))
             await env.send(env.agent(), 'hola', undefined, undefined, { appContext: '  Workspace Casa Alba  ' })

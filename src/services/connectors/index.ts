@@ -1,3 +1,4 @@
+export * from './connector-key'
 export * from './entities'
 export * from './repositories'
 export * from './credentials'

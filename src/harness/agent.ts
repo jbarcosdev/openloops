@@ -29,6 +29,7 @@ import { createBlockInputOversize } from '@guardrails/input/create-block-input-o
 import { listAllMcpServersByUser, verifyMcpServerConnection, decideMcpServerTrust } from '@services/mcp-servers'
 import { findVisibleConnector, listVisibleConnectors, ConnectorVisibility, StoredConnector } from '@services/connectors/visible'
 import { connectorVisibility } from '@services/connectors/person'
+import { connectorKey } from '@services/connectors/connector-key'
 import { ConnectorCredentialError, ConnectorCredentialFailure, resolveConnectorHeaders } from '@services/connectors/credentials'
 import { rankToolsByKeywords, WeightedKeyword, ScoredTool } from './utils/rank-tools-by-keywords'
 import { AgentIdentity, AgentLoop, AgentLoopNode, AgentProductInfo, Harness, RunContext } from './agent-loop'
@@ -137,10 +138,13 @@ const validateTrustedMcps = (mcps: TrustedMcp[] = []): TrustedMcp[] => {
     return mcps
 }
 
-const validateConnectorTokens = (tokens: Record<string, string> = {}): Record<string, string> => {
+const validateConnectorTokens = (tokens: Record<string, string> = {}): Map<string, string> => {
     if (typeof tokens !== 'object' || Array.isArray(tokens) || Object.values(tokens).some(token => typeof token !== 'string')) throw new Error('[AGENT] connectorTokens must be an object of texts')
 
-    return tokens
+    const entries = Object.entries(tokens).map(([name, token]) => [connectorKey(name), token] as const)
+    if (new Set(entries.map(([key]) => key)).size !== entries.length) throw new Error('[AGENT] connectorTokens names the same connector more than once')
+
+    return new Map(entries)
 }
 
 const cleanAppContext = (context?: string): string | undefined => {
@@ -165,7 +169,7 @@ export class Agent {
     private thinkingEffort?: SelectableThinkingEffort
     private _tools: Tool[]
     private trustedMcps: TrustedMcp[] = []
-    private connectorTokens: Record<string, string> = {}
+    private connectorTokens: Map<string, string> = new Map()
     private appContext?: string
     private organizationId?: string
     private organizationLookup?: Promise<string | undefined>
@@ -883,7 +887,7 @@ export class Agent {
             if (!current) return unavailable(`Tool source unavailable: ${entry.name} (it is no longer available to this user)`)
 
             entry.connector = current
-            entry.server = McpServer.fromJSON({ name: current.name, url: current.url, type: 'http', headers: await resolveConnectorHeaders(current, this.actor!, this.connectorTokens[current.name]) })
+            entry.server = McpServer.fromJSON({ name: current.name, url: current.url, type: 'http', headers: await resolveConnectorHeaders(current, this.actor!, this.connectorTokens.get(connectorKey(current.name))) })
 
             return true
         } catch (error: any) {

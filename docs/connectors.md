@@ -67,7 +67,7 @@ await agent.run({
 })
 ```
 
-- `connectorTokens` is keyed by the name of the connector, so a token only reaches the server it belongs to. It is sent as `Authorization: Bearer <token>`, masked in the errors that are logged and never saved: give it in every run, also when a chat resumes after a confirmation.
+- `connectorTokens` is keyed by the name of the connector, so a token only reaches the server it belongs to. Names are compared without case, accents, spaces or signs (`flow-desk`, `Flow Desk` and `flowdesk` are the same connector), so two connectors cannot differ only in that. It is sent as `Authorization: Bearer <token>`, masked in the errors that are logged and never saved: give it in every run, also when a chat resumes after a confirmation.
 - Without a token for it, as in an automation, the connector is unavailable for that run, the agent writes a trace and the run continues.
 - `appContext` is optional (up to 4000 characters) and is not tied to connectors. The agent reads it as data to understand what the person refers to. It is kept with the task, so never put secrets in it. Your server still decides what the token can do: the context is not a permission.
 

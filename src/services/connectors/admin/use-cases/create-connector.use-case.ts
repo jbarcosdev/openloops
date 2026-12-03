@@ -25,9 +25,9 @@ export class CreateConnectorUseCase extends BaseUseCase<Params, Output> {
 
         if (await leavesConnectorOpen(clean)) this.throwHttpError({ statusCode: 400, errorMessage: NEEDS_RECIPIENTS })
 
-        if (await this.connectorRepository.findByName(clean.name!, scope)) {
-            this.throwHttpError({ statusCode: 409, errorMessage: `There is already a connector named "${clean.name}"` })
-        }
+        const taken = await this.connectorRepository.findByName(clean.name!, scope)
+
+        if (taken) this.throwHttpError({ statusCode: 409, errorMessage: `There is already a connector named "${taken.name}"` })
 
         const connector = Connector.fromJSON(clean)
 

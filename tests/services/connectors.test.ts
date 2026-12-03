@@ -91,6 +91,13 @@ describe('connectors of the back office', () => {
             await expect(create()).rejects.toMatchObject({ statusCode: 409 })
         })
 
+        it('refuses a name that only differs in case, spaces or signs', async () => {
+            const created = await create()
+
+            await expect(create({ name: 'C R-M', url: 'http://fake/other' })).rejects.toMatchObject({ statusCode: 409 })
+            await expect(update(String(created._id), { name: 'CRM' })).resolves.toMatchObject({ name: 'CRM' })
+        })
+
         it('updates, disables, renames and detects a stale version', async () => {
             const created = await create()
             const id = String(created._id)

@@ -34,9 +34,9 @@ export class UpdateConnectorUseCase extends BaseUseCase<Params, Output> {
 
         if (await leavesConnectorOpen(clean)) this.throwHttpError({ statusCode: 400, errorMessage: NEEDS_RECIPIENTS })
 
-        if (clean.name !== existing.name && await this.connectorRepository.findByName(clean.name!, scope)) {
-            this.throwHttpError({ statusCode: 409, errorMessage: `There is already a connector named "${clean.name}"` })
-        }
+        const taken = clean.name !== existing.name ? await this.connectorRepository.findByName(clean.name!, scope, id) : null
+
+        if (taken) this.throwHttpError({ statusCode: 409, errorMessage: `There is already a connector named "${taken.name}"` })
 
         const connector = Connector.fromJSON({ ...clean, _id: id, trust: existing.trust, approvedHash: existing.approvedHash, history: existing.history, status: existing.status, lastError: existing.lastError })
 
