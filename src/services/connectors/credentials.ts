@@ -7,7 +7,11 @@ const USER_ID_HEADER = 'X-User-Id'
 const NOT_FOUND = 404
 const REVOKED = 409
 
-export type ConnectorCredentialFailure = 'needs_connection' | 'revoked'
+export enum ConnectorCredentialFailure {
+    NEEDS_CONNECTION = 'needs_connection',
+    NEEDS_SESSION = 'needs_session',
+    REVOKED = 'revoked',
+}
 
 export class ConnectorCredentialError extends Error {
     constructor (readonly failure: ConnectorCredentialFailure) {
@@ -28,14 +32,16 @@ const accessToken = async (connector: ConnectorCredential, actor: ActorLike): Pr
     try {
         return (await getIntegrationAccessToken({ actor, service: connector.service, appId: connector.id })).accessToken
     } catch (error: any) {
-        if (error?.statusCode === NOT_FOUND) throw new ConnectorCredentialError('needs_connection')
-        if (error?.statusCode === REVOKED) throw new ConnectorCredentialError('revoked')
+        if (error?.statusCode === NOT_FOUND) throw new ConnectorCredentialError(ConnectorCredentialFailure.NEEDS_CONNECTION)
+        if (error?.statusCode === REVOKED) throw new ConnectorCredentialError(ConnectorCredentialFailure.REVOKED)
 
         throw error
     }
 }
 
-export async function resolveConnectorHeaders (connector: ConnectorCredential, actor: ActorLike): Promise<Record<string, string>> {
+const bearer = (headers: Record<string, string>, token: string): Record<string, string> => ({ ...withoutHeader(headers, AUTHORIZATION), [AUTHORIZATION]: `Bearer ${token}` })
+
+export async function resolveConnectorHeaders (connector: ConnectorCredential, actor: ActorLike, sessionToken?: string): Promise<Record<string, string>> {
     const headers = { ...connector.headers }
 
     switch (connector.auth ?? ConnectorAuth.NONE) {
@@ -43,7 +49,11 @@ export async function resolveConnectorHeaders (connector: ConnectorCredential, a
             return { ...withoutHeader(headers, USER_ID_HEADER), [USER_ID_HEADER]: String(actor.userId) }
         case ConnectorAuth.API_KEY:
         case ConnectorAuth.OAUTH:
-            return { ...withoutHeader(headers, AUTHORIZATION), [AUTHORIZATION]: `Bearer ${await accessToken(connector, actor)}` }
+            return bearer(headers, await accessToken(connector, actor))
+        case ConnectorAuth.USER_SESSION:
+            if (!sessionToken) throw new ConnectorCredentialError(ConnectorCredentialFailure.NEEDS_SESSION)
+
+            return bearer(headers, sessionToken)
         default:
             return headers
     }

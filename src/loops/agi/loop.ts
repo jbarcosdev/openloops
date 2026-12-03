@@ -32,7 +32,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.10.0'
+        return '1.11.0'
     }
 
     get author () {
@@ -50,6 +50,7 @@ export class AgiLoop extends AgentLoop {
         return {
             ...(agentIdentity && Object.keys(agentIdentity)?.length ? { agentIdentity } : {}),
             ...(productInfo && Object.keys(productInfo)?.length ? { productInfo } : {}),
+            ...(ctx.appContext ? { app_context: ctx.appContext } : {}),
         }
     }
 

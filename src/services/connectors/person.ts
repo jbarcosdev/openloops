@@ -3,7 +3,7 @@ import { listGroupsOfUser } from 'nanosaas/groups'
 import { CredentialStatus, CredentialType, createIntegration, deleteIntegration, listIntegrations, updateIntegration } from 'nanosaas/integrations'
 import { OAuthPurpose, startAuthorization } from 'nanosaas/oauth'
 import { McpServer } from '@services/mcp-servers/entities'
-import { ConnectorCredentialError, resolveConnectorHeaders } from './credentials'
+import { ConnectorCredentialError, ConnectorCredentialFailure, resolveConnectorHeaders } from './credentials'
 import { ConnectorAuth } from './entities'
 import { ConnectorVisibility } from './repositories'
 import { findVisibleConnector, listVisibleConnectors, StoredConnector } from './visible'
@@ -17,6 +17,7 @@ export enum ConnectorStatus {
 
 export enum ConnectorTestFailure {
     NEEDS_CONNECTION = 'needs_connection',
+    NEEDS_SESSION = 'needs_session',
     REVOKED = 'revoked',
     UNREACHABLE = 'unreachable',
 }
@@ -115,16 +116,22 @@ export async function disconnectConnector (params: PersonParams & { connectorId:
     await deleteIntegration({ actor: params.actor, id: String(connection._id) })
 }
 
-export async function testConnector (params: PersonParams & { connectorId: string }): Promise<ConnectorTest> {
+const TEST_FAILURES: Record<ConnectorCredentialFailure, ConnectorTestFailure> = {
+    [ConnectorCredentialFailure.NEEDS_CONNECTION]: ConnectorTestFailure.NEEDS_CONNECTION,
+    [ConnectorCredentialFailure.NEEDS_SESSION]: ConnectorTestFailure.NEEDS_SESSION,
+    [ConnectorCredentialFailure.REVOKED]: ConnectorTestFailure.REVOKED,
+}
+
+export async function testConnector (params: PersonParams & { connectorId: string, sessionToken?: string }): Promise<ConnectorTest> {
     const connector = await visibleOrFail(params, params.connectorId)
     let headers: Record<string, string>
 
     try {
-        headers = await resolveConnectorHeaders(connector, params.actor)
+        headers = await resolveConnectorHeaders(connector, params.actor, params.sessionToken)
     } catch (error) {
         if (!(error instanceof ConnectorCredentialError)) throw error
 
-        return { ok: false, tools: [], failure: error.failure === 'revoked' ? ConnectorTestFailure.REVOKED : ConnectorTestFailure.NEEDS_CONNECTION }
+        return { ok: false, tools: [], failure: TEST_FAILURES[error.failure] }
     }
 
     const server = McpServer.fromJSON({ name: connector.name, url: connector.url, type: 'http', headers })

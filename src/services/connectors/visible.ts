@@ -21,7 +21,7 @@ const toStored = (item: ConnectorProps): StoredConnector[] => item.name && item.
     ...(item.headers ? { headers: item.headers } : {}),
     auth: item.auth ?? ConnectorAuth.NONE,
     ...(item.service ? { service: item.service } : {}),
-    ...(item.trust ? { trust: item.trust, approvedHash: item.approvedHash ?? null } : {}),
+    ...(item.trust && item.auth !== ConnectorAuth.USER_SESSION ? { trust: item.trust, approvedHash: item.approvedHash ?? null } : {}),
 }] : []
 
 export async function listVisibleConnectors (visibility: ConnectorVisibility): Promise<StoredConnector[]> {

@@ -1,6 +1,6 @@
 import { BaseUseCase } from 'nanosaas/common'
 import { Scope } from 'nanosaas/db'
-import { Connector, ConnectorProps } from '../../entities'
+import { Connector, ConnectorAuth, ConnectorProps } from '../../entities'
 import { ConnectorRepository } from '../../repositories'
 import { ConnectorCredentialError, resolveConnectorHeaders } from '../../credentials'
 import { AdminParams } from '../admin-params'
@@ -23,6 +23,8 @@ export class ApproveConnectorUseCase extends BaseUseCase<Params, Output> {
         const existing = await this.connectorRepository.findById(id, scope)
 
         if (!existing) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
+
+        if (existing.auth === ConnectorAuth.USER_SESSION) this.throwHttpError({ statusCode: 400, errorMessage: 'A connector that uses the session of the user follows the tools of its server and cannot be approved' })
 
         const connector = Connector.fromJSON({ ...existing, _id: id })
         const manifest = await this.read(connector, actor)

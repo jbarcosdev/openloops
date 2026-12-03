@@ -29,7 +29,7 @@ import { createBlockInputOversize } from '@guardrails/input/create-block-input-o
 import { listAllMcpServersByUser, verifyMcpServerConnection, decideMcpServerTrust } from '@services/mcp-servers'
 import { findVisibleConnector, listVisibleConnectors, ConnectorVisibility, StoredConnector } from '@services/connectors/visible'
 import { connectorVisibility } from '@services/connectors/person'
-import { ConnectorCredentialError, resolveConnectorHeaders } from '@services/connectors/credentials'
+import { ConnectorCredentialError, ConnectorCredentialFailure, resolveConnectorHeaders } from '@services/connectors/credentials'
 import { rankToolsByKeywords, WeightedKeyword, ScoredTool } from './utils/rank-tools-by-keywords'
 import { AgentIdentity, AgentLoop, AgentLoopNode, AgentProductInfo, Harness, RunContext } from './agent-loop'
 import { AgentStatus, ActivityListener } from './agent-state'
@@ -49,6 +49,13 @@ const MAX_AUTOMATIC_ANSWERS = 3
 const ORGANIZATION_UNRESOLVED = 'The organization of the run could not be resolved, only the tool sources without organization are available'
 const AUTOMATIC_ANSWER_RESULTS = 5
 const AUTOMATIC_ANSWER_RESULT_CHARS = 1500
+const MAX_APP_CONTEXT_CHARS = 4000
+const BEARER_PREFIX = /^Bearer /
+const CREDENTIAL_REASONS: Record<ConnectorCredentialFailure, string> = {
+    [ConnectorCredentialFailure.NEEDS_CONNECTION]: 'the user has not connected it',
+    [ConnectorCredentialFailure.NEEDS_SESSION]: 'the run has no session of the user',
+    [ConnectorCredentialFailure.REVOKED]: 'the connection of the user was revoked',
+}
 
 type McpAccess = 'blocked' | 'not_connected' | 'unavailable' | 'ready' | 'first_use' | 'changed'
 
@@ -61,6 +68,8 @@ export interface TrustedMcp {
 export interface McpRunOptions {
     trustedMcps?: TrustedMcp[]
     organizationId?: string
+    connectorTokens?: Record<string, string>
+    appContext?: string
 }
 
 interface McpEntry {
@@ -128,6 +137,19 @@ const validateTrustedMcps = (mcps: TrustedMcp[] = []): TrustedMcp[] => {
     return mcps
 }
 
+const validateConnectorTokens = (tokens: Record<string, string> = {}): Record<string, string> => {
+    if (typeof tokens !== 'object' || Array.isArray(tokens) || Object.values(tokens).some(token => typeof token !== 'string')) throw new Error('[AGENT] connectorTokens must be an object of texts')
+
+    return tokens
+}
+
+const cleanAppContext = (context?: string): string | undefined => {
+    if (context === undefined) return undefined
+    if (typeof context !== 'string' || context.length > MAX_APP_CONTEXT_CHARS) throw new Error(`[AGENT] appContext must be a text of up to ${MAX_APP_CONTEXT_CHARS} characters`)
+
+    return context.trim() || undefined
+}
+
 export class Agent {
     private readonly logger = new Logger()
 
@@ -143,6 +165,8 @@ export class Agent {
     private thinkingEffort?: SelectableThinkingEffort
     private _tools: Tool[]
     private trustedMcps: TrustedMcp[] = []
+    private connectorTokens: Record<string, string> = {}
+    private appContext?: string
     private organizationId?: string
     private organizationLookup?: Promise<string | undefined>
     private organizationFailed = false
@@ -246,7 +270,7 @@ export class Agent {
 
     async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; usageLimit?: UsageLimit } & McpRunOptions): Promise<AgentRunResult> {
         try {
-            const { input, options, actor, requestContext, trustedMcps, organizationId, usageLimit } = props || {}
+            const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit } = props || {}
             const { chatId, message } = input || {}
 
             this.logger.debug(input, '[AGENT] Agent started')
@@ -274,6 +298,8 @@ export class Agent {
             this.currentMessage = message
             this.chatOptions = options
             this.trustedMcps = validateTrustedMcps(trustedMcps)
+            this.connectorTokens = validateConnectorTokens(connectorTokens)
+            this.appContext = cleanAppContext(appContext)
             this.organizationId = organizationId
             this.organizationLookup = undefined
             this.organizationFailed = false
@@ -857,11 +883,11 @@ export class Agent {
             if (!current) return unavailable(`Tool source unavailable: ${entry.name} (it is no longer available to this user)`)
 
             entry.connector = current
-            entry.server = McpServer.fromJSON({ name: current.name, url: current.url, type: 'http', headers: await resolveConnectorHeaders(current, this.actor!) })
+            entry.server = McpServer.fromJSON({ name: current.name, url: current.url, type: 'http', headers: await resolveConnectorHeaders(current, this.actor!, this.connectorTokens[current.name]) })
 
             return true
         } catch (error: any) {
-            if (error instanceof ConnectorCredentialError) return unavailable(`Tool source unavailable: ${entry.name} (${error.failure === 'revoked' ? 'the connection of the user was revoked' : 'the user has not connected it'})`)
+            if (error instanceof ConnectorCredentialError) return unavailable(`Tool source unavailable: ${entry.name} (${CREDENTIAL_REASONS[error.failure]})`)
 
             this.logger.error({ error: this.mask(error, entry), mcpServer: entry.name }, '[AGENT] Failed to prepare the connector')
 
@@ -882,7 +908,8 @@ export class Agent {
 
     private mask (error: unknown, entry?: McpEntry): string {
         let text = error instanceof Error ? error.message : String(error)
-        for (const secret of Object.values(entry?.server.headers ?? {})) if (secret) text = text.split(secret).join('***')
+        const secrets = Object.values(entry?.server.headers ?? {}).flatMap(value => [value, value.replace(BEARER_PREFIX, '')])
+        for (const secret of secrets) if (secret) text = text.split(secret).join('***')
         return text
     }
 
@@ -1334,6 +1361,7 @@ export class Agent {
         return {
             identity: this._identity,
             productInfo: this._productInfo,
+            appContext: this.appContext,
             task: this.currentChat.activeTask,
             chat: this.currentChat,
             chatOptions: this.chatOptions,

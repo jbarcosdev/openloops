@@ -26,7 +26,7 @@ export interface FakeStoredMcp {
     name: string
     url: string
     headers?: Record<string, string>
-    auth?: 'none' | 'shared' | 'api_key' | 'oauth'
+    auth?: 'none' | 'shared' | 'api_key' | 'oauth' | 'user_session'
     service?: string
     trust?: 'locked' | 'approved' | 'blocked'
     approvedHash?: string | null

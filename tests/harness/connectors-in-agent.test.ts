@@ -194,6 +194,35 @@ describe('connectors in the agent', () => {
             expect(fakeMcp.connectAttempts).toEqual({})
         })
 
+        it('sends the session of the user that the run brings, only to the connector it is for', async () => {
+            fakeMcp.setInternal([{ name: 'flowdesk' }, { name: 'ledger' }])
+            fakeMcp.stored = [
+                { name: 'flowdesk', url: 'http://fake/flowdesk', auth: 'user_session', headers: { 'X-App': 'sofi' } },
+                { name: 'ledger', url: 'http://fake/ledger', auth: 'user_session' },
+            ]
+            env.llm.script({ actions: [list('flowdesk'), list('ledger')] }, say('ok'))
+            await env.send(env.agent(), 'hola', undefined, undefined, { connectorTokens: { flowdesk: 'session-of-ana' } })
+
+            expect(fakeMcp.connectHeaders.flowdesk).toEqual({ 'X-App': 'sofi', Authorization: 'Bearer session-of-ana' })
+            expect(fakeMcp.connectAttempts.ledger).toBeUndefined()
+            expect(env.traces().some(trace => String(trace.reasoning).includes('ledger (the run has no session of the user)'))).toBe(true)
+            expect(fakeNano.lookups.tokens).toEqual([])
+            expect(JSON.stringify([env.db.chats.all(), env.tasks(), env.actions(), env.traces()])).not.toContain('session-of-ana')
+        })
+
+        it('gives the context of the application to the model', async () => {
+            env.llm.script(say('ok'))
+            await env.send(env.agent(), 'hola', undefined, undefined, { appContext: '  Workspace Casa Alba  ' })
+
+            expect(env.llm.opening(0).CONTEXT.app_context).toBe('Workspace Casa Alba')
+            expect(env.fast.contexts[0].app_context).toBe('Workspace Casa Alba')
+        })
+
+        it('refuses a context that is too long and tokens that are not texts', async () => {
+            expect((await env.send(env.agent(), 'hola', undefined, undefined, { appContext: 'a'.repeat(4001) })).error).toContain('appContext')
+            expect((await env.send(env.agent(), 'hola', undefined, undefined, { connectorTokens: { flowdesk: 1 } as any })).error).toContain('connectorTokens')
+        })
+
         it('never verifies, never stores and never asks for approval when it is not pinned', async () => {
             fakeMcp.setInternal([{ name: 'crm' }])
             fakeMcp.stored = [{ name: 'crm', url: 'http://fake/crm' }]

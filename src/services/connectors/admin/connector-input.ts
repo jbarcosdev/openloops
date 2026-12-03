@@ -128,7 +128,9 @@ const endpointOf = (connector: ConnectorProps) => JSON.stringify([connector.url,
 export const changesEndpoint = (next: ConnectorProps, current: ConnectorProps): boolean => endpointOf(next) !== endpointOf(current)
 
 export function presentConnector (connector: ConnectorProps | Connector): ConnectorProps {
-    const { headers, oauth, ...rest } = connector instanceof Connector ? connector.toJSON() : connector
+    const { headers, oauth, ...props } = connector instanceof Connector ? connector.toJSON() : connector
+    const { trust, approvedHash, ...unpinned } = props
+    const rest = props.auth === ConnectorAuth.USER_SESSION ? unpinned : props
 
     return {
         ...rest,

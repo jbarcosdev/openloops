@@ -2,6 +2,19 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.23.0
+
+### Added
+
+- A connector can authenticate with the session that the person already has in your product: `auth: 'user_session'` (`ConnectorAuth.USER_SESSION`). Nobody connects it. Give the token in every run with `connectorTokens: { [connector name]: token }`; it is sent as `Authorization: Bearer <token>` and never saved. Without it, as in an automation, the connector is unavailable for that run. It can be left open also when the tenant has organizations, and it follows the tools of its server instead of being approved. `testConnector` takes a `sessionToken` and answers `needs_session` without it. See [connectors](docs/connectors.md#how-it-authenticates).
+- `run` takes `appContext`, a text of up to 4000 characters in which your application says where the person is (the workspace or the screen they have open). The agent reads it as data.
+
+### Changed
+
+- Works with nanosaas 0.15.0, the new peer range (`^0.15.0`), which brings the users that live in another system.
+- `ConnectorCredentialFailure` is an enum.
+- AGI loop 1.11.0 (reasoning engine 2.5.7) reads `appContext`.
+
 ## 0.22.1
 
 ### Changed

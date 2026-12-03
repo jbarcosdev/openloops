@@ -73,7 +73,7 @@ Omit `chatId` to start a brand-new chat. Pass an existing `chatId` to continue a
 
 `requestContext` is optional. It carries device, location and locale, which skills use to answer in the right time zone and language.
 
-`trustedMcps` is optional. It gives the [MCP servers of this run](mcp-servers.md#trusted-mcps-of-a-run), already built with their headers, that the agent trusts without asking. They are never saved, so give them again in every run. `organizationId` is optional too: it is the organization in which the chat is held, and the one whose [connectors](connectors.md) the person may use. A new chat is created in it and keeps it for good (see [the organization of a chat](chats.md#the-organization-of-a-chat)); without it the agent uses the active organization of the `actor` and, failing that, the first organization of the person. The groups of the person in it decide which servers they see.
+`trustedMcps` is optional. It gives the [MCP servers of this run](mcp-servers.md#trusted-mcps-of-a-run), already built with their headers, that the agent trusts without asking. They are never saved, so give them again in every run. `connectorTokens` and `appContext` give the [session of the user](connectors.md#the-session-of-the-user) in your product and where they are in it. `organizationId` is optional too: it is the organization in which the chat is held, and the one whose [connectors](connectors.md) the person may use. A new chat is created in it and keeps it for good (see [the organization of a chat](chats.md#the-organization-of-a-chat)); without it the agent uses the active organization of the `actor` and, failing that, the first organization of the person. The groups of the person in it decide which servers they see.
 
 ## Usage limit
 

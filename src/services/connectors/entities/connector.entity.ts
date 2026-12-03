@@ -6,6 +6,7 @@ export enum ConnectorAuth {
     SHARED = 'shared',
     API_KEY = 'api_key',
     OAUTH = 'oauth',
+    USER_SESSION = 'user_session',
 }
 
 export interface ConnectorOAuth {

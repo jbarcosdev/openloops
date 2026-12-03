@@ -14,6 +14,7 @@ import { ToolPipelineRunOptions } from './tool-pipeline'
 export interface RunContext {
     identity?: AgentIdentity
     productInfo?: AgentProductInfo
+    appContext?: string
     task?: AgentTask
     chat: Chat
     chatOptions?: ChatSettingsProps

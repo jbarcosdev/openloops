@@ -438,6 +438,30 @@ describe('connectors of the back office', () => {
             expect(await connectorProviders().find('zainar', String(created._id))).toBeUndefined()
         })
     })
+
+    describe('with the session of the user', () => {
+        const session = { name: 'flowdesk', url: 'http://fake/flowdesk', auth: ConnectorAuth.USER_SESSION }
+
+        it('needs no service and can be left open when the tenant has organizations', async () => {
+            jest.mocked(listManagedOrganizations).mockResolvedValue([{} as any])
+
+            await expect(create(session)).resolves.toMatchObject({ auth: ConnectorAuth.USER_SESSION })
+            jest.mocked(listManagedOrganizations).mockResolvedValue([])
+        })
+
+        it('is not approved and is never read as pinned', async () => {
+            const created = await create(session)
+            collection().docs[0].trust = 'locked'
+
+            await expect(new ApproveConnectorUseCase().execute({ id: String(created._id), actor: admin })).rejects.toMatchObject({ statusCode: 400 })
+            expect((await findVisibleConnector(String(created._id), { userId: regular.userId }))?.trust).toBeUndefined()
+        })
+
+        it('sends the token of the session and fails without it', async () => {
+            await expect(resolveConnectorHeaders({ auth: ConnectorAuth.USER_SESSION, headers: { authorization: 'Bearer old' } }, regular, 'token-1')).resolves.toEqual({ Authorization: 'Bearer token-1' })
+            await expect(resolveConnectorHeaders({ auth: ConnectorAuth.USER_SESSION }, regular)).rejects.toMatchObject({ failure: 'needs_session' })
+        })
+    })
 })
 
 class ConnectorRepositoryProbe {
