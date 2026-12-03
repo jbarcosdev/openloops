@@ -1,0 +1,6 @@
+export * from './module'
+export * from './entities'
+export * from './repositories'
+export { ExchangeRateError, EXCHANGE_RATE_UNAVAILABLE } from './exchange-rate-error'
+export { BASE_CURRENCY, EXCHANGE_RATE_MAX_AGE_MS } from './use-cases/get-exchange-rate.use-case'
+export type { RateProvider } from './providers'

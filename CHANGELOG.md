@@ -2,6 +2,19 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.25.0
+
+### Added
+
+- Spending limits stored in the database, in any currency: per person (everyone, plan, group or user) and shared (tenant, group or organization), renewed every some hours, day, week or month, or never. New subpaths `openloops/limits` and `openloops/limits/admin`. `run` takes `spendingLimits`, which also works in the `run` option of the automation runner, and the result carries `spendingLimit` when one is reached. See [spending limits](docs/limits.md).
+- Exchange rates with three providers and a cache: `openloops/exchange-rates`.
+- Every model call of a run held in an organization is saved with `spendOrganizationId`.
+- New indexes: run `ensureIndexes` after updating.
+
+### Changed
+
+- A run of an automation that fails before it starts keeps the error code of the run, such as `USAGE_LIMIT_REACHED`, in place of `AGENT_RUN_FAILED`.
+
 ## 0.23.0
 
 ### Added

@@ -9,6 +9,9 @@ import { mcpServers } from './mcp-servers'
 import { connectors } from './connectors'
 import { automations } from './automations'
 import { automationRuns } from './automation-runs'
+import { exchangeRates } from './exchange-rates'
+import { spendingLimits } from './spending-limits'
+import { limitWindows } from './limit-windows'
 
 export const indexes: Record<string, IndexDescription[]> = {
 	llm_calls: llmCalls,
@@ -21,6 +24,9 @@ export const indexes: Record<string, IndexDescription[]> = {
 	connectors,
 	automations,
 	automation_runs: automationRuns,
+	exchange_rates: exchangeRates,
+	spending_limits: spendingLimits,
+	limit_windows: limitWindows,
 }
 
 export async function ensureIndexes (db: Db): Promise<Record<string, string[]>> {

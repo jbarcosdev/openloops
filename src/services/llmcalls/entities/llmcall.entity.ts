@@ -8,6 +8,7 @@ export interface LLMCallProps extends BaseEntityProps {
 	sessionId?: string | ObjectId
 	costInUsd?: number
 	response?: AssistantMessage
+	spendOrganizationId?: string | ObjectId
 }
 
 export class LLMCall extends BaseEntity {
@@ -19,6 +20,7 @@ export class LLMCall extends BaseEntity {
 			BaseEntity.toObjectId(props.sessionId),
 			props.costInUsd ? Number(props.costInUsd) : undefined,
 			props.response || undefined,
+			BaseEntity.toObjectId(props.spendOrganizationId),
 		)
 	}
 
@@ -29,6 +31,7 @@ export class LLMCall extends BaseEntity {
 		public sessionId?: ObjectId,
 		public costInUsd?: number,
 		public response?: AssistantMessage,
+		public spendOrganizationId?: ObjectId,
 	) {
 		super(props)
 	}
@@ -41,6 +44,7 @@ export class LLMCall extends BaseEntity {
 			sessionId: this.sessionId,
 			costInUsd: this.costInUsd,
 			response: this.response,
+			spendOrganizationId: this.spendOrganizationId,
 		}
 	}
 

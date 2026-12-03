@@ -225,7 +225,7 @@ export class AutomationRunner {
 		const chat = result.data as Chat | undefined
 		const state = chat?.state
 
-		if (result.error) return { status: 'failed', error: { code: state?.lastError?.code ?? 'AGENT_RUN_FAILED', message: result.error }, chat }
+		if (result.error) return { status: 'failed', error: { code: result.errorCode ?? state?.lastError?.code ?? 'AGENT_RUN_FAILED', message: result.error }, chat }
 		if (state?.status === 'failed') return { status: 'failed', error: { code: state.lastError?.code ?? 'AGENT_RUN_FAILED', message: state.lastError?.message ?? 'The run failed' }, chat }
 		if (state?.status && PAUSED_STATUSES.includes(state.status)) return { status: 'paused', chat }
 

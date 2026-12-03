@@ -41,6 +41,10 @@ import { toolNamespace, uniqueToolNamespace } from './utils/tool-namespace'
 import { buildToolCatalog, isDeclarable, needsSearch, McpIndexEntry } from './tool-catalog'
 import { LLMError } from '@clients/llm/llm-error'
 import { UsageLimit, UsageLimitError, USAGE_LIMIT_REACHED, checkUsageLimit, validateUsageLimit } from './usage-limit'
+import { checkSpendingLimits } from '@services/limits/module'
+import { LIMIT_CHECK_FAILED, SpendingLimitError } from '@services/limits/spending-limit-error'
+import { SpendingLimitStatus } from '@services/limits/spending-limit-status'
+import { runWithSpendOrganization } from '@services/llmcalls/utils/spend-attribution'
 import { isSelectableThinkingEffort, SELECTABLE_THINKING_EFFORTS, SelectableThinkingEffort } from '@clients/llm/llm-types'
 import { ModelRef, resolveModel, toModelRef } from '@clients/llm/model-resolution'
 
@@ -71,6 +75,7 @@ export interface McpRunOptions {
     organizationId?: string
     connectorTokens?: Record<string, string>
     appContext?: string
+    spendingLimits?: { plan?: string }
 }
 
 interface McpEntry {
@@ -93,6 +98,7 @@ export const AGENT_ERROR_CODES = {
     RUN_FAILED: 'AGENT_RUN_FAILED',
     MAX_ITERATIONS_REACHED: 'AGENT_MAX_ITERATIONS_REACHED',
     USAGE_LIMIT_REACHED,
+    LIMIT_CHECK_FAILED,
 } as const
 
 export interface AgentOptions {
@@ -113,6 +119,7 @@ export interface AgentRunResult {
     error?: string
     errorCode?: string
     usageLimit?: { used: number, limit: number, period: UsageLimit['period'] }
+    spendingLimit?: SpendingLimitStatus
 }
 
 interface ChatInput {
@@ -164,6 +171,7 @@ export class Agent {
     private readonly strictMode: boolean
     private readonly stopOnUsageLimit: boolean
     private usageLimit?: UsageLimit
+    private spendingLimits?: McpRunOptions['spendingLimits']
     private readonly fallbackModel?: ModelRef
     private model?: ModelRef
     private thinkingEffort?: SelectableThinkingEffort
@@ -273,8 +281,12 @@ export class Agent {
     }
 
     async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; usageLimit?: UsageLimit } & McpRunOptions): Promise<AgentRunResult> {
+        return runWithSpendOrganization(() => this.currentChat?.organizationId?.toString(), () => this.execute(props))
+    }
+
+    private async execute (props: Parameters<Agent['run']>[0]): Promise<AgentRunResult> {
         try {
-            const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit } = props || {}
+            const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit, spendingLimits } = props || {}
             const { chatId, message } = input || {}
 
             this.logger.debug(input, '[AGENT] Agent started')
@@ -310,6 +322,7 @@ export class Agent {
             this.model = undefined
             this.thinkingEffort = undefined
             this.usageLimit = usageLimit
+            this.spendingLimits = spendingLimits
 
             if (usageLimit) validateUsageLimit(usageLimit)
             if (options?.thinkingEffort !== undefined && !isSelectableThinkingEffort(options.thinkingEffort)) throw new Error(`[AGENT] thinkingEffort must be one of ${SELECTABLE_THINKING_EFFORTS.join(', ')}`)
@@ -322,6 +335,19 @@ export class Agent {
                 } catch (error: any) {
                     if (error instanceof UsageLimitError) return this.usageLimitResult(error, await this.saveBlockedMessage(chatId))
                     throw error
+                }
+            }
+
+            if (spendingLimits) {
+                try {
+                    await this.checkSpending(chatId)
+                } catch (error: any) {
+                    if (error instanceof SpendingLimitError) return this.spendingLimitResult(error, await this.saveBlockedMessage(chatId))
+
+                    this.logger.error({ error: error?.message ?? error }, '[AGENT] The spending limits could not be checked')
+                    await this.reportFailure(error, { stage: 'spending-limits' })
+
+                    return { error: error?.userMessage ?? 'The usage limits could not be checked. Try again in a few minutes.', errorCode: LIMIT_CHECK_FAILED }
                 }
             }
 
@@ -342,12 +368,14 @@ export class Agent {
             this.logger.error({ error: message, stack: error?.stack }, '[AGENT] Run failed')
             const llmError = error instanceof LLMError ? error : undefined
             const limitError = error instanceof UsageLimitError ? error : undefined
-            const known = llmError ?? limitError
+            const spendingError = error instanceof SpendingLimitError ? error : undefined
+            const known = llmError ?? limitError ?? spendingError
             const reported = known?.userMessage ?? message
 
             await this.failRun(reported, known)
 
             if (limitError) return this.usageLimitResult(limitError, this.currentChat?._id ? this.currentChat : undefined)
+            if (spendingError) return this.spendingLimitResult(spendingError, this.currentChat?._id ? this.currentChat : undefined)
 
             await this.reportFailure(error, llmError ? { code: llmError.code } : {})
 
@@ -619,6 +647,22 @@ export class Agent {
 
     private usageLimitResult (error: UsageLimitError, data?: Chat): AgentRunResult {
         return { data, error: error.userMessage, errorCode: error.code, usageLimit: { used: error.used, limit: error.limit, period: error.period } }
+    }
+
+    private spendingLimitResult (error: SpendingLimitError, data?: Chat): AgentRunResult {
+        return { data, error: error.userMessage, errorCode: error.code, spendingLimit: error.status }
+    }
+
+    private async checkSpending (chatId?: string): Promise<void> {
+        const stored = chatId ? (await getChatById({ id: chatId, actor: this.actor }))?.organizationId : undefined
+
+        if (stored && !this.organizationId) this.organizationId = String(stored)
+
+        const organizationId = await this.organization()
+
+        if (this.organizationFailed) throw new Error('[AGENT] The organization of the run could not be resolved, so its limits cannot be checked')
+
+        await checkSpendingLimits({ userId: this.actor!.userId!, plan: this.spendingLimits?.plan, organizationId })
     }
 
     private async failRun (message: string, knownError?: { code: string, isRetryable: boolean }) {
@@ -1214,6 +1258,7 @@ export class Agent {
             }
 
             if (iterations > 0 && this.stopOnUsageLimit && this.usageLimit) await checkUsageLimit(this.usageLimit, this.actor!)
+            if (iterations > 0 && this.stopOnUsageLimit && this.spendingLimits) await this.checkSpending(this.currentChat._id?.toString())
 
             iterations++
             this.iteration = iterations

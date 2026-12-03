@@ -2,8 +2,9 @@ import { profileOf } from 'nanosaas/users'
 import { ActorLike } from 'nanosaas/common'
 import { getLLMUsageStats } from '@services/llmcalls'
 import { LimitPeriod, resolveLimitRange, resolveTimezone } from '@services/llmcalls/utils/usage-periods'
+import { USAGE_LIMIT_REACHED } from './usage-limit-code'
 
-export const USAGE_LIMIT_REACHED = 'USAGE_LIMIT_REACHED'
+export { USAGE_LIMIT_REACHED }
 
 const PERIODS: LimitPeriod[] = ['day', 'week', 'month']
 

@@ -128,6 +128,13 @@ class FakeCollection {
         return { deletedCount: 1 }
     }
 
+    async deleteMany (filter: Doc) {
+        const kept = this.docs.filter(doc => !matches(doc, filter))
+        const deletedCount = this.docs.length - kept.length
+        this.docs = kept
+        return { deletedCount }
+    }
+
     async findOneAndUpdate (filter: Doc, update: { $set?: Doc, $unset?: Doc, $inc?: Record<string, number> }, options: { returnDocument?: 'before' | 'after' } = {}) {
         this.beforeUpdate?.()
 

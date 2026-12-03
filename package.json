@@ -83,6 +83,18 @@
       "types": "./dist/services/workspaces/index.d.ts",
       "default": "./dist/services/workspaces/index.js"
     },
+    "./limits": {
+      "types": "./dist/services/limits/index.d.ts",
+      "default": "./dist/services/limits/index.js"
+    },
+    "./limits/admin": {
+      "types": "./dist/services/limits/admin/index.d.ts",
+      "default": "./dist/services/limits/admin/index.js"
+    },
+    "./exchange-rates": {
+      "types": "./dist/services/exchange-rates/index.d.ts",
+      "default": "./dist/services/exchange-rates/index.js"
+    },
     "./db": {
       "types": "./dist/db/index.d.ts",
       "default": "./dist/db/index.js"
