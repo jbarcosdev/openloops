@@ -2,6 +2,13 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.26.0
+
+### Changed
+
+- Breaking: spending limits are now called spending quotas, so they are not confused with `usageLimit`, the cap you pass in a run. Subpaths `openloops/quotas` and `openloops/quotas/admin`, types and functions `SpendingQuota`, `createSpendingQuota`, `getSpendingQuotaStatuses` and `QuotaMode`, `QuotaTargetType` and `QuotaWindowType`. `run` takes `spendingQuotas` and the result carries `spendingQuota`. A reached quota answers `SPENDING_QUOTA_REACHED` (`USAGE_LIMIT_REACHED` stays for `usageLimit`) and `LIMIT_CHECK_FAILED` is now `QUOTA_CHECK_FAILED`. See [spending quotas](docs/quotas.md).
+- Breaking: the collections `spending_limits` and `limit_windows` are now `spending_quotas` and `quota_windows`, and the field `limitId` of the windows is `quotaId`. If you saved limits with 0.25.0, rename the collections, drop the index `limitId_1_subject_1`, rename the field and run `ensureIndexes`.
+
 ## 0.25.0
 
 ### Added

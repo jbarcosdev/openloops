@@ -77,7 +77,7 @@ Omit `chatId` to start a brand-new chat. Pass an existing `chatId` to continue a
 
 ## Usage limit
 
-Pass `usageLimit` in the run to cap what a user can spend, in US dollars, in a period. For limits stored in the database, in any currency and for plans, groups or organizations, use [spending limits](limits.md):
+Pass `usageLimit` in the run to cap what a user can spend, in US dollars, in a period. For quotas stored in the database, in any currency and for plans, groups or organizations, use [spending quotas](quotas.md):
 
 ```typescript
 const result = await agent.run({

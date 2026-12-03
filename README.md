@@ -89,7 +89,7 @@ You know the pattern: before you write a single line of what your agent actually
 - **Autonomous runs.** The same agent can work without a person in the chat, for scheduled tasks. Whatever needs the user pauses the run in the chat, and the user answers there to continue. See [autonomous mode](docs/agent.md#autonomous-mode).
 - **Automations.** Tasks that the agent runs by itself, on a schedule (daily, weekly, monthly or once, in the timezone of the user) or when another system sends an event, with signed tokens that can be revoked and a queue per automation. A worker runs what is due, safely across several instances, and keeps a history of every run with its chat. See [automations](docs/automations.md).
 - **Guardrails.** Input guards block messages with card numbers, emails, code or anything you define, before the model sees them. See [guardrails](docs/guardrails.md).
-- **Usage and cost tracking.** Every LLM call is recorded. Get the tokens and cost of a chat or an answer, and per-user statistics by model and by period. Cap what a user can spend in a day, a week or a month with `usageLimit`. Store limits in any currency per plan, person, group or organization. See [usage](docs/usage.md), [usage limit](docs/agent.md#usage-limit) and [spending limits](docs/limits.md).
+- **Usage and cost tracking.** Every LLM call is recorded. Get the tokens and cost of a chat or an answer, and per-user statistics by model and by period. Cap what a user can spend in a day, a week or a month with `usageLimit`. Store quotas in any currency per plan, person, group or organization. See [usage](docs/usage.md), [usage limit](docs/agent.md#usage-limit) and [spending quotas](docs/quotas.md).
 - **Identity from `nanosaas`.** Users, login and tokens come from `nanosaas`, a peer dependency, so you don't need a parallel system just to have an identity to hand the `Agent`.
 - **Any LLM provider, including local ones.** Built on [`@earendil-works/pi-ai`](https://www.npmjs.com/package/@earendil-works/pi-ai), so OpenAI, Anthropic, Google, and self-hosted models (e.g. via Ollama) all work the same way, chosen per chat.
 - **Observability without ceremony.** Every LLM call is stored with its usage and cost, and every node, skill and guard writes a trace you can read back. To see all of it without building anything, use Studio of AIRunr for free: add the connection string of your agent at [airunr.co](https://airunr.co) and analyze traces, runs and calls. Errors go to one function that you register, so you report them to Sentry or to whatever tool you use.
@@ -284,7 +284,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 - [Migrating to 0.11](docs/migrating-to-0.11.md)
 - [Authentication](docs/authentication.md)
 - [LLM usage tracking](docs/usage.md)
-- [Spending limits](docs/limits.md)
+- [Spending quotas](docs/quotas.md)
 - [Configuration](docs/configuration.md)
 - [Changelog](CHANGELOG.md)
 

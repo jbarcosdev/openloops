@@ -1,6 +1,6 @@
 {
   "name": "openloops",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Open source harness for building multitenant AI agents for your SaaS: a TypeScript runtime with persistence, tools, MCP trust, approvals and autonomous automations",
   "author": {
     "name": "Jose Barcos",
@@ -83,13 +83,13 @@
       "types": "./dist/services/workspaces/index.d.ts",
       "default": "./dist/services/workspaces/index.js"
     },
-    "./limits": {
-      "types": "./dist/services/limits/index.d.ts",
-      "default": "./dist/services/limits/index.js"
+    "./quotas": {
+      "types": "./dist/services/quotas/index.d.ts",
+      "default": "./dist/services/quotas/index.js"
     },
-    "./limits/admin": {
-      "types": "./dist/services/limits/admin/index.d.ts",
-      "default": "./dist/services/limits/admin/index.js"
+    "./quotas/admin": {
+      "types": "./dist/services/quotas/admin/index.d.ts",
+      "default": "./dist/services/quotas/admin/index.js"
     },
     "./exchange-rates": {
       "types": "./dist/services/exchange-rates/index.d.ts",

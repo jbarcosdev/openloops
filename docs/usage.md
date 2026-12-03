@@ -12,7 +12,7 @@ There are three functions:
 - `getLLMUsageByChat` answers how much a whole chat used.
 - `getLLMUsageStats` answers how much a user used in a period, by model and over time.
 
-To cap spending with limits that you store, per plan, person, group or organization, read [spending limits](limits.md). To stop a user who spent too much, pass a `usageLimit` in the run: it compares the cost of the period with the amount you choose. Read [usage limit](agent.md#usage-limit).
+To cap spending with quotas that you store, per plan, person, group or organization, read [spending quotas](quotas.md). To stop a user who spent too much, pass a `usageLimit` in the run: it compares the cost of the period with the amount you choose. Read [usage limit](agent.md#usage-limit).
 
 ## Usage of one answer and of one chat
 

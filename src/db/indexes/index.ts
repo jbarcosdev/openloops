@@ -10,8 +10,8 @@ import { connectors } from './connectors'
 import { automations } from './automations'
 import { automationRuns } from './automation-runs'
 import { exchangeRates } from './exchange-rates'
-import { spendingLimits } from './spending-limits'
-import { limitWindows } from './limit-windows'
+import { spendingQuotas } from './spending-quotas'
+import { quotaWindows } from './quota-windows'
 
 export const indexes: Record<string, IndexDescription[]> = {
 	llm_calls: llmCalls,
@@ -25,8 +25,8 @@ export const indexes: Record<string, IndexDescription[]> = {
 	automations,
 	automation_runs: automationRuns,
 	exchange_rates: exchangeRates,
-	spending_limits: spendingLimits,
-	limit_windows: limitWindows,
+	spending_quotas: spendingQuotas,
+	quota_windows: quotaWindows,
 }
 
 export async function ensureIndexes (db: Db): Promise<Record<string, string[]>> {

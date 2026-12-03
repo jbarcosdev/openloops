@@ -37,4 +37,4 @@ Start with the integration guide, then read only the pages you need. All pages a
 - [Migrating to 0.11](migrating-to-0.11.md)
 - [Authentication](authentication.md)
 - [LLM usage tracking](usage.md)
-- [Spending limits](limits.md)
+- [Spending quotas](quotas.md)
