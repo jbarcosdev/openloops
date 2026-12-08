@@ -60,6 +60,18 @@ export class McpServerRepository {
 		return items.map(reveal)
 	}
 
+	public async findPageByOwner (ownerId: string | undefined, scope: Scope, options?: QueryOptions): Promise<{ items: McpServerProps[], hasMore: boolean }> {
+		if (!ownerId) return { items: [], hasMore: false }
+
+		const result = await this._.findManyPaginated({
+			scope,
+			where: { ownerId: new ObjectId(ownerId) },
+			options,
+		})
+
+		return { items: (result?.items ?? []).map(reveal), hasMore: result?.hasMore ?? false }
+	}
+
 	public async softDeleteById (id: string, scope: Scope): Promise<McpServerProps | null> {
 		return reveal(await this._.softDelete({ scope, where: { _id: this._.parseId(id) } }))
 	}
