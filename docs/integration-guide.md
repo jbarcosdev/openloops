@@ -96,7 +96,7 @@ Register one reporter when the process starts, before the first request, with `s
 
 Your users register their own servers, and every server must be approved before the agent runs any of its tools. The approval normally happens in the chat. If you also want a screen, call `decideMcpServerTrust` with the hash of the manifest the user reviewed (`history[0].hash`). See [MCP servers](mcp-servers.md).
 
-**Do not send `headers` or `history` of an MCP server to the client as they are.** `headers` hold credentials and `history` holds the full manifests. Mask the header values and send only what the screen needs, such as the name, `trust`, `status`, `lastError` and the hash of the latest manifest.
+**Do not send `headers` or `history` of an MCP server to the client as they are.** `headers` hold credentials and `history` holds the full manifests. Pass each record through `toPublicMcpServer` from `openloops/mcps` (or call `server.toPublicJSON()`): it masks `headers` and URL credentials/query values, re-redacts `lastError`, drops `history` and `headersCipher`, and returns `latestManifestHash`.
 
 ## Automations (scheduled and by event)
 
