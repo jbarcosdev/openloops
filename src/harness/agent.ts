@@ -287,6 +287,9 @@ export class Agent {
 
     private async execute (props: Parameters<Agent['run']>[0]): Promise<AgentRunResult> {
         try {
+            this.currentChat = Chat.withDefaults(this._loop?.name)
+            this.actor = undefined
+
             const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit, spendingQuotas } = props || {}
             const { chatId, message } = input || {}
 
