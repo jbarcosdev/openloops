@@ -133,9 +133,9 @@ export class ToolPipeline {
             return action
         }
 
-        const failedBefore = task.findExecuted(action.name, args, { status: 'failed', exclude: action })
+        const failedBefore = task.findExecuted(action.name, args, { status: 'failed', exclude: action, where: a => !TRANSIENT_PATTERN.test(a.error?.message ?? '') })
 
-        if (failedBefore && !TRANSIENT_PATTERN.test(failedBefore.error?.message ?? '')) {
+        if (failedBefore) {
             const previous = String(failedBefore.error?.message ?? '').slice(0, 500)
             action.markFailed({ message: `An identical call to "${action.name}" already failed (ref ${failedBefore.stepId ?? failedBefore.id}) with: ${previous}\n\nRepeating it will not change the result. Change the arguments or the approach.`, retryable: false })
             return action

@@ -68,6 +68,33 @@ describe('duplicates and failed calls', () => {
         expect(again.error?.message).not.toContain('already failed')
     })
 
+    it('blocks repeat calls after a transient failure followed by a non-transient failure', async () => {
+        let calls = 0
+        const tool = makeTool({
+            name: 'flaky_then_denied',
+            handler: async () => {
+                calls++
+                if (calls === 1) throw new Error('Request timeout')
+                throw new Error('Permission denied')
+            },
+        })
+        const { run } = build([tool])
+
+        const call1 = await run('flaky_then_denied', { id: 'test-1' })
+        expect(call1.status).toBe('failed')
+        expect(calls).toBe(1)
+
+        const call2 = await run('flaky_then_denied', { id: 'test-1' })
+        expect(call2.status).toBe('failed')
+        expect(calls).toBe(2)
+
+        const call3 = await run('flaky_then_denied', { id: 'test-1' })
+        expect(call3.status).toBe('failed')
+        expect(calls).toBe(2)
+        expect(call3.error?.message).toContain('already failed')
+        expect(call3.error?.message).toContain('Permission denied')
+    })
+
     it('fails unresolved references before running anything', async () => {
         let calls = 0
         const tool = makeTool({ name: 'r2', properties: { q: { type: 'string' } }, handler: async () => { calls++; return {} } })
