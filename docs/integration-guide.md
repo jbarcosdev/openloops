@@ -6,7 +6,7 @@ This page is for whoever builds the backend that uses `openloops`, a person or a
 
 `openloops` is a harness for agents, and it gives you a set of use cases that read and write MongoDB. It does **not** include an HTTP server, routes, controllers, sessions or authorization. Your backend owns those, and calls `openloops` from its own handlers.
 
-Requirements: Node 22 or newer and a MongoDB database. Install it with `npm install openloops nanosaas` or `yarn add openloops nanosaas` (`nanosaas` is a peer dependency, at the exact version that `openloops` asks for), call `configure({ appName: 'openloops' })` once when your process starts, set the environment variables of [configuration](configuration.md), and import from the subpaths (`openloops/core`, `openloops/mcps`, and so on). Users, login and tokens come from `nanosaas` (see [authentication](authentication.md)).
+Requirements: Node 24 or newer and a MongoDB database. Install it with `npm install openloops nanosaas` or `yarn add openloops nanosaas` (`nanosaas` is a peer dependency, at the exact version that `openloops` asks for), call `configure({ appName: 'openloops' })` once when your process starts, set the environment variables of [configuration](configuration.md), and import from the subpaths (`openloops/core`, `openloops/mcps`, and so on). Users, login and tokens come from `nanosaas` (see [authentication](authentication.md)).
 
 ## Tell your coding agent where this is
 

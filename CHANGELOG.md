@@ -2,6 +2,13 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.28.0
+
+### Changed
+
+- The minimum Node version is now 24.
+- `nanosaas` 0.16.0 is now required.
+
 ## 0.27.0
 
 ### Added
