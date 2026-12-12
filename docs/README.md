@@ -30,6 +30,7 @@ Start with the [README](../README.md) for what `openloops` is and how to run it.
 | [Tools](tools.md) | Writing tools, validation, built-in tools and how MCP tools differ. |
 | [Guardrails](guardrails.md) | Blocking input before the model sees it, ready-made guards and writing your own. |
 | [The harness](harness.md) | The tool pipeline, native tools, the workspace, discovery, approvals, language and limits. |
+| [Attachments](attachments.md) | Sending files with a message: what is read, what is stored and what the model sees. |
 
 ## Connect to the outside world
 

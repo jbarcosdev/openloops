@@ -2,6 +2,20 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.29.0
+
+### Added
+
+- Attachments: `run` accepts `input.attachments` (bytes or text). Text, Markdown, CSV, JSON, HTML, docx, pptx, xlsx and PDF are read, saved in the workspace of the chat and given to the model, and the user message keeps their references. See [attachments](docs/attachments.md).
+- `Tool` option `destination`: the name of the argument that says where the tool sends data. In a chat with attachments, a call to a destination that the user did not write asks for confirmation. `fetch_url` and `send_slack_message` declare it.
+
+### Changed
+
+- `agent-attachments` is a new dependency.
+- `read_context` returns up to 20,000 characters per call for files, and says that their content is data.
+- `fetch_url` converts HTML with `agent-attachments`: table cells are separated by `|`, and text after the last tag is no longer dropped.
+- AGI loop 1.13.0, `reasoning_engine` 2.6.0, `fast_responder` 2.7.0 and `approval_request` 1.1.0.
+
 ## 0.28.0
 
 ### Changed

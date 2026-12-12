@@ -24,6 +24,7 @@ Start with the integration guide, then read only the pages you need. All pages a
 - [Tools](tools.md): writing tools, validation, built-in tools
 - [Guardrails](guardrails.md): input guards before the model
 - [The harness](harness.md): tool pipeline, workspace, approvals, language, limits
+- [Attachments](attachments.md): sending files with a message, supported formats, storage and trust
 
 ## Connect and schedule
 

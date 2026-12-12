@@ -1,3 +1,4 @@
+import type { AttachmentFormat } from 'agent-attachments'
 import { ObjectId } from 'nanosaas/db'
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 
@@ -5,12 +6,22 @@ type Roles = 'user' | 'assistant'
 
 export type MessageSource = 'user' | 'model' | 'harness'
 
+export interface ChatAttachment {
+	name: string
+	format?: AttachmentFormat
+	chars?: number
+	truncated?: boolean
+	warnings?: string[]
+	error?: string
+}
+
 export interface ChatMessageProps extends BaseEntityProps {
 	role?: Roles
 	content?: string
 	answerId?: string | ObjectId
 	excludeFromContext?: boolean
 	source?: MessageSource
+	attachments?: ChatAttachment[]
 }
 
 export class ChatMessage extends BaseEntity {
@@ -30,6 +41,7 @@ export class ChatMessage extends BaseEntity {
 			BaseEntity.toObjectId(props.answerId),
 			props.excludeFromContext,
 			props.source,
+			props.attachments,
 		)
 	}
 
@@ -40,6 +52,7 @@ export class ChatMessage extends BaseEntity {
 		public answerId?: ObjectId,
 		public excludeFromContext?: boolean,
 		public source?: MessageSource,
+		public attachments?: ChatAttachment[],
 	) {
 		super(props)
 	}
@@ -52,6 +65,7 @@ export class ChatMessage extends BaseEntity {
 			answerId: this.answerId,
 			excludeFromContext: this.excludeFromContext || undefined,
 			source: this.source,
+			attachments: this.attachments,
 		}
 	}
 }

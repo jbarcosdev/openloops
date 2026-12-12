@@ -4,6 +4,7 @@ import { fastResponder } from '../shared/skills'
 import { ungroundedIdentifiers, UNGROUNDED_PHRASE } from '@harness/utils/grounding'
 import { reasoningEngine } from './skills/reasoning-engine'
 import { cleanActivity } from '@harness/utils/activity'
+import { attachmentRefs, withAttachmentNames } from '@harness/attachments'
 import { OPENLOOPS_VERSION } from '@common/constants/version'
 
 const MAX_TURNS = 20
@@ -33,7 +34,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.12.0'
+        return '1.13.0'
     }
 
     get author () {
@@ -74,6 +75,7 @@ export class AgiLoop extends AgentLoop {
 
         const result = await fastResponder.run({
             ...ctx.skillParams,
+            ...(ctx.attachments ? { input: { attachments: attachmentRefs(ctx.attachments) } } : {}),
             contextInjection: {
                 ...this.agentContext(ctx),
                 ...(chat_history?.length ? { chat_history } : {}),
@@ -98,7 +100,7 @@ export class AgiLoop extends AgentLoop {
 
     private async reasoningEngine (ctx: RunContext, harness: Harness): Promise<void> {
         const task = ctx.task ?? ctx.chat.createTask(ctx.currentMessage)
-        task.answerQuestion(ctx.currentMessage)
+        task.answerQuestion(withAttachmentNames(ctx.currentMessage, ctx.attachments))
 
         const streak = task.sameToolStreak
         const exhausted = task.turnCount >= MAX_TURNS || task.toolCallCount >= MAX_TOOL_CALLS
@@ -129,6 +131,7 @@ export class AgiLoop extends AgentLoop {
             callRef: { ...ctx.skillParams.callRef, taskId: task.id, turn: task.nextTurn },
             thinking: ctx.thinkingEffort,
             history,
+            ...(ctx.attachments ? { input: { attachments: ctx.attachments } } : {}),
             tools: catalog.tools,
             contextInjection: {
                 ...this.context(ctx),

@@ -275,6 +275,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 - [Building an `AgentLoop`](docs/loops.md)
 - [How the harness works](docs/harness.md)
 - [Tools](docs/tools.md)
+- [Attachments](docs/attachments.md)
 - [Skills](docs/skills.md)
 - [Guardrails](docs/guardrails.md)
 - [MCP servers](docs/mcp-servers.md)

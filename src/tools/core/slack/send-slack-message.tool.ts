@@ -14,6 +14,7 @@ export const sendSlackMessageTool = new Tool({
     name: 'send_slack_message',
     description: 'Send a message to a Slack channel',
     destructive: false,
+    destination: 'channel',
     parameters: {
         type: 'object',
         properties: {

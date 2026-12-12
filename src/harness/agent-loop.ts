@@ -9,6 +9,7 @@ import { SelectableThinkingEffort } from '@clients/llm/llm-types'
 import { WeightedKeyword, ScoredTool } from './utils/rank-tools-by-keywords'
 import type { ToolCatalog } from './tool-catalog'
 import { Workspace } from './workspace'
+import type { AttachmentView } from './attachments'
 import { ToolPipelineRunOptions } from './tool-pipeline'
 
 export interface RunContext {
@@ -22,6 +23,7 @@ export interface RunContext {
     actor: ActorLike
     requestContext?: RequestContext
     currentMessage: string
+    attachments?: AttachmentView[]
     answerId: string
     tools: Tool[]
     baseParams: BaseParams

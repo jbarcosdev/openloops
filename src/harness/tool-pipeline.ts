@@ -1,3 +1,4 @@
+import { writtenByUser } from './utils/destination'
 import { Logger, BaseEntity } from 'nanosaas/common'
 import { Tool, BaseParams } from '@tools/tool'
 import { AgentAction, truncateForPrompt } from '@services/tasks/entities/agent-action.entity'
@@ -36,6 +37,7 @@ interface ToolPipelineDeps {
     tools: () => Tool[]
     searchTools: (keywords: WeightedKeyword[], opts?: { page?: number; limit?: number; server?: string }) => Promise<ScoredTool[]>
     searchEnabled: () => boolean
+    messagesBehindFiles?: () => string[] | undefined
     isGated: (tool: Tool) => boolean
     baseParams: BaseParams
     logger: Logger
@@ -85,7 +87,20 @@ export class ToolPipeline {
     requiresApproval (action: AgentAction): boolean {
         const tool = this.findTool(action.name)
         if (!tool) return false
-        return (tool.destructive && !action.approved) || this.deps.isGated(tool)
+        return this.needsConfirmation(tool, action) || this.deps.isGated(tool)
+    }
+
+    needsConfirmation (tool: Tool, action: AgentAction): boolean {
+        if (action.approved) return false
+        return tool.destructive || this.unaskedDestination(tool, action) !== undefined
+    }
+
+    unaskedDestination (tool: Tool, action: AgentAction): string | undefined {
+        const messages = tool.destination ? this.deps.messagesBehindFiles?.() : undefined
+        if (!messages) return undefined
+
+        const destination = action.args?.[tool.destination!]
+        return writtenByUser(destination, messages) ? undefined : String(destination)
     }
 
     async run (task: AgentTask, action: AgentAction, opts?: ToolPipelineRunOptions): Promise<AgentAction> {
@@ -107,8 +122,9 @@ export class ToolPipeline {
             return action
         }
 
-        if (tool.destructive && !action.approved) {
-            action.markFailed({ message: `Tool "${tool.name}" is destructive and needs explicit user confirmation before it can run`, retryable: false })
+        if (this.needsConfirmation(tool, action)) {
+            const reason = tool.destructive ? 'is destructive' : 'sends data to a destination that the user did not write'
+            action.markFailed({ message: `Tool "${tool.name}" ${reason} and needs explicit user confirmation before it can run`, retryable: false })
             return action
         }
 

@@ -55,6 +55,7 @@ export class Tool {
     readonly description: string
     readonly annotations?: string
     readonly destructive: boolean
+    readonly destination?: string
     readonly parameters: InputSchema
     readonly origin: ToolOrigin
     readonly server?: string
@@ -66,6 +67,7 @@ export class Tool {
         description: string,
         annotations?: string,
         destructive?: boolean,
+        destination?: string,
         parameters: InputSchema,
         origin?: ToolOrigin,
         server?: string,
@@ -76,6 +78,7 @@ export class Tool {
         this.description = props.description
         this.annotations = props.annotations
         this.destructive = props.destructive ?? false
+        this.destination = props.destination
         this.parameters = props.parameters
         this.origin = props.origin ?? 'local'
         this.server = props.server

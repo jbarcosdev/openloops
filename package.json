@@ -1,6 +1,6 @@
 {
   "name": "openloops",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "description": "Open source harness for building multitenant AI agents for your SaaS: a TypeScript runtime with persistence, tools, MCP trust, approvals and autonomous automations",
   "author": {
     "name": "Jose Barcos",
@@ -131,6 +131,7 @@
   "dependencies": {
     "@earendil-works/pi-ai": "^1.7.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "agent-attachments": "0.1.6",
     "croner": "^11.0.1"
   },
   "devDependencies": {

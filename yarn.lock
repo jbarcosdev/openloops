@@ -2228,6 +2228,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"agent-attachments@npm:0.1.6":
+  version: 0.1.6
+  resolution: "agent-attachments@npm:0.1.6"
+  checksum: 10c0/c57838228e298492a6f746ed605bb92db698895d979b59b654f335be52bbe7179fb90333b1b4910020981f4c5e04bbe987e0f7ecb219b9f3a3618c5ad30698fb
+  languageName: node
+  linkType: hard
+
 "agent-base@npm:9.0.0":
   version: 9.0.0
   resolution: "agent-base@npm:9.0.0"
@@ -5125,6 +5132,7 @@ __metadata:
     "@modelcontextprotocol/sdk": "npm:^1.32.2"
     "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^26.6.11"
+    agent-attachments: "npm:0.1.6"
     croner: "npm:^11.0.1"
     dotenv: "npm:^18.0.10"
     jest: "npm:^30.5.2"

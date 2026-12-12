@@ -1,6 +1,7 @@
 export * from './agent-loop'
 export * from './agent-state'
 export * from './agent'
+export type { AttachmentUpload } from './attachments'
 export { UsageLimitError, USAGE_LIMIT_REACHED } from './usage-limit'
 export type { UsageLimit } from './usage-limit'
 export { DefaultModel, registerDefaultModelExtension, setDefaultModel } from './default-model'

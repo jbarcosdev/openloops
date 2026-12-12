@@ -35,6 +35,7 @@ import { rankToolsByKeywords, WeightedKeyword, ScoredTool } from './utils/rank-t
 import { AgentIdentity, AgentLoop, AgentLoopNode, AgentProductInfo, Harness, RunContext } from './agent-loop'
 import { AgentStatus, ActivityListener } from './agent-state'
 import { AgentWorkspace } from './workspace'
+import { AttachmentUpload, AttachmentView, attachmentRefs, saveAttachments, validateAttachments } from './attachments'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
 import { toolNamespace, uniqueToolNamespace } from './utils/tool-namespace'
@@ -127,6 +128,7 @@ interface ChatInput {
     message: string
     chatId?: string
     messageId?: string
+    attachments?: AttachmentUpload[]
 }
 
 type HookType = 'pre_execution' | 'post_execution'
@@ -197,6 +199,8 @@ export class Agent {
     private actor?: ActorLike
     private requestContext?: RequestContext
     private currentMessage: string = ''
+    private uploads: AttachmentUpload[] = []
+    private attachments?: AttachmentView[]
     private answerId: string = ''
     private userMessageId?: string
     private iteration = 0
@@ -290,7 +294,7 @@ export class Agent {
             const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit, spendingQuotas } = props || {}
             const { chatId, message } = input || {}
 
-            this.logger.debug(input, '[AGENT] Agent started')
+            this.logger.debug({ chatId, message, attachments: input?.attachments?.map(attachment => attachment?.name) }, '[AGENT] Agent started')
 
             if (!this._loop?.nodes || !this._loop?.initialNode) throw new Error('[AGENT] Loop is missing')
             if (!message) throw new Error('[AGENT] Message is required')
@@ -313,6 +317,8 @@ export class Agent {
             this.actor = await withProfile(actor)
             this.requestContext = requestContext
             this.currentMessage = message
+            this.attachments = undefined
+            this.uploads = validateAttachments(input.attachments)
             this.chatOptions = options
             this.trustedMcps = validateTrustedMcps(trustedMcps)
             this.connectorTokens = validateConnectorTokens(connectorTokens)
@@ -482,6 +488,12 @@ export class Agent {
 
         if (!await this.runInputGuards(userMessage)) return false
 
+        if (this.uploads.length) {
+            this.attachments = await saveAttachments(this.uploads, this.getWorkspace())
+            userMessage.attachments = attachmentRefs(this.attachments)
+            this.uploads = []
+        }
+
         for (const hook of this._preHooks) {
             await hook()
         }
@@ -544,7 +556,11 @@ export class Agent {
 
         const ctx = this.buildRunContext()
         const gated = Array.from(new Set(actions.map(action => this.entryOf(action.name)).filter((entry): entry is McpEntry => !!entry && this.isGatedEntry(entry))))
-        const destructive = actions.filter(action => this.tools.find(tool => tool.name === action.name)?.destructive && !action.approved)
+        const destructive = actions.filter(action => {
+            const tool = this.tools.find(candidate => candidate.name === action.name)
+            return !!tool && this.getPipeline().needsConfirmation(tool, action)
+        })
+        const destinations = destructive.flatMap(action => this.getPipeline().unaskedDestination(this.tools.find(tool => tool.name === action.name)!, action) ?? [])
         const questions: string[] = []
 
         for (const entry of gated) questions.push(entry.question || await this.askMcpReview(entry))
@@ -565,6 +581,7 @@ export class Agent {
             questions.push(typeof result.question === 'string' && result.question.trim()
                 ? result.question
                 : `Do you confirm that I run ${pending.map(action => action.name).join(', ')}?`)
+            questions.push(...destinations)
         }
 
         task.setNextNode(this.resolveNodeName(resumeAt))
@@ -1383,6 +1400,13 @@ export class Agent {
         return this.workspace
     }
 
+    private messagesBehindFiles (): string[] | undefined {
+        const messages = this.currentChat.messages ?? []
+        if (!messages.some(message => message.attachments?.length)) return undefined
+
+        return messages.filter(message => message.role === 'user' && message.source === 'user').map(message => message.content ?? '')
+    }
+
     private getPipeline (): ToolPipeline {
         this.pipeline ??= new ToolPipeline({
             workspace: this.getWorkspace(),
@@ -1390,6 +1414,7 @@ export class Agent {
             searchTools: (keywords, opts) => this.searchTools(keywords, opts),
             searchEnabled: () => needsSearch(this.tools) || this._mcps.length > 0,
             isGated: tool => this.isGated(tool),
+            messagesBehindFiles: () => this.messagesBehindFiles(),
             baseParams: this.baseParams,
             logger: this.logger,
         })
@@ -1422,6 +1447,7 @@ export class Agent {
             actor: this.actor!,
             requestContext: this.requestContext,
             currentMessage: this.currentMessage,
+            attachments: this.attachments,
             answerId: this.answerId,
             get tools () {
                 return agent.tools

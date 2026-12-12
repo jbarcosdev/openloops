@@ -1,3 +1,4 @@
+import { AttachmentError, AttachmentErrorCode, extractHtml } from 'agent-attachments'
 import * as dns from 'node:dns'
 import * as http from 'node:http'
 import * as https from 'node:https'
@@ -5,7 +6,6 @@ import { isIP } from 'node:net'
 import { pipeline, Readable } from 'node:stream'
 import * as zlib from 'node:zlib'
 import { Tool, BaseParams } from '../../tool'
-import { htmlToText } from './html-to-text'
 import { isPrivateAddress } from './network-guard'
 
 const TIMEOUT_MS = 15000
@@ -119,6 +119,15 @@ function decode (body: Buffer, contentType: string): string {
     }
 }
 
+async function readHtml (html: string, baseUrl: string): Promise<string> {
+    try {
+        return (await extractHtml(Buffer.from(html), { baseUrl })).content
+    } catch (error) {
+        if (error instanceof AttachmentError && error.code === AttachmentErrorCode.NO_TEXT) return ''
+        throw error
+    }
+}
+
 async function fetchUrl (value: string, signal: AbortSignal): Promise<Output['data']> {
     let url = parseUrl(value)
 
@@ -151,7 +160,7 @@ async function fetchUrl (value: string, signal: AbortSignal): Promise<Output['da
 
         const { body, truncated } = await readBody(response)
         const raw = decode(body, contentType)
-        const text = isHtml || (!mime && /^\s*<(!doctype|html)/i.test(raw)) ? htmlToText(raw, url.href) : raw.trim()
+        const text = isHtml || (!mime && /^\s*<(!doctype|html)/i.test(raw)) ? await readHtml(raw, url.href) : raw.trim()
 
         return {
             url: url.href,
@@ -167,6 +176,7 @@ export const fetchUrlTool = new Tool({
     name: 'fetch_url',
     description: 'Fetch a URL (GET) and return its content as text. Prefer plain text or JSON sources that need no key (a public API you know) over regular web pages, which are long and noisy; if you know none, search instead of guessing. No JavaScript: pages built in the browser come back empty, so tell the user instead of retrying. No login, cookies, anti-bot, PDFs or private addresses. Long content is truncated.',
     destructive: false,
+    destination: 'url',
     notice: NOTICE,
     parameters: {
         type: 'object',
