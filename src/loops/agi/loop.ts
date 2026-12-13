@@ -34,7 +34,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.16.0'
+        return '1.17.0'
     }
 
     get author () {
@@ -60,6 +60,7 @@ export class AgiLoop extends AgentLoop {
         return {
             ...(ctx.summary ? { conversation_summary: ctx.summary } : {}),
             ...(ctx.files ? { files: ctx.files } : {}),
+            ...(ctx.memory ? { memory: ctx.memory } : {}),
             ...(ctx.history?.length ? { chat_history: ctx.history } : {}),
         }
     }
@@ -89,6 +90,7 @@ export class AgiLoop extends AgentLoop {
 
         ctx.chat.state?.setLanguage(result.detected_language)
         ctx.chat.setTitle(result.title)
+        await harness.updateMemory(result, { fromUser: true, delivered: result.can_answer })
 
         if (!result.can_answer) {
             const activity = cleanActivity(result.activity)
@@ -165,6 +167,8 @@ export class AgiLoop extends AgentLoop {
             notJson: Boolean(rawText),
             meta: { ...callInfo, rawResponse: rawText, loopVersion: this.version, executionMode: harness.executionMode, costInUsd: result.costInUsd, blocks: callInfo.blocks > 1 ? callInfo.blocks : undefined, answerId: ctx.answerId, startedAt, durationMs, openloopsVersion: OPENLOOPS_VERSION, harness: history.length ? structuredClone(notice) : undefined },
         })
+
+        await harness.updateMemory(result, { delivered: Array.isArray(result.actions) && result.actions.some(action => action?.tool === 'respond' || action?.tool === 'ask_user') })
 
         if (stopReason) {
             const answer = task.forceAnswer(`I could not finish the task: ${stopReason}.`)

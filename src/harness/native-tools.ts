@@ -4,7 +4,7 @@ import { AgentTask, readPath } from '@services/tasks/entities/agent-task.entity'
 import { AgentAction } from '@services/tasks/entities/agent-action.entity'
 import { WeightedKeyword, ScoredTool } from './utils/rank-tools-by-keywords'
 import { Workspace } from './workspace'
-import { ContextSearchArgs, ContextSearchResult, ContextSearchScope } from './context-search'
+import { ContextSearchArgs, ContextSearchResult, ContextSearchScope, ContextSource } from './context-search'
 import type { WorkspaceItemProps } from '@services/workspaces/entities'
 import { describeTool } from './tool-catalog'
 
@@ -85,7 +85,7 @@ export const NATIVE_TOOLS: LLMToolDefinition[] = [
     },
     {
         name: 'search_in_context',
-        description: 'Search by words everything stored from the chats of the user: messages (including older ones that you no longer see in CONTEXT), attached files and saved notes. It does not search what tools returned. Use it when the answer is not in front of you and may have been said or shared before. Results come best first, recent ones weighing a bit more, each with its chat, date and source.',
+        description: 'Search by words everything stored from the chats of the user: messages (including older ones that you no longer see in CONTEXT), attached files, saved notes and the memory of the user. It does not search what tools returned. Use it when the answer is not in front of you and may have been said or shared before. Results come best first, recent ones weighing a bit more, each with its chat, date and source.',
         parameters: {
             type: 'object',
             properties: {
@@ -93,6 +93,7 @@ export const NATIVE_TOOLS: LLMToolDefinition[] = [
                 scope: { type: 'string', enum: Object.values(ContextSearchScope), description: `"${ContextSearchScope.ALL}" (default) searches every chat of the user, "${ContextSearchScope.CHAT}" only this one` },
                 from: { type: 'string', description: 'Optional first date, as YYYY-MM-DD' },
                 to: { type: 'string', description: 'Optional last date, as YYYY-MM-DD' },
+                source: { type: 'string', enum: [ContextSource.MEMORY], description: `"${ContextSource.MEMORY}" returns everything saved in the memory of the user, scheduled reminders included, without matching words` },
                 page: { type: 'integer', description: 'Result page, starting at 1' },
             },
             required: ['query'],
@@ -263,7 +264,7 @@ export class NativeTools {
         if (!query) throw new Error('A query is required')
         if (!this.deps.searchInContext) throw new Error('Searching the context is not available here')
 
-        const { matches, incomplete } = await this.deps.searchInContext({ query, scope: args.scope, from: args.from, to: args.to })
+        const { matches, incomplete } = await this.deps.searchInContext({ query, scope: args.scope, from: args.from, to: args.to, source: args.source })
         const pages = paginate(matches)
         const page = Math.max(Math.floor(Number(args.page)) || 1, 1)
 

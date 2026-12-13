@@ -149,7 +149,7 @@ describe('call modes', () => {
                 toolCalls: [{ id: '1', name: 'reflect', arguments: { reasoning: 'r', state: { next: 'n' }, learned: [] } }, { id: '2', name: 't_search', arguments: { q: 'z' } }],
             }))
 
-            expect(JSON.parse(text)).toEqual({ reasoning: 'r', state: { next: 'n' }, learned: [], actions: [{ tool: 't_search', arguments: { q: 'z' } }] })
+            expect(JSON.parse(text)).toEqual({ reasoning: 'r', state: { next: 'n' }, learned: [], remember: [], reminded: [], actions: [{ tool: 't_search', arguments: { q: 'z' } }] })
         })
     })
 

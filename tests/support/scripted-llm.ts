@@ -11,6 +11,8 @@ export interface ScriptedTurn {
     state?: Record<string, any>
     actions?: ScriptedAction[]
     learned?: { key?: string; value?: unknown }[]
+    remember?: unknown[]
+    reminded?: string[]
     language?: string
     activity?: unknown
     raw?: string
@@ -86,6 +88,8 @@ export class ScriptedLLM {
             state: turn.state ?? { next: 'continue' },
             actions: turn.actions,
             ...(turn.learned ? { learned: turn.learned } : {}),
+            ...(turn.remember ? { remember: turn.remember } : {}),
+            ...(turn.reminded ? { reminded: turn.reminded } : {}),
             ...(turn.language !== undefined ? { language: turn.language } : {}),
             ...(turn.activity !== undefined ? { activity: turn.activity } : {}),
         }

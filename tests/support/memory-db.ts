@@ -5,6 +5,7 @@ import { AgentTaskRepository, AgentActionRepository } from '@services/tasks/repo
 import { WorkspaceItemRepository } from '@services/workspaces/repositories'
 import { AgentTraceRepository } from '@services/traces/repositories'
 import { LLMSnapshotRepository } from '@services/llmcalls/repositories/llm-snapshot.repository'
+import { MemoryRepository } from '@services/memories/repositories'
 
 type Doc = Record<string, any>
 
@@ -184,6 +185,7 @@ export class MemoryDb {
     readonly workspace = new MemoryCollection()
     readonly traces = new MemoryCollection()
     readonly snapshots = new MemoryCollection()
+    readonly memories = new MemoryCollection()
 
     reset (): void {
         this.chats.clear()
@@ -192,6 +194,7 @@ export class MemoryDb {
         this.workspace.clear()
         this.traces.clear()
         this.snapshots.clear()
+        this.memories.clear()
     }
 
     install (): this {
@@ -276,6 +279,22 @@ export class MemoryDb {
             },
             async deleteById (id: string, _scope: any) {
                 return db.workspace.remove(id)
+            },
+        })
+
+        provide(MemoryRepository, {
+            async create (memory: any, scope: any) {
+                memory._id = db.memories.insert(stampCreate(memory.toJSON(), scope))
+                return memory
+            },
+            async update (memory: any, scope: any) {
+                return db.memories.patch(memory._id, stampUpdate(memory.toJSON(), scope))
+            },
+            async findByOwner (ownerId: any, organizationId: any) {
+                return db.memories.find({ ownerId, organizationId }, undefined, { sortBy: { _id: -1 } })
+            },
+            async deleteById (id: string) {
+                return db.memories.remove(id)
             },
         })
 

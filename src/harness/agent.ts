@@ -25,6 +25,9 @@ import { Guard, GuardResult, InputGuardContext } from '@guardrails/guard'
 import { DEFAULT_MAX_INPUT_LENGTH, GUARD_FAILURE_REPLY } from '@common/constants'
 import { approvalRequest, confirmationGate, mcpChangeReview, autonomousAnswer } from './skills'
 import { writtenByUser } from './utils/destination'
+import { DEFAULT_MEMORY_CHARS, MemoryOptions, MemoryOutput, markReminded, memoryActivity, memoryView, saveChanges, todayOf } from './memory'
+import { listMemories } from '@services/memories'
+import type { MemoryProps } from '@services/memories/entities'
 import { inputCheck } from '@guardrails/input/input-check'
 import { createBlockInputOversize } from '@guardrails/input/create-block-input-oversize'
 import { listAllMcpServersByUser, verifyMcpServerConnection, decideMcpServerTrust } from '@services/mcp-servers'
@@ -39,7 +42,7 @@ import { AgentWorkspace } from './workspace'
 import { AttachmentUpload, AttachmentView, attachmentRefs, saveAttachments, validateAttachments } from './attachments'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
-import { ContextSearchOptions, ContextSearchParams, readContextItem, searchInContext } from './context-search'
+import { ContextSearchOptions, ContextSearchParams, ContextSource, readContextItem, searchInContext } from './context-search'
 import { CompactionOptions, CompactionSettings, DEFAULT_COMPACTION, compactionActivity, historyOf, planCompaction } from './history'
 import { historySummarizer } from './skills/history-summarizer'
 import { toolNamespace, uniqueToolNamespace } from './utils/tool-namespace'
@@ -110,7 +113,7 @@ export const AGENT_ERROR_CODES = {
     QUOTA_CHECK_FAILED,
 } as const
 
-export type { CompactionOptions, ContextSearchOptions }
+export type { CompactionOptions, ContextSearchOptions, MemoryOptions }
 
 export interface AgentOptions {
     loop: AgentLoop
@@ -125,6 +128,7 @@ export interface AgentOptions {
     fallbackModel?: { provider: string, model: string }
     compaction?: CompactionOptions
     contextSearch?: ContextSearchOptions
+    memory?: MemoryOptions
 }
 
 export interface AgentRunResult {
@@ -208,6 +212,9 @@ export class Agent {
     private readonly compaction: CompactionSettings
     private readonly compactionModel?: ModelRef
     private readonly contextSearch?: ContextSearchOptions
+    private readonly memoryOptions: Required<MemoryOptions>
+    private memories?: MemoryProps[]
+    private readExternalContent = false
 
     private currentChat: Chat
     private chatOptions?: ChatSettingsProps
@@ -283,6 +290,7 @@ export class Agent {
         }
 
         this.contextSearch = agentOptions.contextSearch
+        this.memoryOptions = { enabled: true, maxChars: DEFAULT_MEMORY_CHARS, ...agentOptions.memory }
 
         this.addGuard(createBlockInputOversize(agentOptions.maxInputLength ?? DEFAULT_MAX_INPUT_LENGTH))
         this.addGuard(inputCheck)
@@ -340,6 +348,8 @@ export class Agent {
             this.iteration = 0
             this.userMessageId = undefined
             this.awaitingConfirmation = false
+            this.memories = undefined
+            this.readExternalContent = false
 
             this.actor = await withProfile(actor)
             this.requestContext = requestContext
@@ -521,6 +531,7 @@ export class Agent {
             this.uploads = []
         }
 
+        await this.loadMemories()
         await this.compactHistory()
 
         for (const hook of this._preHooks) {
@@ -528,6 +539,62 @@ export class Agent {
         }
 
         return true
+    }
+
+    private async memoryParams () {
+        return {
+            actor: this.actor!,
+            organizationId: this.currentChat.organizationId ? String(this.currentChat.organizationId) : await this.organization(),
+        }
+    }
+
+    private async loadMemories (): Promise<void> {
+        if (!this.memoryOptions.enabled || this.actor?.profile?.preferences?.memory?.enabled === false) return
+
+        try {
+            this.memories = await listMemories(await this.memoryParams())
+        } catch (error: any) {
+            this.logger.error({ error: error?.message ?? error }, '[AGENT] Failed to load the memory')
+            await this.reportFailure(error, { stage: 'memory' })
+        }
+    }
+
+    private memoryContext () {
+        if (!this.memories) return undefined
+
+        return memoryView(this.memories, todayOf(this.actor!), { maxChars: this.memoryOptions.maxChars, reminders: this.executionMode !== 'autonomous' })
+    }
+
+    private async updateMemory (output: MemoryOutput, opts: { fromUser?: boolean, delivered: boolean }): Promise<void> {
+        if (!this.memories || this.executionMode === 'autonomous') return
+
+        const changes = Array.isArray(output.remember) ? output.remember : []
+        const reminded = opts.delivered && Array.isArray(output.reminded) ? output.reminded : []
+        if (!changes.length && !reminded.length) return
+
+        try {
+            const params = await this.memoryParams()
+
+            if (reminded.length) await markReminded(params, this.memories, reminded, todayOf(this.actor!))
+
+            if (changes.length) {
+                const allowed = !this.currentChat.settings?.isPrivateSession && (opts.fromUser || !(this.readExternalContent || this.attachments?.length))
+
+                if (!allowed) {
+                    this.currentChat.addTrace({ node: 'memory', kind: 'agent', reasoning: 'Memory changes were ignored: private session, or the run had already read content that the user did not write' })
+                } else {
+                    const { saved, failed } = await saveChanges(params, this.memories, changes)
+
+                    if (saved) this.currentChat.state?.setCurrentActivity(memoryActivity(this.currentChat.state.language))
+                    if (failed.length) this.currentChat.addTrace({ node: 'memory', kind: 'agent', reasoning: `Some memory changes were not saved: ${failed.join('; ')}` })
+                }
+            }
+
+            this.memories = await listMemories(params)
+        } catch (error: any) {
+            this.logger.error({ error: error?.message ?? error }, '[AGENT] Failed to update the memory')
+            await this.reportFailure(error, { stage: 'memory' })
+        }
     }
 
     private async compactHistory (): Promise<void> {
@@ -578,6 +645,7 @@ export class Agent {
             organizationId: this.currentChat.organizationId ? String(this.currentChat.organizationId) : await this.organization(),
             currentMessageId: this.userMessageId,
             options: this.contextSearch,
+            memory: Boolean(this.memories),
         }
     }
 
@@ -1515,6 +1583,8 @@ export class Agent {
         const task = this.currentChat.activeTask
         if (!task) throw new Error('[AGENT] There is no active task to run the action in')
 
+        if (!(action.name === 'ask_user' || action.name === 'respond' || (action.name === 'search_in_context' && action.args?.source === ContextSource.MEMORY))) this.readExternalContent = true
+
         return this.getPipeline().run(task, action, opts)
     }
 
@@ -1537,6 +1607,7 @@ export class Agent {
             history: historyOf(this.currentChat, this.compaction),
             summary: this.compaction.enabled ? this.currentChat.summary?.content : undefined,
             files: this.chatFiles(),
+            memory: this.memoryContext(),
             answerId: this.answerId,
             get tools () {
                 return agent.tools
@@ -1560,6 +1631,7 @@ export class Agent {
     private buildHarness (): Harness {
         return {
             executionMode: this.executionMode,
+            updateMemory: (output, opts) => this.updateMemory(output, opts),
             answerQuestion: question => this.answerAutonomously(question),
             ensureTools: () => this.ensureTools(),
             searchTools: this.searchTools.bind(this),

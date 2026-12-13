@@ -2,6 +2,21 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.33.0
+
+### Added
+
+- Personal memory of each user per organization, with preferences, facts and reminders. The model saves it with `remember` in its answer, without a tool. See [docs/memory.md](docs/memory.md).
+- Due reminders are brought up when the user writes, once a day until they are done.
+- `openloops/memories` to list, save and delete memories, and `memory` in `AgentOptions`.
+- A `memory` preference of the user, with `registerMemoryExtension` and `setMemoryPreference`, so each user can turn it off.
+- `search_in_context` also finds memories, and lists them all with `source: 'memory'`.
+
+### Changed
+
+- Memory is on by default: it writes to the new `memories` collection and adds its content to what the model receives. `memory: { enabled: false }` turns it off for the agent and the preference for one user. Run `ensureIndexes` to add its index.
+- `reasoning_engine` 2.10.0, `fast_responder` 2.9.0 and AGI loop 1.17.0.
+
 ## 0.32.0
 
 ### Added

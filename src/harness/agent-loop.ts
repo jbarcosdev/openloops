@@ -11,6 +11,7 @@ import { WeightedKeyword, ScoredTool } from './utils/rank-tools-by-keywords'
 import type { ToolCatalog } from './tool-catalog'
 import { Workspace } from './workspace'
 import type { AttachmentView } from './attachments'
+import type { MemoryOutput, MemoryView } from './memory'
 import { ToolPipelineRunOptions } from './tool-pipeline'
 
 export interface RunContext {
@@ -28,6 +29,7 @@ export interface RunContext {
     history?: ChatMessage[]
     summary?: string
     files?: ChatAttachment[]
+    memory?: MemoryView
     answerId: string
     tools: Tool[]
     baseParams: BaseParams
@@ -37,6 +39,7 @@ export interface RunContext {
 
 export interface Harness {
     executionMode: ExecutionMode
+    updateMemory: (output: MemoryOutput, opts: { fromUser?: boolean, delivered: boolean }) => Promise<void>
     answerQuestion: (question: string) => Promise<string | undefined>
     ensureTools: () => Promise<Tool[]>
     searchTools: (keywords: WeightedKeyword[], opts?: { page?: number; limit?: number; server?: string }) => Promise<ScoredTool[]>

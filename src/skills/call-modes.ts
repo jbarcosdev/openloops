@@ -31,9 +31,21 @@ export const SKILL_MODES: SkillMode[] = ['plain_chat', 'function_calling', 'func
 export const STEP_TOOL = 'step'
 export const REFLECT_TOOL = 'reflect'
 
-const STEP_ADDENDUM = 'DELIVERY: instead of printing the JSON object, deliver every response by calling the tool "step" exactly once with the same content: reasoning, language, state (objective, progress, tried, expecting, next), learned and actions. Each action has "tool" and "arguments_json", which is the arguments object serialized as a JSON string.'
+const STEP_ADDENDUM = 'DELIVERY: instead of printing the JSON object, deliver every response by calling the tool "step" exactly once with the same content: reasoning, language, state (objective, progress, tried, expecting, next), learned, remember, reminded and actions. Each action has "tool" and "arguments_json", which is the arguments object serialized as a JSON string.'
 
-const SPLIT_ADDENDUM = 'DELIVERY: instead of printing the JSON object, deliver every response with tool calls. Call the tool "reflect" first with reasoning, language, state (objective, progress, tried, expecting, next) and learned, and in the same turn call natively each tool of your actions with its arguments.'
+const SPLIT_ADDENDUM = 'DELIVERY: instead of printing the JSON object, deliver every response with tool calls. Call the tool "reflect" first with reasoning, language, state (objective, progress, tried, expecting, next), learned, remember and reminded, and in the same turn call natively each tool of your actions with its arguments.'
+
+const REMEMBER_SCHEMA = {
+    type: 'array',
+    items: {
+        type: 'object',
+        properties: { type: { type: 'string' }, key: { type: 'string' }, value: { type: 'string' }, date: { type: 'string' }, done: { type: 'boolean' } },
+        required: ['type', 'key', 'value', 'date', 'done'],
+        additionalProperties: false,
+    },
+}
+
+const REMINDED_SCHEMA = { type: 'array', items: { type: 'string' } }
 
 const STATE_SCHEMA = {
     type: 'object',
@@ -77,6 +89,8 @@ function stepTool (tools: LLMToolDefinition[]): LLMToolDefinition {
                 reasoning: { type: 'string' },
                 state: STATE_SCHEMA,
                 learned: LEARNED_SCHEMA,
+                remember: REMEMBER_SCHEMA,
+                reminded: REMINDED_SCHEMA,
                 language: { type: 'string' },
                 actions: {
                     type: 'array',
@@ -92,7 +106,7 @@ function stepTool (tools: LLMToolDefinition[]): LLMToolDefinition {
                     },
                 },
             },
-            required: ['reasoning', 'language', 'state', 'learned', 'actions'],
+            required: ['reasoning', 'language', 'state', 'learned', 'remember', 'reminded', 'actions'],
             additionalProperties: false,
         },
     }
@@ -105,8 +119,8 @@ function reflectTool (): LLMToolDefinition {
         strict: true,
         parameters: {
             type: 'object',
-            properties: { reasoning: { type: 'string' }, language: { type: 'string' }, state: STATE_SCHEMA, learned: LEARNED_SCHEMA },
-            required: ['reasoning', 'language', 'state', 'learned'],
+            properties: { reasoning: { type: 'string' }, language: { type: 'string' }, state: STATE_SCHEMA, learned: LEARNED_SCHEMA, remember: REMEMBER_SCHEMA, reminded: REMINDED_SCHEMA },
+            required: ['reasoning', 'language', 'state', 'learned', 'remember', 'reminded'],
             additionalProperties: false,
         },
     }
@@ -293,6 +307,8 @@ export function readModeResponse (mode: SkillMode, skill: string, response: LLMR
             ...(call.arguments.language ? { language: call.arguments.language } : {}),
             state: call.arguments.state,
             learned: call.arguments.learned,
+            remember: call.arguments.remember,
+            reminded: call.arguments.reminded,
             actions: actions.map((action: any) => ({ tool: action?.tool, arguments: parseArguments(skill, String(action?.tool), action?.arguments_json) })),
         }))
     }
@@ -306,6 +322,8 @@ export function readModeResponse (mode: SkillMode, skill: string, response: LLMR
         ...(reflect?.arguments.language ? { language: reflect.arguments.language } : {}),
         state: reflect?.arguments.state ?? {},
         learned: reflect?.arguments.learned ?? [],
+        remember: reflect?.arguments.remember ?? [],
+        reminded: reflect?.arguments.reminded ?? [],
         actions: actions.map(action => ({ tool: action.name, arguments: action.arguments })),
     }))
 }

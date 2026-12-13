@@ -4,6 +4,7 @@ import { ChatRepository } from '@services/chats/repositories'
 import { WorkspaceItemRepository } from '@services/workspaces/repositories'
 import type { WorkspaceItemProps } from '@services/workspaces/entities'
 import type { ChatProps } from '@services/chats/entities/chat.entity'
+import { MemoryRepository } from '@services/memories/repositories'
 import { searchDocuments, SearchDocument, SearchMatch } from './utils/search-content'
 
 export enum ContextSearchScope {
@@ -15,6 +16,7 @@ export enum ContextSource {
     MESSAGE = 'message',
     FILE = 'file',
     NOTE = 'note',
+    MEMORY = 'memory',
 }
 
 export interface ContextSearchOptions {
@@ -28,6 +30,7 @@ export interface ContextSearchArgs {
     scope?: ContextSearchScope
     from?: string
     to?: string
+    source?: ContextSource
 }
 
 export interface ContextSearchParams {
@@ -35,13 +38,16 @@ export interface ContextSearchParams {
     chatId: string
     organizationId?: string
     currentMessageId?: string
+    memory?: boolean
     options?: ContextSearchOptions
 }
 
 interface ContextEntry {
     source: ContextSource
-    chat_id: string
+    chat_id?: string
     chat_title?: string
+    key?: string
+    status?: string
     date: string
     role?: string
     name?: string
@@ -85,7 +91,30 @@ async function chatsOf (params: ContextSearchParams, scope: ContextSearchScope, 
     return new ChatRepository().findForSearch(where, limit, Scope.canView(params.actor))
 }
 
+async function memoriesOf (params: ContextSearchParams) {
+    if (!params.memory) return []
+
+    const organizationId = params.organizationId ? new ObjectId(params.organizationId) : null
+
+    return new MemoryRepository().findByOwner(new ObjectId(params.actor.userId), organizationId, Scope.canView(params.actor))
+}
+
 export async function searchInContext (params: ContextSearchParams, args: ContextSearchArgs): Promise<ContextSearchResult> {
+    if (args.source === ContextSource.MEMORY) {
+        const memories = await memoriesOf(params)
+
+        return {
+            matches: memories.map(memory => ({
+                source: ContextSource.MEMORY,
+                key: memory.key,
+                record: memory.content,
+                date: memory.rememberAt ?? createdAt(memory).toISOString().slice(0, 10),
+                ...(memory.status ? { status: memory.status } : {}),
+            })),
+            incomplete: false,
+        }
+    }
+
     const { recencyWeight = DEFAULT_RECENCY_WEIGHT, halfLifeDays = DEFAULT_HALF_LIFE_DAYS, maxChats = DEFAULT_MAX_CHATS } = params.options ?? {}
     const scope = args.scope === ContextSearchScope.CHAT ? ContextSearchScope.CHAT : ContextSearchScope.ALL
     const from = toDate(args.from, false)
@@ -109,7 +138,7 @@ export async function searchInContext (params: ContextSearchParams, args: Contex
         if (from !== undefined && date.getTime() < from) return
         if (to !== undefined && date.getTime() > to) return
 
-        const title = titles.get(entry.chat_id)
+        const title = entry.chat_id ? titles.get(entry.chat_id) : undefined
         found.push({ content, date, meta: { ...entry, ...(title ? { chat_title: title } : {}), date: date.toISOString().slice(0, 10) } })
     }
 
@@ -122,6 +151,12 @@ export async function searchInContext (params: ContextSearchParams, args: Contex
 
     for (const item of items) {
         add(item.content, createdAt(item), { source: item.kind as ContextSource, chat_id: String(item.chatId), name: item.name })
+    }
+
+    if (scope === ContextSearchScope.ALL) {
+        for (const memory of await memoriesOf(params)) {
+            add(memory.content, createdAt(memory), { source: ContextSource.MEMORY, key: memory.key, ...(memory.status ? { status: memory.status } : {}) })
+        }
     }
 
     const documents: SearchDocument<ContextEntry>[] = []
