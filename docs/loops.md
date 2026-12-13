@@ -78,6 +78,10 @@ ctx.chat
 ctx.task
 ctx.chatOptions
 ctx.tools
+ctx.history
+ctx.summary
+ctx.files
+ctx.memory
 ctx.skillParams
 ctx.baseParams
 ctx.logger
@@ -85,6 +89,8 @@ ctx.logger
 
 - `ctx.chat` is the `Chat` entity: state, settings, messages and tasks.
 - `ctx.task` is the active `AgentTask`, if one exists.
+- `ctx.history`, `ctx.summary` and `ctx.files` are the recent messages, the summary of the older ones and the files of the chat.
+- `ctx.memory` is what is kept about the user, or `undefined` when [memory](memory.md) is off.
 - `ctx.skillParams` is what you spread into `Skill.run`. See [skills](skills.md).
 - `ctx.baseParams` is what a `Tool` receives next to its arguments.
 
@@ -95,6 +101,7 @@ The second argument is the services of the [harness](harness.md) that the loop c
 | Member | What it does |
 | --- | --- |
 | `reply(content)` | Sends a message to the user. |
+| `updateMemory(output, opts)` | Applies the `remember` of a model output. See [upgrading to 0.33](upgrading-to-0.33.md#custom-loops). |
 | `executionMode` | `interactive` or `autonomous`, taken from the run. |
 | `answerQuestion(question)` | In an autonomous run, answers a question of the model on behalf of the absent user and returns the answer, or `undefined` when it cannot. In an interactive run it always returns `undefined`, and the loop pauses and asks the user. |
 | `setNextNode(node)` | Chooses the next node. `undefined` falls back to the initial node on the next message. |

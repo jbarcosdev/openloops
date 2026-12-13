@@ -25,6 +25,8 @@ Start with the integration guide, then read only the pages you need. All pages a
 - [Guardrails](guardrails.md): input guards before the model
 - [The harness](harness.md): tool pipeline, workspace, approvals, language, limits
 - [Attachments](attachments.md): sending files with a message, supported formats, storage and trust
+- [Memory](memory.md): preferences, facts and reminders of each user, and how to manage them
+- [Upgrading to 0.33](upgrading-to-0.33.md): what to do when coming from 0.31
 
 ## Connect and schedule
 

@@ -74,7 +74,7 @@ A custom loop reads `ctx.history`, `ctx.summary` and `ctx.files`.
 
 ### Searching the context
 
-`search_in_context` searches the messages, attached files and saved notes of the chats of the user in the organization of the current chat. It never searches the chats of another user or organization, deleted chats, messages left out of the context or what tools returned. It uses the same word search as `find`, and recent entries weigh a bit more. `read_context` opens a file or note of another chat when given its `chat`.
+`search_in_context` searches the messages, attached files and saved notes of the chats of the user in the organization of the current chat, and the [memory](memory.md) of the user. It never searches the chats of another user or organization, deleted chats, messages left out of the context or what tools returned. It uses the same word search as `find`, and recent entries weigh a bit more. `read_context` opens a file or note of another chat when given its `chat`.
 
 ```ts
 new Agent({

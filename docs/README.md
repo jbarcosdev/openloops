@@ -2,6 +2,8 @@
 
 Start with the [README](../README.md) for what `openloops` is and how to run it. These pages go deeper, grouped by what you are trying to do.
 
+> **Updating from 0.31?** Read [upgrading to 0.33](upgrading-to-0.33.md): memory, context search and compaction are on by default.
+
 > **Updating from 0.10?** 0.11 is a breaking release: users, authentication and secrets now come from `nanosaas`. Read [migrating to 0.11](migrating-to-0.11.md) before you update.
 
 ## Start here
@@ -31,6 +33,7 @@ Start with the [README](../README.md) for what `openloops` is and how to run it.
 | [Guardrails](guardrails.md) | Blocking input before the model sees it, ready-made guards and writing your own. |
 | [The harness](harness.md) | The tool pipeline, native tools, the workspace, discovery, approvals, language and limits. |
 | [Attachments](attachments.md) | Sending files with a message: what is read, what is stored and what the model sees. |
+| [Memory](memory.md) | Preferences, facts and reminders of each user: how they are saved, turning it off and managing them. |
 
 ## Connect to the outside world
 
