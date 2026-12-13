@@ -36,7 +36,7 @@ The model always has these tools, next to the ones you register:
 | Tool | What it does |
 | --- | --- |
 | `search_tools` | Finds tools by keyword. With `server` it lists the tools of one MCP server. |
-| `read_context` | Reads a workspace item. Supports a `path` into structured content, paging and `find` to locate an entry inside a large result without reading the whole list. |
+| `read_context` | Reads a workspace item. Supports a `path` into structured content, paging and `find` to search a large result or file without reading all of it (see below). |
 | `save_context` | Keeps a note in the task workspace. It can be referenced later as `{{context.<name>}}`. |
 | `ask_user` | Pauses the task to ask the user a question. The answer comes back as the result of the action. |
 | `respond` | Delivers the final answer and ends the task. |
@@ -48,6 +48,8 @@ Tool outputs can be huge. When an output is longer than a few thousand character
 Workspace items belong to a chat and a task, so they survive between runs of the same conversation.
 
 ## Tool discovery
+
+`find` takes words, not an exact phrase. It splits the content by its format (JSON records, CSV and Markdown table rows with their header, paragraphs under their heading), ignores case, accents, separators and filler words (articles, prepositions, connectors and the like, in Spanish, English, French, Italian, Portuguese, Russian and Ukrainian), and returns the entries with any of the words, best first: rare words and the exact phrase weigh more. Each result carries its `path` or `offset`, and `missing` lists the words it does not have. A record over 600 characters comes as `partial`, with its matching fields. On a huge item the search stops at a limit and says so in `search_incomplete`. A page holds up to 20 entries or about 8,000 characters, and `page` asks for the next one. A plural also finds the singular (words ending in `s` or `es`), a Cyrillic word of five letters or more also finds its other endings, and text written without spaces (Chinese, Japanese, Thai) is searched by the words that `Intl.Segmenter` finds. Other languages match word by word with no rules of their own. It is a word search with no embeddings, so a synonym is only found when the model sends it.
 
 When your agent has more than 15 local tools, the model gets a summary per source instead of the full catalog and finds tools with `search_tools`. Tools found this way are declared from the next cycle on.
 

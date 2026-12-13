@@ -1,0 +1,398 @@
+export interface SearchMatch {
+    path: string
+    record: any
+    offset?: number
+    section?: string
+    missing?: string[]
+    partial?: boolean
+}
+
+export interface SearchResult {
+    matches: SearchMatch[]
+    incomplete: boolean
+}
+
+interface Value {
+    path: string
+    text: string
+    raw?: unknown
+}
+
+interface Fragment {
+    path: string
+    record: any
+    offset?: number
+    section?: string
+    values: Value[]
+    labels: string
+}
+
+interface Line {
+    start: number
+    end: number
+    text: string
+}
+
+const MAX_PASSAGE_CHARS = 1200
+const SHORT_PASSAGE_CHARS = 200
+const LONG_STRING_CHARS = 600
+const MAX_GROUPED_CHARS = 1200
+const MAX_RECORD_CHARS = 600
+const MAX_NODES = 1_000_000
+const MAX_DEPTH = 12
+const MAX_TERMS = 20
+const MIN_TERM_CHARS = 2
+const MIN_PREFIX_TERM_CHARS = 3
+const MIN_INNER_TERM_CHARS = 5
+const CSV_DELIMITERS = [',', ';', '\t']
+const CSV_SAMPLE_ROWS = 10
+const CSV_MAX_HEADER_CHARS = 60
+const HEADING = /^#{1,6} +/
+const TABLE_DIVIDER = /^[|\-: \t]+$/
+const BREAKS = ['\n', '. ', '。', ' ']
+const CYRILLIC_SCRIPT = /\p{Script=Cyrillic}/u
+const MIN_CYRILLIC_STEM_CHARS = 5
+const WRITTEN_BONUS = 0.25
+const WRITTEN_WORD = /[\p{L}\p{M}\p{N}]+(?:[-_./][\p{L}\p{M}\p{N}]+)*/gu
+const UNSPACED_SCRIPT = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]/u
+const SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'word' })
+
+const toWords = (text: string): string => ` ${text.normalize('NFD').replace(/([\p{Script=Latin}\p{Script=Greek}])\p{M}+/gu, '$1').normalize('NFC').toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()}`
+
+const squash = (words: string): string => words.replaceAll(' ', '')
+
+const STOP_WORDS = new Set('a al ante con contra de del desde durante e el en entre hacia hasta la las le les lo los mas me mi mis ni nos o para pero por que se segun sin sobre su sus te tras tu tus u un una unas uno unos y ya como cual cuales cuando donde porque pues aunque sino si quien quienes este esta estos estas ese esa esos esas eso esto es son ser fue an and are as at be been but by for from how if in into is it its of on or so than that the their them then there these they this those to was were what when where which who whose why with des du au aux et ou mais donc ne pas qui quoi dont ce cet cette ces ses leur leurs mon mes ta tes nous vous ils elles il elle je dans sous avec sans pour par chez vers est sont été être combien comment quand gli dello della dei degli delle allo alla agli alle dal dalla nel nella nei nelle sul sulla per tra fra che chi cui quanto quale quali sono essere questo questa quello quella suo sua loro ti ci vi non ed od ma di da os um uma uns umas do dos das na nas ao aos pelo pela com sem sob quem qual quais onde são foi essa isto isso seu seus suas não em 什么 多少 是否 如何 怎么 哪些 可以 这个 那个 一个 から まで です ます する した して いる ある こと もの ため よう これ それ あれ どの どう на не что это как по из за от для при или но же ли бы его ее их он она они мы вы то так все уже если чтобы где когда какой какая какие какое кто чем под над без до во со об будет быть был была были есть що це як із від або але чи би його її їх він вона вони ми ви вже якщо щоб де коли який яка які яке хто чим під у зі про буде бути був була були є та'.split(' ').map(word => squash(toWords(word))))
+
+function termsOf (piece: string): string[] {
+    if (!UNSPACED_SCRIPT.test(piece)) return [piece]
+
+    const words = [...SEGMENTER.segment(piece)].filter(part => part.isWordLike && part.segment.length >= MIN_TERM_CHARS).map(part => part.segment)
+
+    return words.length ? words : [piece]
+}
+
+function wordsOf (query: string): string[] {
+    return (query.match(WRITTEN_WORD) ?? []).flatMap(word => /\p{N}/u.test(word) && squash(toWords(word)).length >= MIN_INNER_TERM_CHARS ? [word] : word.split(/[-_./]/))
+}
+
+function variantsOf (term: string): string[] {
+    if (CYRILLIC_SCRIPT.test(term)) return term.length < MIN_CYRILLIC_STEM_CHARS ? [term] : [term, term.slice(0, term.length > MIN_CYRILLIC_STEM_CHARS ? -2 : -1)]
+
+    const singulars = ['s', 'es'].filter(ending => term.endsWith(ending) && term.length - ending.length >= MIN_PREFIX_TERM_CHARS).map(ending => term.slice(0, -ending.length))
+
+    return [term, ...singulars]
+}
+
+function linesOf (text: string): Line[] {
+    const lines: Line[] = []
+
+    for (let start = 0; start < text.length;) {
+        const found = text.indexOf('\n', start)
+        const end = found < 0 ? text.length : found
+        lines.push({ start, end, text: text.slice(start, end) })
+        start = end + 1
+    }
+
+    return lines
+}
+
+function countDelimiter (row: string, delimiter: string): number {
+    let count = 0
+    let quoted = false
+
+    for (const char of row) {
+        if (char === '"') quoted = !quoted
+        else if (char === delimiter && !quoted) count++
+    }
+
+    return count
+}
+
+function csvRows (text: string): Line[] {
+    const rows: Line[] = []
+    let open: Line | undefined
+
+    for (const line of linesOf(text)) {
+        open = open ? { start: open.start, end: line.end, text: text.slice(open.start, line.end) } : line
+        if (open.text.split('"').length % 2 === 0 && open.text.length < MAX_PASSAGE_CHARS) continue
+        if (open.text.trim()) rows.push(open)
+        open = undefined
+    }
+
+    if (open) rows.push(open)
+
+    return rows
+}
+
+function cut (text: string, from: number, to: number): number {
+    if (to - from <= MAX_PASSAGE_CHARS) return to
+
+    const window = text.slice(from, from + MAX_PASSAGE_CHARS)
+
+    for (const mark of BREAKS) {
+        const position = window.lastIndexOf(mark)
+        if (position > MAX_PASSAGE_CHARS / 2) return from + position + mark.length
+    }
+
+    return from + MAX_PASSAGE_CHARS
+}
+
+function passagesOf (text: string, start: number, end: number): { offset: number; passage: string }[] {
+    const passages: { offset: number; passage: string }[] = []
+
+    for (let from = start; from < end;) {
+        const to = cut(text, from, end)
+        const passage = text.slice(from, to)
+        if (passage.trim()) passages.push({ offset: from, passage })
+        from = to
+    }
+
+    return passages
+}
+
+function csvFragments (text: string, path: string): Fragment[] | undefined {
+    const sample = csvRows(text.slice(0, MAX_PASSAGE_CHARS * CSV_SAMPLE_ROWS)).slice(0, CSV_SAMPLE_ROWS)
+    if (sample.length < 3) return undefined
+
+    const header = sample[0].text.trim()
+    const delimiter = CSV_DELIMITERS.find(candidate => {
+        const count = countDelimiter(header, candidate)
+        return count > 0 && sample.every(row => countDelimiter(row.text, candidate) === count)
+    })
+
+    if (!delimiter || header.startsWith('|') || header.includes(`${delimiter} `)) return undefined
+    if (header.split(delimiter).some(cell => cell.length > CSV_MAX_HEADER_CHARS)) return undefined
+
+    return csvRows(text).slice(1).flatMap(row => {
+        const long = row.text.length > MAX_PASSAGE_CHARS
+        const parts = long ? passagesOf(text, row.start, row.end) : [{ offset: row.start, passage: row.text }]
+
+        return parts.map(({ offset, passage }) => ({ path, record: `${header}\n${passage.trim()}`, offset, values: [{ path, text: passage }], labels: header }))
+    })
+}
+
+function textFragments (text: string, path: string): Fragment[] {
+    const fragments: Fragment[] = []
+    let section: string | undefined
+    let header: string | undefined
+    let block: { start: number; end: number; body: boolean; section?: string } | undefined
+
+    const add = (start: number, record: string, body: string, labels: string, under?: string) => {
+        fragments.push({ path, record, offset: start, ...(under ? { section: under } : {}), values: [{ path, text: body }], labels: `${under ?? ''} ${labels}` })
+    }
+
+    let lone: Line | undefined
+
+    const addPassages = (start: number, end: number, under?: string) => {
+        for (const { offset, passage } of passagesOf(text, start, end)) add(offset, passage, passage, '', under)
+    }
+
+    const flush = () => {
+        if (!block) return
+
+        addPassages(block.start, block.end, block.section)
+        block = undefined
+    }
+
+    const flushLone = () => {
+        if (lone) addPassages(lone.start, lone.end, section)
+        lone = undefined
+    }
+
+    for (const line of linesOf(text)) {
+        const row = line.text.startsWith('|')
+        if (!row) {
+            header = undefined
+            flushLone()
+        }
+
+        if (row) {
+            flush()
+            if (header === undefined) {
+                header = line.text
+                lone = line
+            } else if (!TABLE_DIVIDER.test(line.text)) {
+                lone = undefined
+
+                if (line.text.length > MAX_PASSAGE_CHARS) addPassages(line.start, line.end, section)
+                else add(line.start, `${header}\n${line.text}`, line.text, header, section)
+            }
+
+            continue
+        }
+
+        const heading = HEADING.test(line.text)
+        const blank = !line.text.trim()
+
+        if (block && (heading && block.body || blank && block.end - block.start >= SHORT_PASSAGE_CHARS)) flush()
+        if (heading) section = line.text.replace(HEADING, '').trim()
+        if (blank) continue
+
+        if (!block) block = { start: line.start, end: line.end, body: false, section }
+
+        block.end = line.end
+        block.body = block.body || !heading
+        if (heading) block.section = section
+        if (block.end - block.start >= MAX_PASSAGE_CHARS) flush()
+    }
+
+    flush()
+    flushLone()
+
+    return fragments
+}
+
+function parseJson (text: string): unknown {
+    if (!/^\s*[[{]/.test(text)) return undefined
+
+    try {
+        return JSON.parse(text)
+    } catch {
+        return undefined
+    }
+}
+
+const isScalar = (value: unknown): boolean => ['string', 'number', 'boolean'].includes(typeof value)
+
+const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const holdsList = (value: unknown, depth: number = 0): boolean => depth <= MAX_DEPTH && (Array.isArray(value)
+    ? value.some(isObject)
+    : isObject(value) && Object.values(value).some(item => holdsList(item, depth + 1)))
+
+function fragmentsOf (root: unknown): { fragments: Fragment[]; incomplete: boolean } {
+    const fragments: Fragment[] = []
+    let nodes = 0
+    let incomplete = false
+
+    const beyondLimit = (depth: number) => {
+        const beyond = nodes++ > MAX_NODES || depth > MAX_DEPTH
+        incomplete ||= beyond
+
+        return beyond
+    }
+
+    const addText = (text: string, path: string) => {
+        const parsed = parseJson(text)
+        if (parsed !== undefined) return walk(parsed, path, 0)
+
+        for (const fragment of csvFragments(text, path) ?? textFragments(text, path)) fragments.push(fragment)
+    }
+
+    const collect = (value: unknown, path: string, values: Value[], keys: string[], depth: number) => {
+        if (beyondLimit(depth)) return
+
+        if (typeof value === 'string' && value.length > LONG_STRING_CHARS) addText(value, path)
+        else if (isScalar(value)) values.push({ path, text: String(value), raw: value })
+        else if (Array.isArray(value)) value.forEach((item, index) => collect(item, `${path}[${index}]`, values, keys, depth + 1))
+        else if (isObject(value)) Object.entries(value).forEach(([key, item]) => {
+            keys.push(key)
+            collect(item, path ? `${path}.${key}` : key, values, keys, depth + 1)
+        })
+    }
+
+    const walk = (value: unknown, path: string, depth: number) => {
+        if (beyondLimit(depth)) return
+
+        if (typeof value === 'string' && value.length > LONG_STRING_CHARS) return addText(value, path)
+
+        if (Array.isArray(value)) return value.forEach((item, index) => walk(item, `${path}[${index}]`, depth + 1))
+
+        const values: Value[] = []
+        const keys: string[] = []
+
+        if (isObject(value)) {
+            const entries = Object.entries(value)
+            const split = holdsList(value) || (entries.some(([, item]) => isObject(item)) && JSON.stringify(value).length > MAX_GROUPED_CHARS)
+
+            for (const [key, item] of entries) {
+                const itemPath = path ? `${path}.${key}` : key
+                const scalars = Array.isArray(item) && item.every(isScalar)
+
+                if (split && (isObject(item) || (Array.isArray(item) && !scalars))) walk(item, itemPath, depth + 1)
+                else {
+                    keys.push(key)
+                    collect(item, itemPath, values, keys, depth + 1)
+                }
+            }
+        } else if (isScalar(value)) values.push({ path, text: String(value), raw: value })
+
+        if (values.length) fragments.push({ path, record: value, values, labels: keys.join(' ') })
+    }
+
+    if (typeof root === 'string') addText(root, '')
+    else walk(root, '', 0)
+
+    return { fragments, incomplete }
+}
+
+function excerptOf (record: unknown, values: Value[], matched: string[]): { record: unknown; partial?: boolean } {
+    if (JSON.stringify(record).length <= MAX_RECORD_CHARS) return { record }
+
+    const excerpt: Record<string, unknown> = {}
+    let size = 0
+
+    for (const { path, raw } of [...values.filter(value => matched.includes(value.path)), ...values.filter(value => !matched.includes(value.path))]) {
+        const chars = JSON.stringify({ [path]: raw }).length
+        if (size && size + chars > MAX_RECORD_CHARS) continue
+
+        excerpt[path] = raw
+        size += chars
+    }
+
+    return { record: excerpt, partial: true }
+}
+
+export function searchContent (content: unknown, query: string): SearchResult {
+    const written = wordsOf(query).flatMap(termsOf)
+    const all = [...new Map(written.map(word => [squash(toWords(word)), word])).entries()].filter(([term]) => term)
+    const meaningful = all.filter(([term]) => /\p{N}/u.test(term) || (term.length >= MIN_TERM_CHARS && !STOP_WORDS.has(term)))
+    const terms = (meaningful.length ? meaningful : all).slice(0, MAX_TERMS)
+    if (!terms.length) return { matches: [], incomplete: false }
+
+    const phrase = squash(toWords(query))
+    const has = (words: string, squashed: string, term: string) => {
+        if (UNSPACED_SCRIPT.test(term)) return squashed.includes(term)
+        if (term.length < MIN_PREFIX_TERM_CHARS) return `${words} `.includes(` ${term} `)
+        return variantsOf(term).some(variant => words.includes(` ${variant}`) || (variant.length >= MIN_INNER_TERM_CHARS && squashed.includes(variant)))
+    }
+
+    const { fragments, incomplete } = fragmentsOf(content)
+    const scanned = fragments.map(fragment => {
+        const values = fragment.values.map(({ path, text, raw }) => {
+            const words = toWords(text)
+            return { path, raw, text, words, squashed: squash(words) }
+        })
+        const labels = toWords(fragment.labels)
+        const hits = terms.map(([term]) => values.some(value => has(value.words, value.squashed, term)))
+        const labelled = terms.map(([term], index) => hits[index] || has(labels, squash(labels), term))
+        const written = terms.map(([term]) => values.some(value => value.words.includes(` ${term}`)))
+        const exact = values.some(value => value.squashed.includes(phrase))
+
+        return { fragment, values, hits, labelled, written, exact }
+    })
+
+    const frequency = terms.map((_, index) => scanned.filter(entry => entry.labelled[index]).length)
+    const weights = frequency.map(count => Math.log(1 + (scanned.length - count + 0.5) / (count + 0.5)))
+    const total = weights.reduce((sum, weight) => sum + weight, 0)
+
+    const matches = scanned
+        .filter(entry => entry.exact || entry.hits.some(Boolean))
+        .map(entry => ({ ...entry, score: entry.labelled.reduce((sum, hit, index) => sum + (hit ? weights[index] * (entry.written[index] ? 1 + WRITTEN_BONUS : 1) : 0), entry.exact ? total : 0) }))
+        .sort((a, b) => b.score - a.score)
+        .map(({ fragment, values, labelled, exact }) => {
+            const { path, record, offset, section } = fragment
+            const hits = values.filter(value => terms.some(([term]) => has(value.words, value.squashed, term)))
+            const missing = exact ? [] : terms.filter((_, index) => !labelled[index]).map(([, word]) => word)
+
+            return {
+                path: offset === undefined ? hits[0]?.path ?? path : path,
+                ...(offset === undefined ? excerptOf(record, values, hits.map(value => value.path)) : { record }),
+                ...(offset === undefined ? {} : { offset }),
+                ...(section ? { section } : {}),
+                ...(missing.length ? { missing } : {}),
+            }
+        })
+
+    return { matches, incomplete }
+}

@@ -2,6 +2,20 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.30.0
+
+### Added
+
+- `read_context` takes `page` to go through the results of `find`.
+
+### Changed
+
+- `find` searches by words: an entry with any of them matches and the best ones come first. It ignores accents and the filler words of Spanish, English, French, Italian, Portuguese, Russian and Ukrainian, finds the singular of a plural and other endings of Cyrillic words, works with Chinese, Japanese and Thai, finds numbers and words spread over the fields of a JSON record, and returns CSV and table rows with their header. Results that do not have all the words list them in `missing`.
+- A page of `find` results holds up to 20 entries or about 8,000 characters. Before, only the first 20 entries could be seen.
+- A large record shows the fields that match, marked as `partial`, instead of its first 600 characters.
+- `find` covers five times more data, and says in `search_incomplete` when part of an item was not searched.
+- `reasoning_engine` 2.7.0 and AGI loop 1.14.0.
+
 ## 0.29.1
 
 ### Changed

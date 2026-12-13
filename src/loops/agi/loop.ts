@@ -34,7 +34,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.13.0'
+        return '1.14.0'
     }
 
     get author () {

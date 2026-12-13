@@ -83,18 +83,20 @@ describe('read_context find', () => {
         const { run } = setup({ out_4_1: sites })
         const { output } = await run('read_context', { name: 'out_4_1', find: 'belmont dev warehouse' })
 
-        expect(output.total_matches).toBe(3)
+        expect(output.total_matches).toBe(4)
         expect(output.matches[0].record.wc_site_id).toBe('a1')
         expect(output.matches[1].record.wc_site_id).toBe('b2')
         expect(output.matches[0].path).toBe('result.items[0].name')
+        expect(output.matches[3]).toMatchObject({ record: { wc_site_id: 'c3' }, missing: ['warehouse'] })
     })
 
-    it('falls back to matching all the words', async () => {
+    it('puts the entry with more of the words first and says what the others lack', async () => {
         const { run } = setup({ out_4_1: sites })
         const { output } = await run('read_context', { name: 'out_4_1', find: 'hw system dev' })
 
-        expect(output.total_matches).toBe(1)
         expect(output.matches[0].record.wc_site_id).toBe('c3')
+        expect(output.matches[0].missing).toBeUndefined()
+        expect(output.matches[1].missing).toEqual(['hw', 'system'])
     })
 
     it('gives a hint when nothing matches', async () => {
@@ -112,22 +114,34 @@ describe('read_context find', () => {
         expect(output.total_matches).toBe(1)
     })
 
-    it('caps the matches and says so', async () => {
+    it('pages the matches', async () => {
         const many = { rows: Array.from({ length: 50 }, (_, i) => ({ name: `needle ${i}` })) }
         const { run } = setup({ big: many })
-        const { output } = await run('read_context', { name: 'big', find: 'needle' })
+        const first = (await run('read_context', { name: 'big', find: 'needle' })).output
+        const last = (await run('read_context', { name: 'big', find: 'needle', page: 3 })).output
 
-        expect(output.total_matches).toBe(50)
-        expect(output.matches).toHaveLength(20)
-        expect(output.note).toContain('20')
+        expect(first).toMatchObject({ total_matches: 50, page: 1, pages: 3 })
+        expect(first.matches).toHaveLength(20)
+        expect(first.note).toContain('page 2')
+        expect(last.matches).toHaveLength(10)
+        expect(last.note).toBeUndefined()
     })
 
-    it('cuts very long records', async () => {
+    it('keeps a page within its size', async () => {
+        const rows = Array.from({ length: 40 }, (_, i) => ({ name: `needle ${i}`, detail: 'x'.repeat(500) }))
+        const { run } = setup({ big: { rows } })
+        const { output } = await run('read_context', { name: 'big', find: 'needle' })
+
+        expect(JSON.stringify(output.matches).length).toBeLessThan(9000)
+        expect(output.pages).toBeGreaterThan(2)
+    })
+
+    it('returns only the matching fields of a very long record', async () => {
         const { run } = setup({ big: { rows: [{ name: 'needle', text: 'x'.repeat(2000) }] } })
         const { output } = await run('read_context', { name: 'big', find: 'needle' })
 
-        expect(typeof output.matches[0].record).toBe('string')
-        expect(output.matches[0].record).toHaveLength(600)
+        expect(output.matches[0]).toMatchObject({ partial: true, record: { 'rows[0].name': 'needle' } })
+        expect(JSON.stringify(output.matches[0]).length).toBeLessThan(700)
     })
 })
 
