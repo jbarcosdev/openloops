@@ -18,6 +18,7 @@ jobs:
                   node-version: 24
             - run: corepack enable
             - run: yarn install --immutable
+            - run: yarn typecheck
             - run: yarn test
 
     publish:

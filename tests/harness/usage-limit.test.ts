@@ -73,8 +73,7 @@ describe('Usage limit', () => {
         })
 
         it('names an empty chat with the blocked message', async () => {
-            const { Agent: Openloops } = await import('@harness/index')
-            const chat = await Openloops.createChatSession(env.user)
+            const chat = await Agent.createChatSession(env.user)
             getStats.mockResolvedValue(stats(1))
             const result = await new Agent({ loop: idle() }).run({ input: { message: 'what did I spend this month?', chatId: chat._id!.toString() }, actor: env.user, usageLimit: limit })
 

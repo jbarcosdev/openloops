@@ -1,4 +1,4 @@
-import { setMongoDBClientProvider, ObjectId } from 'nanosaas/db'
+import { setMongoDBClientProvider, ObjectId, Scope } from 'nanosaas/db'
 import { McpServer } from '@services/mcp-servers/entities'
 import { CreateConnectorUseCase } from '@services/connectors/admin/use-cases/create-connector.use-case'
 import { UpdateConnectorUseCase } from '@services/connectors/admin/use-cases/update-connector.use-case'
@@ -11,6 +11,7 @@ import { ConnectorAuth } from '@services/connectors/entities'
 import { findVisibleConnector, listVisibleConnectors } from '@services/connectors/visible'
 import { resolveConnectorHeaders } from '@services/connectors/credentials'
 import { connectorProviders, connectorServices } from '@services/connectors/sources'
+import { ConnectorRepository } from '@services/connectors/repositories'
 import { getIntegrationAccessToken } from 'nanosaas/integrations'
 import { listManagedOrganizations } from 'nanosaas/organizations'
 import { SharePermission, ShareType } from 'nanosaas/common'
@@ -473,9 +474,6 @@ describe('connectors of the back office', () => {
 
 class ConnectorRepositoryProbe {
     async secretOf (id: string): Promise<string | undefined> {
-        const { ConnectorRepository } = await import('@services/connectors/repositories')
-        const { Scope } = await import('nanosaas/db')
-
         return (await new ConnectorRepository().findById(id, Scope.system('test')))?.oauth?.clientSecret
     }
 }
