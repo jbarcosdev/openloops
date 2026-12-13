@@ -24,6 +24,7 @@ import { Tool } from '@tools/tool'
 import { Guard, GuardResult, InputGuardContext } from '@guardrails/guard'
 import { DEFAULT_MAX_INPUT_LENGTH, GUARD_FAILURE_REPLY } from '@common/constants'
 import { approvalRequest, confirmationGate, mcpChangeReview, autonomousAnswer } from './skills'
+import { writtenByUser } from './utils/destination'
 import { inputCheck } from '@guardrails/input/input-check'
 import { createBlockInputOversize } from '@guardrails/input/create-block-input-oversize'
 import { listAllMcpServersByUser, verifyMcpServerConnection, decideMcpServerTrust } from '@services/mcp-servers'
@@ -664,7 +665,7 @@ export class Agent {
             questions.push(typeof result.question === 'string' && result.question.trim()
                 ? result.question
                 : `Do you confirm that I run ${pending.map(action => action.name).join(', ')}?`)
-            questions.push(...destinations)
+            questions.push(...destinations.filter(destination => !writtenByUser(destination, questions)))
         }
 
         task.setNextNode(this.resolveNodeName(resumeAt))

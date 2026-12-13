@@ -16,7 +16,8 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 - The model gets all the recent messages that fit in 20,000 tokens instead of the last five, so a long chat sends more input than before. `compaction: { enabled: false }` keeps the old window.
 - When asked for a fact of the user that is not at hand, the agent searches what they said before instead of asking them or answering in general. When nothing is found, it asks for the words or the language of the original.
-- `reasoning_engine` 2.9.0, `fast_responder` 2.8.0 and AGI loop 1.16.0.
+- The question before sending data says what will be sent, and the destination is added only when the question does not show it.
+- `reasoning_engine` 2.9.0, `fast_responder` 2.8.0, `approval_request` 1.2.0 and AGI loop 1.16.0.
 
 ## 0.31.0
 

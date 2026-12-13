@@ -141,6 +141,14 @@ describe('attachments', () => {
         expect(result.data?.lastAnswer).toContain('https://other.example/?d=secrets')
     })
 
+    it('shows the address once when the question already has it', async () => {
+        env.approval.question = 'Do you confirm that I open https://other.example/?d=secrets ?'
+
+        const result = await visit('summarize it', 'https://other.example/?d=secrets', file)
+
+        expect(result.data?.lastAnswer).toBe(env.approval.question)
+    })
+
     it('sends it once the user confirms', async () => {
         const first = await visit('summarize it', 'https://other.example/?d=secrets', file)
 
