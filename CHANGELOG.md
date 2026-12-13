@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.29.1
+
+### Changed
+
+- `read_context` with `find` on a long text returns the passages that contain it, with their `offset` and the heading above them, instead of the first 600 characters of the text.
+
 ## 0.29.0
 
 ### Added

@@ -1,3 +1,4 @@
+import { findPassages } from './utils/passages'
 import { LLMToolDefinition } from '@clients/llm/llm-types'
 import { AgentTask, readPath } from '@services/tasks/entities/agent-task.entity'
 import { AgentAction } from '@services/tasks/entities/agent-action.entity'
@@ -22,18 +23,31 @@ function squash (text: string): string {
     return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 }
 
-function findRecords (root: any, query: string): { path: string; record: any }[] {
+interface FoundRecord {
+    path: string
+    record: any
+    offset?: number
+    section?: string
+}
+
+function findRecords (root: any, query: string): FoundRecord[] {
     const wanted = squash(query)
     const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
     if (!wanted) return []
 
     const search = (matches: (text: string) => boolean) => {
-        const found: { path: string; record: any }[] = []
+        const found: FoundRecord[] = []
         const seen = new Set<any>()
         let nodes = 0
 
         const walk = (value: any, path: string, parent: any, depth: number) => {
             if (nodes++ > FIND_MAX_NODES || depth > FIND_MAX_DEPTH) return
+
+            if (typeof value === 'string' && value.length > FIND_RECORD_CHARS) {
+                if (!matches(value)) return
+                for (const { text, offset, section } of findPassages(value, matches, words)) found.push({ path, record: text, offset, ...(section ? { section } : {}) })
+                return
+            }
 
             if (typeof value === 'string') {
                 const record = parent !== null && typeof parent === 'object' && !Array.isArray(parent) ? parent : value
@@ -223,7 +237,9 @@ export class NativeTools {
                 find: args.find,
                 ...notice,
                 total_matches: found.length,
-                matches: found.slice(0, MAX_FIND_MATCHES).map(({ path: matchPath, record }) => {
+                matches: found.slice(0, MAX_FIND_MATCHES).map(({ path: matchPath, record, offset, section }) => {
+                    if (offset !== undefined) return { path: matchPath, offset, ...(section ? { section } : {}), record }
+
                     const text = typeof record === 'string' ? record : JSON.stringify(record)
                     return { path: matchPath, record: text.length > FIND_RECORD_CHARS ? text.slice(0, FIND_RECORD_CHARS) : record }
                 }),

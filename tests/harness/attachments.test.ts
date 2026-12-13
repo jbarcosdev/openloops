@@ -1,3 +1,4 @@
+import { findPassages } from '@harness/utils/passages'
 import { writtenByUser } from '@harness/utils/destination'
 import { Tool } from '@tools/tool'
 import { AgentStatus } from '@harness/agent-state'
@@ -86,6 +87,31 @@ describe('attachments', () => {
         await send([{ name: 'a.html', data: Buffer.from('<p>Total</p><p hidden>secret order</p>') }])
 
         expect(input()).not.toContain('secret order')
+    })
+
+    it('finds the passage of a long file, not its beginning', async () => {
+        env.llm.script({ actions: [{ tool: 'read_context', arguments: { name: 'long.txt', find: 'clausula penal' } }] }, answer)
+
+        await send([{ name: 'long.txt', text: `START OF FILE\n${'filler line\n'.repeat(5000)}\n## Sanctions\n\nclausula penal: 500 USD\n` }])
+
+        const output: any = env.actions().find(action => action.name === 'read_context')!.output
+        expect(output.matches).toEqual([{ path: '', offset: expect.any(Number), section: 'Sanctions', record: 'clausula penal: 500 USD\n' }])
+    })
+
+    it('splits a text by structure', () => {
+        const has = (word: string) => (text: string) => text.includes(word)
+        const rows = Array.from({ length: 200 }, (_, index) => `| item ${index} | ${index} USD |`).join('\n')
+        const table = findPassages(`| name | price |\n${rows}`, has('item 150 '), [])
+
+        expect(table).toHaveLength(1)
+        expect(table[0].text.startsWith('| name | price |\n')).toBe(true)
+        expect(table[0].text.length).toBeLessThan(1300)
+
+        const title = findPassages(`${'intro. '.repeat(100)}\n\nArticle 9\n\nThe fee is 30 USD.`, has('Article 9'), [])
+        expect(title[0].text).toBe('Article 9\n\nThe fee is 30 USD.')
+
+        const clause = findPassages('## Article 9\n\nThe fee is 30 USD.\n\n## Article 10\n\nThe term is 2 years.', has('30 USD'), [])
+        expect(clause[0].text).toBe('The fee is 30 USD.')
     })
 
     it('rejects an attachment without data or text', async () => {
