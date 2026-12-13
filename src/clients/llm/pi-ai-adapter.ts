@@ -34,7 +34,11 @@ export function toPiContext (input: { messages: LLMMessage[]; tools?: LLMToolDef
 
             case 'user':
                 seenConversation = true
-                messages.push({ role: 'user', content: message.content, timestamp })
+                messages.push({
+                    role: 'user',
+                    content: message.images?.length ? [{ type: 'text', text: message.content }, ...message.images.map(image => ({ type: 'image' as const, ...image }))] : message.content,
+                    timestamp,
+                })
                 break
 
             case 'assistant': {

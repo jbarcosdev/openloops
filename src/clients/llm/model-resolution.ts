@@ -54,3 +54,12 @@ export async function isKnownModel (provider: string, model: string): Promise<bo
         return false
     }
 }
+
+export async function supportsImages (provider: string, model: string): Promise<boolean> {
+    try {
+        const { builtinModels } = await import('@earendil-works/pi-ai/providers/all')
+        return Boolean(builtinModels().getModel(provider as never, model as never)?.input.includes('image'))
+    } catch {
+        return false
+    }
+}

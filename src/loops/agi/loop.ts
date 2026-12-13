@@ -34,7 +34,11 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.17.0'
+        return '1.18.0'
+    }
+
+    get imageNodes () {
+        return ['fast_responder']
     }
 
     get author () {
@@ -81,6 +85,7 @@ export class AgiLoop extends AgentLoop {
         const result = await fastResponder.run({
             ...ctx.skillParams,
             ...(ctx.attachments ? { input: { attachments: attachmentRefs(ctx.attachments) } } : {}),
+            ...(ctx.images ? { images: ctx.images } : {}),
             contextInjection: {
                 ...this.agentContext(ctx),
                 ...this.conversation(ctx),
@@ -90,7 +95,7 @@ export class AgiLoop extends AgentLoop {
 
         ctx.chat.state?.setLanguage(result.detected_language)
         ctx.chat.setTitle(result.title)
-        await harness.updateMemory(result, { fromUser: true, delivered: result.can_answer })
+        await harness.updateMemory(result, { fromUser: !ctx.images, delivered: result.can_answer })
 
         if (!result.can_answer) {
             const activity = cleanActivity(result.activity)

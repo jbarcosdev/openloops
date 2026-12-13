@@ -1,5 +1,7 @@
 import { AttachmentError, AttachmentFormat, extract } from 'agent-attachments'
-import type { ChatAttachment } from '@services/chats/entities/chat-message.entity'
+import { ChatAttachment, ImageFormat } from '@services/chats/entities/chat-message.entity'
+import type { LLMImage } from '@clients/llm/llm-types'
+import { MAX_IMAGE_BYTES, imageMimeType, toImage } from './images'
 import { Outline, outlineOf } from './utils/outline'
 import type { Workspace } from './workspace'
 
@@ -16,6 +18,8 @@ export interface AttachmentView extends ChatAttachment {
     outline?: Outline
     notice?: string
 }
+
+export class ImageError extends Error {}
 
 const MAX_ATTACHMENTS = 10
 const MAX_NAME_CHARS = 120
@@ -54,7 +58,31 @@ async function freeName (workspace: Workspace, name: string): Promise<string> {
     return candidate
 }
 
-async function readUpload (upload: AttachmentUpload): Promise<{ format: AttachmentFormat; content: string; truncated: boolean; warnings: string[] }> {
+export type ImageReader = (image: LLMImage, name: string) => Promise<string>
+
+interface ReadUpload {
+    format: AttachmentFormat | ImageFormat
+    content: string
+    truncated: boolean
+    warnings: string[]
+}
+
+export function imagesOf (uploads: AttachmentUpload[]): LLMImage[] | undefined {
+    const images = uploads.map(upload => upload.data && upload.data.length <= MAX_IMAGE_BYTES ? toImage(upload.data) : undefined)
+
+    return images.length && images.every(Boolean) ? images as LLMImage[] : undefined
+}
+
+async function readUpload (upload: AttachmentUpload, readImage: ImageReader): Promise<ReadUpload> {
+    const image = upload.data ? toImage(upload.data) : undefined
+
+    if (image) {
+        if (upload.data!.length > MAX_IMAGE_BYTES) throw new ImageError(`The image is larger than ${MAX_IMAGE_BYTES / 1024 / 1024} MB`)
+
+        const content = await readImage(image, cleanName(upload.name))
+        return { format: ImageFormat.IMAGE, content: content.slice(0, MAX_TEXT_CHARS), truncated: content.length > MAX_TEXT_CHARS, warnings: [] }
+    }
+
     if (typeof upload.text !== 'string') {
         const { format, content, truncated, warnings } = await extract({ data: upload.data!, name: upload.name, mimeType: upload.mimeType })
         return { format, content, truncated, warnings }
@@ -63,18 +91,21 @@ async function readUpload (upload: AttachmentUpload): Promise<{ format: Attachme
     return { format: AttachmentFormat.TEXT, content: upload.text.slice(0, MAX_TEXT_CHARS), truncated: upload.text.length > MAX_TEXT_CHARS, warnings: [] }
 }
 
-export async function saveAttachments (uploads: AttachmentUpload[], workspace: Workspace): Promise<AttachmentView[]> {
+export async function saveAttachments (uploads: AttachmentUpload[], workspace: Workspace, readImage: ImageReader): Promise<AttachmentView[]> {
     const views: AttachmentView[] = []
     let budget = INLINE_BUDGET_CHARS
 
-    for (const upload of uploads) {
+    const reads = uploads.map(upload => upload.data && imageMimeType(upload.data) ? readUpload(upload, readImage) : undefined)
+    for (const read of reads) read?.catch(() => undefined)
+
+    for (const [index, upload] of uploads.entries()) {
         const original = cleanName(upload.name)
-        let read: Awaited<ReturnType<typeof readUpload>>
+        let read: ReadUpload
 
         try {
-            read = await readUpload(upload)
+            read = await (reads[index] ?? readUpload(upload, readImage))
         } catch (error) {
-            if (!(error instanceof AttachmentError)) throw error
+            if (!(error instanceof AttachmentError || error instanceof ImageError)) throw error
             views.push({ name: original, error: error.message })
             continue
         }

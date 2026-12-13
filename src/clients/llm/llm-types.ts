@@ -13,9 +13,21 @@ export interface LLMToolDefinition {
     strict?: boolean
 }
 
+export enum ImageMimeType {
+    PNG = 'image/png',
+    JPEG = 'image/jpeg',
+    GIF = 'image/gif',
+    WEBP = 'image/webp',
+}
+
+export interface LLMImage {
+    data: string
+    mimeType: ImageMimeType
+}
+
 export type LLMMessage =
     | { role: 'system'; content: string }
-    | { role: 'user'; content: string }
+    | { role: 'user'; content: string; images?: LLMImage[] }
     | { role: 'assistant'; content: string; toolCalls?: LLMToolCall[]; native?: unknown }
     | { role: 'tool'; toolCallId: string; toolName: string; content: string; isError?: boolean }
 

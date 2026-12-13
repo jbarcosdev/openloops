@@ -6,11 +6,11 @@ import { AgentTask } from '@services/tasks/entities/agent-task.entity'
 import { AgentAction } from '@services/tasks/entities/agent-action.entity'
 import { Tool, BaseParams } from '@tools/tool'
 import { SkillRunOptions } from '@skills/skill'
-import { SelectableThinkingEffort } from '@clients/llm/llm-types'
 import { WeightedKeyword, ScoredTool } from './utils/rank-tools-by-keywords'
 import type { ToolCatalog } from './tool-catalog'
 import { Workspace } from './workspace'
 import type { AttachmentView } from './attachments'
+import type { LLMImage, SelectableThinkingEffort } from '@clients/llm/llm-types'
 import type { MemoryOutput, MemoryView } from './memory'
 import { ToolPipelineRunOptions } from './tool-pipeline'
 
@@ -26,6 +26,7 @@ export interface RunContext {
     requestContext?: RequestContext
     currentMessage: string
     attachments?: AttachmentView[]
+    images?: LLMImage[]
     history?: ChatMessage[]
     summary?: string
     files?: ChatAttachment[]
@@ -82,4 +83,9 @@ export abstract class AgentLoop {
     abstract get version (): string
 
     abstract get author (): Author
+
+    /** Nodes that read `ctx.images` themselves. Before any other node the harness waits for the text of the images. */
+    get imageNodes (): string[] {
+        return []
+    }
 }

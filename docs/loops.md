@@ -82,6 +82,8 @@ ctx.history
 ctx.summary
 ctx.files
 ctx.memory
+ctx.attachments
+ctx.images
 ctx.skillParams
 ctx.baseParams
 ctx.logger
@@ -90,6 +92,7 @@ ctx.logger
 - `ctx.chat` is the `Chat` entity: state, settings, messages and tasks.
 - `ctx.task` is the active `AgentTask`, if one exists.
 - `ctx.history`, `ctx.summary` and `ctx.files` are the recent messages, the summary of the older ones and the files of the chat.
+- `ctx.attachments` are the files of the message. `ctx.images` are its images, only when all its files are images and the model accepts them. A node listed in the `imageNodes` getter of the loop runs while the images are still being read, so it gets `ctx.images` without `ctx.attachments`. Before any other node the harness waits for their text. Pass `images: ctx.images` to `Skill.run` to send them to the model.
 - `ctx.memory` is what is kept about the user, or `undefined` when [memory](memory.md) is off.
 - `ctx.skillParams` is what you spread into `Skill.run`. See [skills](skills.md).
 - `ctx.baseParams` is what a `Tool` receives next to its arguments.

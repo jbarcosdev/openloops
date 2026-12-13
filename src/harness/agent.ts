@@ -39,12 +39,13 @@ import { rankToolsByKeywords, WeightedKeyword, ScoredTool } from './utils/rank-t
 import { AgentIdentity, AgentLoop, AgentLoopNode, AgentProductInfo, Harness, RunContext } from './agent-loop'
 import { AgentStatus, ActivityListener } from './agent-state'
 import { AgentWorkspace } from './workspace'
-import { AttachmentUpload, AttachmentView, attachmentRefs, saveAttachments, validateAttachments } from './attachments'
+import { AttachmentUpload, AttachmentView, ImageError, attachmentRefs, imagesOf, saveAttachments, validateAttachments } from './attachments'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
 import { ContextSearchOptions, ContextSearchParams, ContextSource, readContextItem, searchInContext } from './context-search'
 import { CompactionOptions, CompactionSettings, DEFAULT_COMPACTION, compactionActivity, historyOf, planCompaction } from './history'
 import { historySummarizer } from './skills/history-summarizer'
+import { imageTranscriber } from './skills/image-transcriber'
 import { toolNamespace, uniqueToolNamespace } from './utils/tool-namespace'
 import { buildToolCatalog, isDeclarable, needsSearch, McpIndexEntry } from './tool-catalog'
 import { LLMError } from '@clients/llm/llm-error'
@@ -53,8 +54,8 @@ import { checkSpendingQuotas } from '@services/quotas/module'
 import { QUOTA_CHECK_FAILED, SPENDING_QUOTA_REACHED, SpendingQuotaError } from '@services/quotas/spending-quota-error'
 import { SpendingQuotaStatus } from '@services/quotas/spending-quota-status'
 import { runWithSpendOrganization } from '@services/llmcalls/utils/spend-attribution'
-import { isSelectableThinkingEffort, SELECTABLE_THINKING_EFFORTS, SelectableThinkingEffort } from '@clients/llm/llm-types'
-import { ModelRef, resolveModel, toModelRef } from '@clients/llm/model-resolution'
+import { isSelectableThinkingEffort, SELECTABLE_THINKING_EFFORTS, SelectableThinkingEffort, LLMImage } from '@clients/llm/llm-types'
+import { ModelRef, resolveModel, supportsImages, toModelRef } from '@clients/llm/model-resolution'
 
 const MCP_CONNECT_RETRY_DELAYS_MS = [1000, 2000]
 const MCP_DESCRIPTION_CHARS = 300
@@ -126,6 +127,7 @@ export interface AgentOptions {
     strictMode?: boolean
     stopOnUsageLimit?: boolean
     fallbackModel?: { provider: string, model: string }
+    imageModel?: { provider: string, model: string }
     compaction?: CompactionOptions
     contextSearch?: ContextSearchOptions
     memory?: MemoryOptions
@@ -191,6 +193,7 @@ export class Agent {
     private usageLimit?: UsageLimit
     private spendingQuotas?: McpRunOptions['spendingQuotas']
     private readonly fallbackModel?: ModelRef
+    private readonly imageModel?: ModelRef
     private model?: ModelRef
     private thinkingEffort?: SelectableThinkingEffort
     private _tools: Tool[]
@@ -223,6 +226,9 @@ export class Agent {
     private currentMessage: string = ''
     private uploads: AttachmentUpload[] = []
     private attachments?: AttachmentView[]
+    private images?: LLMImage[]
+    private pendingAttachments?: Promise<AttachmentView[]>
+    private userMessage?: ChatMessage
     private answerId: string = ''
     private userMessageId?: string
     private iteration = 0
@@ -277,6 +283,11 @@ export class Agent {
         if (agentOptions.fallbackModel) {
             this.fallbackModel = toModelRef(agentOptions.fallbackModel)
             if (!this.fallbackModel) throw new Error('[AGENT] fallbackModel needs a provider and a model')
+        }
+
+        if (agentOptions.imageModel) {
+            this.imageModel = toModelRef(agentOptions.imageModel)
+            if (!this.imageModel) throw new Error('[AGENT] imageModel needs a provider and a model')
         }
 
         const { model: compactionModel, ...compaction } = agentOptions.compaction ?? {}
@@ -355,6 +366,9 @@ export class Agent {
             this.requestContext = requestContext
             this.currentMessage = message
             this.attachments = undefined
+            this.images = undefined
+            this.pendingAttachments = undefined
+            this.userMessage = undefined
             this.uploads = validateAttachments(input.attachments)
             this.chatOptions = options
             this.trustedMcps = validateTrustedMcps(trustedMcps)
@@ -526,9 +540,14 @@ export class Agent {
         if (!await this.runInputGuards(userMessage)) return false
 
         if (this.uploads.length) {
-            this.attachments = await saveAttachments(this.uploads, this.getWorkspace())
-            userMessage.attachments = attachmentRefs(this.attachments)
+            const images = imagesOf(this.uploads)
+            this.images = images && await supportsImages(this.model!.provider, this.model!.model) ? images : undefined
+            this.userMessage = userMessage
+            this.pendingAttachments = saveAttachments(this.uploads, this.getWorkspace(), (image, name) => this.transcribeImage(image, name))
+            this.pendingAttachments.catch(() => undefined)
             this.uploads = []
+
+            if (!this.images) await this.settleAttachments()
         }
 
         await this.loadMemories()
@@ -539,6 +558,39 @@ export class Agent {
         }
 
         return true
+    }
+
+    private async settleAttachments (): Promise<void> {
+        const pending = this.pendingAttachments
+        if (!pending) return
+
+        this.pendingAttachments = undefined
+        this.attachments = await pending
+        this.userMessage!.attachments = attachmentRefs(this.attachments)
+    }
+
+    private async transcribeImage (image: LLMImage, name: string): Promise<string> {
+        const { provider, model } = this.imageModel ?? this.model!
+
+        if (!await supportsImages(provider, model)) throw new ImageError(`The model ${model} cannot read images`)
+
+        try {
+            const { content } = await imageTranscriber.run({
+                ...this.buildRunContext().skillParams,
+                provider,
+                modelName: model,
+                input: { file_name: name },
+                images: [image],
+            })
+
+            if (typeof content !== 'string' || !content.trim()) throw new Error('The transcription came back empty')
+
+            return content.trim()
+        } catch (error: any) {
+            this.logger.error({ error: error?.message ?? error }, '[AGENT] Failed to read an image')
+            await this.reportFailure(error, { stage: 'image' })
+            throw new ImageError('The image could not be read')
+        }
     }
 
     private async memoryParams () {
@@ -782,6 +834,8 @@ export class Agent {
     }
 
     private async postRunner () {
+        await this.settleAttachments()
+
         for (const hook of this._postHooks) {
             await hook()
         }
@@ -837,6 +891,7 @@ export class Agent {
 
     private async failRun (message: string, knownError?: { code: string, isRetryable: boolean }) {
         try {
+            await this.settleAttachments()
             this.currentChat.state?.setStatus(AgentStatus.FAILED)
             this.currentChat.state?.setLastError({ code: knownError?.code ?? AGENT_ERROR_CODES.RUN_FAILED, message, isRetryable: knownError?.isRetryable ?? true, timestamp: new Date() })
             this.currentChat.addTrace({ node: 'agent', kind: 'agent', reasoning: `Run failed: ${message}` })
@@ -1463,6 +1518,8 @@ export class Agent {
                 break
             }
 
+            if (!this._loop.imageNodes?.includes(nodeName!)) await this.settleAttachments()
+
             const startedAt = Date.now()
             await nodeFn.call(this._loop, this.buildRunContext(), this.buildHarness())
             this.currentChat.addTrace({ node: nodeName!, kind: 'node', durationMs: Date.now() - startedAt, taskId: activeTask?.id })
@@ -1602,6 +1659,7 @@ export class Agent {
             requestContext: this.requestContext,
             currentMessage: this.currentMessage,
             attachments: this.attachments,
+            images: this.images,
             history: historyOf(this.currentChat, this.compaction),
             summary: this.compaction.enabled ? this.currentChat.summary?.content : undefined,
             files: this.chatFiles(),

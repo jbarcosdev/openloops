@@ -1,6 +1,6 @@
 import { extractJSON } from '@common/helpers'
 import { LLMClient } from '@clients/llm/llm-client'
-import { LLMCallRef, LLMMessage, LLMToolDefinition, ThinkingEffort } from '@clients/llm/llm-types'
+import { LLMCallRef, LLMImage, LLMMessage, LLMToolDefinition, ThinkingEffort } from '@clients/llm/llm-types'
 import { LLMRequestRefs, saveRequestSnapshots } from '@services/llmcalls/utils/save-request'
 import { ActorLike, RequestContext, Logger } from 'nanosaas/common'
 import type { Chat } from '@services/chats/entities/chat.entity'
@@ -45,6 +45,8 @@ export interface SkillRunOptions<TInput = Record<string, any>> {
     history?: LLMMessage[]
     chatHistory?: ChatTurn[]
     tools?: LLMToolDefinition[]
+    /** Images sent with the last user message of the call. */
+    images?: LLMImage[]
     /**
      * How the model is called when `tools` is given. Defaults to the mode of the skill, which defaults to `plain_chat`.
      * Do not set `legacy_tools_off` unless you know exactly what you are doing: it scored 0 to 30% in the evals. See {@link SkillMode}.
@@ -91,7 +93,7 @@ export class Skill<TResponse = Record<string, any>> {
     }
 
     async run (options: SkillRunOptions): Promise<TResponse & { responseId: string, costInUsd: number, opening?: string, callInfo: SkillCallInfo }> {
-        const { provider, modelName, sessionId, answerId, userMessage, actor, requestContext, contextInjection = {}, input = {}, chat, history = [], chatHistory = [], tools, mode = this.mode, thinking = this.thinking, callRef } = options
+        const { provider, modelName, sessionId, answerId, userMessage, actor, requestContext, contextInjection = {}, input = {}, chat, history = [], chatHistory = [], tools, mode = this.mode, thinking = this.thinking, callRef, images } = options
         const startedAt = Date.now()
 
         const misplaced = RESERVED_CONTEXT_KEYS.filter(key => key in contextInjection)
@@ -120,6 +122,11 @@ export class Skill<TResponse = Record<string, any>> {
             const conversation: LLMMessage[] = continuing
                 ? history
                 : [...chatHistory.map(turn => ({ role: turn.role, content: turn.content }) as LLMMessage), { role: 'user', content: opening! }]
+
+            if (images?.length) {
+                const last = conversation[conversation.length - 1]
+                if (last.role === 'user') conversation[conversation.length - 1] = { ...last, images }
+            }
 
             const call = buildModeCall({ mode, skill: this.name, systemInstructions: this.systemInstructions, systemRole: this.systemRole, conversation, tools })
 

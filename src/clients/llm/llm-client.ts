@@ -256,6 +256,7 @@ export class LLMClient {
 
     private formatContentForLog (records?: any[]): any[] | undefined {
         return records?.map((record: any) => {
+            if (record?.type === 'image') return { ...record, data: `[${record.data?.length ?? 0} base64 chars]` }
             if (record?.type !== 'text') return record
 
             return { ...record, text: this.formatTextForLog(record?.text) }

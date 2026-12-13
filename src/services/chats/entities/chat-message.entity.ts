@@ -6,9 +6,13 @@ type Roles = 'user' | 'assistant'
 
 export type MessageSource = 'user' | 'model' | 'harness'
 
+export enum ImageFormat {
+	IMAGE = 'image',
+}
+
 export interface ChatAttachment {
 	name: string
-	format?: AttachmentFormat
+	format?: AttachmentFormat | ImageFormat
 	chars?: number
 	truncated?: boolean
 	warnings?: string[]

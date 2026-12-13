@@ -2,6 +2,21 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.34.0
+
+### Added
+
+- [Image attachments](docs/attachments.md#images): PNG, JPEG, GIF and WebP of up to 5 MB. Their content is written down as text and saved like any other file, and in `AgiLoop` the quick first layer also sees the image and answers directly what only needs looking at it.
+- `AgentOptions.imageModel` to choose the model that reads images.
+- `images` in `Skill.run` and in the user messages of the LLM client, `RunContext.images` and `AgentLoop.imageNodes` for custom loops.
+- `ImageFormat`, a new value of `ChatAttachment.format`.
+
+### Changed
+
+- The `openloopsVersion` saved on every turn is the version of `package.json` again, it was stuck at 0.27.0.
+- An image attachment is no longer refused. Reading it is one extra model call.
+- `AgiLoop` 1.18.0, `reasoning_engine` 2.11.0 and `fast_responder` 2.10.0.
+
 ## 0.33.2
 
 ### Changed
