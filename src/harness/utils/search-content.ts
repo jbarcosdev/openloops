@@ -83,7 +83,7 @@ function variantsOf (term: string): string[] {
     return [term, ...singulars]
 }
 
-function linesOf (text: string): Line[] {
+export function linesOf (text: string): Line[] {
     const lines: Line[] = []
 
     for (let start = 0; start < text.length;) {
@@ -108,7 +108,7 @@ function countDelimiter (row: string, delimiter: string): number {
     return count
 }
 
-function csvRows (text: string): Line[] {
+export function csvRows (text: string): Line[] {
     const rows: Line[] = []
     let open: Line | undefined
 
@@ -150,7 +150,7 @@ function passagesOf (text: string, start: number, end: number): { offset: number
     return passages
 }
 
-function csvFragments (text: string, path: string): Fragment[] | undefined {
+export function csvHeader (text: string): { header: string; delimiter: string } | undefined {
     const sample = csvRows(text.slice(0, MAX_PASSAGE_CHARS * CSV_SAMPLE_ROWS)).slice(0, CSV_SAMPLE_ROWS)
     if (sample.length < 3) return undefined
 
@@ -162,6 +162,13 @@ function csvFragments (text: string, path: string): Fragment[] | undefined {
 
     if (!delimiter || header.startsWith('|') || header.includes(`${delimiter} `)) return undefined
     if (header.split(delimiter).some(cell => cell.length > CSV_MAX_HEADER_CHARS)) return undefined
+
+    return { header, delimiter }
+}
+
+function csvFragments (text: string, path: string): Fragment[] | undefined {
+    const header = csvHeader(text)?.header
+    if (header === undefined) return undefined
 
     return csvRows(text).slice(1).flatMap(row => {
         const long = row.text.length > MAX_PASSAGE_CHARS

@@ -88,6 +88,15 @@ describe('attachments', () => {
         expect(input()).not.toContain('secret order')
     })
 
+    it('gives the outline of a large file and does not keep it in the chat', async () => {
+        env.llm.script(answer)
+
+        await send([{ name: 'long.csv', text: `sku,price\n${'A,1\n'.repeat(8000)}` }])
+
+        expect(JSON.stringify(env.llm.calls)).toContain('rows')
+        expect(JSON.stringify(env.db)).not.toContain('"outline"')
+    })
+
     it('finds the passage of a long file, not its beginning', async () => {
         env.llm.script({ actions: [{ tool: 'read_context', arguments: { name: 'long.txt', find: 'clausula penal' } }] }, answer)
 

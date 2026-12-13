@@ -34,7 +34,7 @@ Hidden text that can be detected is left out, and the reference of the file and 
 
 ## What the model sees
 
-Files are given whole while they add up to 20,000 characters in the run. A longer one is given as a preview, and the model reads it in pages with `read_context`.
+Files are given whole while they add up to 20,000 characters in the run. A longer one is given as a preview with an `outline` (the columns and rows of a CSV or of a single table, or the number of pages), and the model searches or reads it in pages with `read_context`.
 
 ## Trust
 

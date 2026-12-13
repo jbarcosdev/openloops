@@ -2,6 +2,16 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.31.0
+
+### Added
+
+- A large attached file comes with an `outline`: the columns and rows of a CSV or of a single table, or the number of pages. The model uses it to choose what to search or read.
+
+### Changed
+
+- `reasoning_engine` 2.8.0 and AGI loop 1.15.0.
+
 ## 0.30.0
 
 ### Added
