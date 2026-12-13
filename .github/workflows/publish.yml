@@ -7,12 +7,26 @@ on:
 
 permissions:
     contents: read
-    id-token: write
 
 jobs:
+    test:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+            - run: corepack enable
+            - run: yarn install --immutable
+            - run: yarn test
+
     publish:
+        needs: test
         runs-on: ubuntu-latest
         environment: npm
+        permissions:
+            contents: read
+            id-token: write
         steps:
             - uses: actions/checkout@v4
             - uses: actions/setup-node@v4
@@ -21,7 +35,6 @@ jobs:
                   registry-url: https://registry.npmjs.org
             - run: corepack enable
             - run: yarn install --immutable
-            - run: yarn test
             - name: Publish
               run: |
                   if [[ "$GITHUB_REF_NAME" == *-* ]]; then

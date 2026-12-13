@@ -2,6 +2,14 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.33.2
+
+### Changed
+
+- `agent-attachments` 0.1.8, with security fixes. PDF files are read in a worker thread with memory limits, a pptx with a large theme no longer takes quadratic time, and only web links are kept from HTML and Word, also in `fetch_url`. It also reads more HTML correctly and writes Excel durations as elapsed time.
+- `nanosaas` 0.16.1.
+- Published from a job apart from the tests, so that only the publish step can publish.
+
 ## 0.33.1
 
 ### Added

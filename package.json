@@ -135,7 +135,7 @@
   "dependencies": {
     "@earendil-works/pi-ai": "^1.7.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "agent-attachments": "0.1.6",
+    "agent-attachments": "0.1.8",
     "croner": "^11.0.1"
   },
   "devDependencies": {
@@ -143,7 +143,7 @@
     "@types/node": "^26.6.11",
     "dotenv": "^18.0.10",
     "jest": "^30.5.2",
-    "nanosaas": "0.16.0",
+    "nanosaas": "0.16.1",
     "ts-jest": "^29.4.15",
     "tsc-alias": "^1.9.12",
     "tsconfig-paths": "^4.2.0",
@@ -151,7 +151,7 @@
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "nanosaas": "^0.16.0"
+    "nanosaas": "^0.16.1"
   },
   "engines": {
     "node": ">=24.0.0"

@@ -22,6 +22,8 @@ A runnable example is in [`examples/run-agent/run-agent-with-attachments.ts`](..
 
 Text, Markdown, CSV, JSON, HTML, docx, pptx, xlsx and PDF with a text layer. Scanned PDFs, images, old Office formats (doc, xls, ppt) and password protected files are not supported. The limits of the library apply to each file (20 MB, 500 pages, 2,000,000 characters).
 
+PDF files are read in a worker thread with limits of memory and time. The other formats are read on the thread of the run, and a small file can need a lot of memory, so read [Memory and time](https://github.com/jbarcosdev/agent-attachments/blob/main/docs/integration-guide.md#memory-and-time) before taking files from people you do not trust. If you bundle your app, keep `agent-attachments` external.
+
 A file that cannot be read does not fail the run: its reference keeps an `error` and the model tells the user.
 
 Hidden text that can be detected is left out, and the reference of the file and the model receive a warning. Not every way of hiding text can be detected.
