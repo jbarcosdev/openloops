@@ -166,6 +166,8 @@ describe('LLMClient.chat', () => {
             ['amazon-bedrock', 'us.anthropic.claude-sonnet-5-5-v1:0', 'off', true],
             ['amazon-bedrock', 'amazon.nova-pro-v1:0', 'low', true],
             ['anthropic', 'claude-sonnet-5-5', 'low', true],
+            ['openai', 'gpt-6-luna', 'low', false],
+            ['openai', 'gpt-6-luna', 'off', true],
         ])('follows the sampling rules for %s %s with %s thinking', async (provider, modelName, thinking, sendsTemperature) => {
             mockModels.completeSimple.mockResolvedValue(reply())
             mockModels.complete.mockResolvedValue(reply())

@@ -6,6 +6,7 @@ interface SamplingRule {
 
 const NO_TEMPERATURE: SamplingRule[] = [
     { provider: 'amazon-bedrock', model: /claude/, withThinking: true },
+    { provider: 'openai', model: /^gpt-6-luna/, withThinking: true },
 ]
 
 export function omitsTemperature (provider: string, model: string, thinking: boolean): boolean {
