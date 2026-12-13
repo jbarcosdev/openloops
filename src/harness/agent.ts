@@ -38,6 +38,9 @@ import { AgentWorkspace } from './workspace'
 import { AttachmentUpload, AttachmentView, attachmentRefs, saveAttachments, validateAttachments } from './attachments'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
+import { ContextSearchOptions, ContextSearchParams, readContextItem, searchInContext } from './context-search'
+import { CompactionOptions, CompactionSettings, DEFAULT_COMPACTION, compactionActivity, historyOf, planCompaction } from './history'
+import { historySummarizer } from './skills/history-summarizer'
 import { toolNamespace, uniqueToolNamespace } from './utils/tool-namespace'
 import { buildToolCatalog, isDeclarable, needsSearch, McpIndexEntry } from './tool-catalog'
 import { LLMError } from '@clients/llm/llm-error'
@@ -57,6 +60,9 @@ const AUTOMATIC_ANSWER_RESULTS = 5
 const AUTOMATIC_ANSWER_RESULT_CHARS = 1500
 const MAX_APP_CONTEXT_CHARS = 4000
 const BEARER_PREFIX = /^Bearer /
+const MAX_LISTED_FILES = 30
+const MAX_SUMMARY_CHARS = 6000
+
 const CREDENTIAL_REASONS: Record<ConnectorCredentialFailure, string> = {
     [ConnectorCredentialFailure.NEEDS_CONNECTION]: 'the user has not connected it',
     [ConnectorCredentialFailure.NEEDS_SESSION]: 'the run has no session of the user',
@@ -103,6 +109,8 @@ export const AGENT_ERROR_CODES = {
     QUOTA_CHECK_FAILED,
 } as const
 
+export type { CompactionOptions, ContextSearchOptions }
+
 export interface AgentOptions {
     loop: AgentLoop
     tools?: Tool[]
@@ -114,6 +122,8 @@ export interface AgentOptions {
     strictMode?: boolean
     stopOnUsageLimit?: boolean
     fallbackModel?: { provider: string, model: string }
+    compaction?: CompactionOptions
+    contextSearch?: ContextSearchOptions
 }
 
 export interface AgentRunResult {
@@ -194,6 +204,10 @@ export class Agent {
     private _guards: Guard[] = []
     private awaitingConfirmation = false
 
+    private readonly compaction: CompactionSettings
+    private readonly compactionModel?: ModelRef
+    private readonly contextSearch?: ContextSearchOptions
+
     private currentChat: Chat
     private chatOptions?: ChatSettingsProps
     private actor?: ActorLike
@@ -256,6 +270,18 @@ export class Agent {
             this.fallbackModel = toModelRef(agentOptions.fallbackModel)
             if (!this.fallbackModel) throw new Error('[AGENT] fallbackModel needs a provider and a model')
         }
+
+        const { model: compactionModel, ...compaction } = agentOptions.compaction ?? {}
+        this.compaction = { ...DEFAULT_COMPACTION, ...compaction }
+
+        if (!(this.compaction.keepTokens > 0 && this.compaction.triggerTokens > this.compaction.keepTokens)) throw new Error('[AGENT] compaction needs triggerTokens greater than keepTokens, and keepTokens greater than 0')
+
+        if (compactionModel) {
+            this.compactionModel = toModelRef(compactionModel)
+            if (!this.compactionModel) throw new Error('[AGENT] compaction.model needs a provider and a model')
+        }
+
+        this.contextSearch = agentOptions.contextSearch
 
         this.addGuard(createBlockInputOversize(agentOptions.maxInputLength ?? DEFAULT_MAX_INPUT_LENGTH))
         this.addGuard(inputCheck)
@@ -494,11 +520,68 @@ export class Agent {
             this.uploads = []
         }
 
+        await this.compactHistory()
+
         for (const hook of this._preHooks) {
             await hook()
         }
 
         return true
+    }
+
+    private async compactHistory (): Promise<void> {
+        const plan = planCompaction(this.currentChat, this.compaction)
+        if (!plan) return
+
+        this.currentChat.state?.setCurrentActivity(compactionActivity(this.currentChat.state.language))
+
+        try {
+            const { provider, model } = this.compactionModel ?? this.model!
+            const { summary } = await historySummarizer.run({
+                ...this.buildRunContext().skillParams,
+                userMessage: undefined,
+                provider,
+                modelName: model,
+                input: {
+                    ...(this.currentChat.summary ? { previous_summary: this.currentChat.summary.content } : {}),
+                    messages: plan.older.map(message => ({ role: message.role, content: message.content, ...(message.attachments?.length ? { files: message.attachments.map(file => file.name) } : {}) })),
+                },
+            })
+
+            if (typeof summary !== 'string' || !summary.trim()) throw new Error('The summary came back empty')
+
+            this.currentChat.summary = { content: summary.trim().slice(0, MAX_SUMMARY_CHARS), upTo: plan.upTo, at: new Date() }
+            await this.persist()
+        } catch (error: any) {
+            this.logger.error({ error: error?.message ?? error }, '[AGENT] Failed to summarize the older messages')
+            this.currentChat.addTrace({ node: 'agent', kind: 'agent', reasoning: `The older messages could not be summarized: ${error?.message ?? error}` })
+            await this.reportFailure(error, { stage: 'compaction' })
+        }
+    }
+
+    private chatFiles () {
+        const files = (this.currentChat.messages ?? []).slice(0, -1)
+            .filter(message => !message.excludeFromContext)
+            .flatMap(message => message.attachments ?? [])
+            .filter(file => !file.error)
+            .map(({ name, format, chars }) => ({ name, format, chars }))
+            .slice(-MAX_LISTED_FILES)
+
+        return files.length ? files : undefined
+    }
+
+    private async contextParams (): Promise<ContextSearchParams> {
+        return {
+            actor: this.actor!,
+            chatId: this.currentChat._id!.toString(),
+            organizationId: this.currentChat.organizationId ? String(this.currentChat.organizationId) : await this.organization(),
+            currentMessageId: this.userMessageId,
+            options: this.contextSearch,
+        }
+    }
+
+    private readOtherContext (): boolean {
+        return this.currentChat.activeTask?.actions.some(action => action.name === 'search_in_context' || (action.name === 'read_context' && action.args?.chat)) ?? false
     }
 
     private async runInputGuards (userMessage: ChatMessage): Promise<boolean> {
@@ -1402,7 +1485,7 @@ export class Agent {
 
     private messagesBehindFiles (): string[] | undefined {
         const messages = this.currentChat.messages ?? []
-        if (!messages.some(message => message.attachments?.length)) return undefined
+        if (!messages.some(message => message.attachments?.length) && !this.readOtherContext()) return undefined
 
         return messages.filter(message => message.role === 'user' && message.source === 'user').map(message => message.content ?? '')
     }
@@ -1415,6 +1498,8 @@ export class Agent {
             searchEnabled: () => needsSearch(this.tools) || this._mcps.length > 0,
             isGated: tool => this.isGated(tool),
             messagesBehindFiles: () => this.messagesBehindFiles(),
+            searchInContext: async args => searchInContext(await this.contextParams(), args),
+            readContextItem: async (chatId, name) => readContextItem(await this.contextParams(), chatId, name),
             baseParams: this.baseParams,
             logger: this.logger,
         })
@@ -1448,6 +1533,9 @@ export class Agent {
             requestContext: this.requestContext,
             currentMessage: this.currentMessage,
             attachments: this.attachments,
+            history: historyOf(this.currentChat, this.compaction),
+            summary: this.compaction.enabled ? this.currentChat.summary?.content : undefined,
+            files: this.chatFiles(),
             answerId: this.answerId,
             get tools () {
                 return agent.tools

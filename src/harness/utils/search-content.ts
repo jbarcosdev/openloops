@@ -12,6 +12,12 @@ export interface SearchResult {
     incomplete: boolean
 }
 
+export interface SearchDocument<T> {
+    content: unknown
+    meta: T
+    boost?: number
+}
+
 interface Value {
     path: string
     text: string
@@ -390,11 +396,30 @@ function excerptOf (record: unknown, values: Value[], matched: string[]): { reco
 }
 
 export function searchContent (content: unknown, query: string): SearchResult {
+    const { fragments, incomplete } = fragmentsOf(content)
+
+    return { matches: rank(fragments, query).map(({ match }) => match), incomplete }
+}
+
+export function searchDocuments<T> (documents: SearchDocument<T>[], query: string): { matches: (SearchMatch & { meta: T })[]; incomplete: boolean } {
+    let incomplete = false
+
+    const fragments = documents.flatMap(({ content, meta, boost = 1 }) => {
+        const read = fragmentsOf(content)
+        incomplete ||= read.incomplete
+
+        return read.fragments.map(fragment => ({ ...fragment, meta, boost }))
+    })
+
+    return { matches: rank(fragments, query).map(({ match, fragment }) => ({ ...match, meta: fragment.meta })), incomplete }
+}
+
+function rank<F extends Fragment & { boost?: number }> (fragments: F[], query: string): { match: SearchMatch; fragment: F }[] {
     const written = wordsOf(query).flatMap(termsOf)
     const all = [...new Map(written.map(word => [squash(toWords(word)), word])).entries()].filter(([term]) => term)
     const meaningful = all.filter(([term]) => /\p{N}/u.test(term) || (term.length >= MIN_TERM_CHARS && !STOP_WORDS.has(term)))
     const terms = (meaningful.length ? meaningful : all).slice(0, MAX_TERMS)
-    if (!terms.length) return { matches: [], incomplete: false }
+    if (!terms.length) return []
 
     const phrase = squash(toWords(query))
     const has = (words: string, squashed: string, term: string) => {
@@ -403,7 +428,6 @@ export function searchContent (content: unknown, query: string): SearchResult {
         return variantsOf(term).some(variant => words.includes(` ${variant}`) || (variant.length >= MIN_INNER_TERM_CHARS && squashed.includes(variant)))
     }
 
-    const { fragments, incomplete } = fragmentsOf(content)
     const scanned = fragments.map(fragment => {
         const values = fragment.values.map(({ path, text, raw }) => {
             const words = toWords(text)
@@ -422,23 +446,23 @@ export function searchContent (content: unknown, query: string): SearchResult {
     const weights = frequency.map(count => Math.log(1 + (scanned.length - count + 0.5) / (count + 0.5)))
     const total = weights.reduce((sum, weight) => sum + weight, 0)
 
-    const matches = scanned
+    return scanned
         .filter(entry => entry.exact || entry.hits.some(Boolean))
-        .map(entry => ({ ...entry, score: entry.labelled.reduce((sum, hit, index) => sum + (hit ? weights[index] * (entry.written[index] ? 1 + WRITTEN_BONUS : 1) : 0), entry.exact ? total : 0) }))
+        .map(entry => ({ ...entry, score: entry.labelled.reduce((sum, hit, index) => sum + (hit ? weights[index] * (entry.written[index] ? 1 + WRITTEN_BONUS : 1) : 0), entry.exact ? total : 0) * (entry.fragment.boost ?? 1) }))
         .sort((a, b) => b.score - a.score)
         .map(({ fragment, values, labelled, exact }) => {
             const { path, record, offset, section } = fragment
             const hits = values.filter(value => terms.some(([term]) => has(value.words, value.squashed, term)))
             const missing = exact ? [] : terms.filter((_, index) => !labelled[index]).map(([, word]) => word)
 
-            return {
+            const match: SearchMatch = {
                 path: offset === undefined ? hits[0]?.path ?? path : path,
                 ...(offset === undefined ? excerptOf(record, values, hits.map(value => value.path)) : { record }),
                 ...(offset === undefined ? {} : { offset }),
                 ...(section ? { section } : {}),
                 ...(missing.length ? { missing } : {}),
             }
-        })
 
-    return { matches, incomplete }
+            return { match, fragment }
+        })
 }

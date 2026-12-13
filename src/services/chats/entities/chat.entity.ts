@@ -5,11 +5,18 @@ import { ChatMessage, ChatMessageProps } from './chat-message.entity'
 import { ChatSettings, ChatSettingsProps } from './chat-settings.entity'
 import { normalizeTitle } from '../utils/title'
 
+export interface ChatSummary {
+	content: string
+	upTo: string
+	at: Date | string
+}
+
 export interface ChatProps extends BaseEntityProps {
 	title?: string
 	state?: AgentStateProps
 	settings?: ChatSettingsProps
 	messages?: ChatMessageProps[]
+	summary?: ChatSummary
 }
 
 export interface AgentTrace {
@@ -44,6 +51,7 @@ export class Chat extends BaseEntity {
 	}
 
 	public title?: string
+	public summary?: ChatSummary
 	public tasks: AgentTask[] = []
 	public clearedFields: Record<string, ''> = {}
 	private pendingTraces: AgentTrace[] = []
@@ -56,6 +64,7 @@ export class Chat extends BaseEntity {
 	) {
 		super(props)
 		this.title = BaseEntity.toText(props.title)
+		this.summary = props.summary
 	}
 
 	get lastAnswer () {
@@ -74,6 +83,7 @@ export class Chat extends BaseEntity {
 			state: this.state?.toJSON(),
 			settings: this.settings?.toJSON(),
 			messages: this.messages?.map(message => message.toJSON()),
+			summary: this.summary,
 		}
 	}
 

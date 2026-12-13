@@ -2,6 +2,21 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.32.0
+
+### Added
+
+- `search_in_context`, a native tool that searches the messages, files and notes of the chats of the user in the current organization. Its name is now reserved.
+- `read_context` takes `chat` to open a file or note of another chat.
+- Older messages are summarized over a threshold, set with `compaction` in `AgentOptions`. The summary is kept in `chat.summary`, and the activity says so while it is written.
+- `contextSearch` in `AgentOptions` to set how the search weighs recent entries and how many chats it reads.
+- The files shared in a chat are listed for the model, and `RunContext` has `history`, `summary` and `files`.
+
+### Changed
+
+- The model gets all the recent messages that fit in 20,000 tokens instead of the last five, so a long chat sends more input than before. `compaction: { enabled: false }` keeps the old window.
+- `reasoning_engine` 2.9.0, `fast_responder` 2.8.0 and AGI loop 1.16.0.
+
 ## 0.31.0
 
 ### Added

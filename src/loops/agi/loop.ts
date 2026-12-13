@@ -34,7 +34,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.15.0'
+        return '1.16.0'
     }
 
     get author () {
@@ -56,12 +56,18 @@ export class AgiLoop extends AgentLoop {
         }
     }
 
-    private context (ctx: RunContext) {
-        const chatHistory = ctx.chat.lastHistoryMessages()
+    private conversation (ctx: RunContext) {
+        return {
+            ...(ctx.summary ? { conversation_summary: ctx.summary } : {}),
+            ...(ctx.files ? { files: ctx.files } : {}),
+            ...(ctx.history?.length ? { chat_history: ctx.history } : {}),
+        }
+    }
 
+    private context (ctx: RunContext) {
         return {
             ...this.agentContext(ctx),
-            ...(chatHistory?.length ? { chat_history: chatHistory } : {}),
+            ...this.conversation(ctx),
         }
     }
 
@@ -71,14 +77,12 @@ export class AgiLoop extends AgentLoop {
             return
         }
 
-        const chat_history = ctx.chat.lastHistoryMessages()
-
         const result = await fastResponder.run({
             ...ctx.skillParams,
             ...(ctx.attachments ? { input: { attachments: attachmentRefs(ctx.attachments) } } : {}),
             contextInjection: {
                 ...this.agentContext(ctx),
-                ...(chat_history?.length ? { chat_history } : {}),
+                ...this.conversation(ctx),
                 ...(ctx.chat.title ? {} : { needs_title: true }),
             },
         })

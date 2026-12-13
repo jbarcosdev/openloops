@@ -89,7 +89,7 @@ export interface CollectedRefs {
 export const ASK_USER = 'ask_user'
 export const SEARCH_TOOLS = 'search_tools'
 export const RESPOND = 'respond'
-export const NATIVE_TOOL_NAMES = [SEARCH_TOOLS, 'read_context', 'save_context', ASK_USER, RESPOND]
+export const NATIVE_TOOL_NAMES = [SEARCH_TOOLS, 'read_context', 'search_in_context', 'save_context', ASK_USER, RESPOND]
 export const AUTOMATIC_ANSWER = 'automatic'
 const AUTOMATIC_ANSWER_NOTE = 'The user is not available. This answer was written by an automatic evaluator from the context of the task, not by the user. Use your judgment and do not take it as certain.'
 
@@ -672,7 +672,7 @@ export class AgentTask extends BaseEntity {
 		let count = 0
 
 		for (const turn of Array.from(turns.keys()).sort((a, b) => b - a)) {
-			if (!turns.get(turn)!.every(name => name === 'read_context' || name === 'save_context')) break
+			if (!turns.get(turn)!.every(name => name === 'read_context' || name === 'search_in_context' || name === 'save_context')) break
 			count++
 		}
 

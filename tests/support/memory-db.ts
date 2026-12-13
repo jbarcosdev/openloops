@@ -90,6 +90,9 @@ function matches (doc: Doc, where: Doc): boolean {
         if (key === '$or') return (expected as Doc[]).some(branch => matches(doc, branch))
         if (expected === undefined) return true
         const actual = doc[key]
+        if (expected && typeof expected === 'object' && '$in' in expected) {
+            return (expected.$in as any[]).some(option => same(actual, option))
+        }
         if (expected && typeof expected === 'object' && '$regex' in expected) {
             return new RegExp(expected.$regex, expected.$options).test(String(actual ?? ''))
         }
@@ -211,6 +214,9 @@ export class MemoryDb {
             },
             async deleteById (id: string, _scope: any) {
                 return db.chats.remove(id)
+            },
+            async findForSearch (where: Doc, limit: number) {
+                return db.chats.find(where, undefined, { limit })
             },
             async findByProps (where: Doc, options: Doc, _scope: any) {
                 return { items: db.chats.find(where, undefined, options), hasMore: false }

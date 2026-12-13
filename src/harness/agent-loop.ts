@@ -1,3 +1,4 @@
+import type { ChatMessage, ChatAttachment } from '@services/chats/entities/chat-message.entity'
 import { ActorLike, RequestContext, Logger } from 'nanosaas/common'
 import { Chat } from '@services/chats/entities/chat.entity'
 import { ChatSettingsProps, ExecutionMode } from '@services/chats/entities/chat-settings.entity'
@@ -24,6 +25,9 @@ export interface RunContext {
     requestContext?: RequestContext
     currentMessage: string
     attachments?: AttachmentView[]
+    history?: ChatMessage[]
+    summary?: string
+    files?: ChatAttachment[]
     answerId: string
     tools: Tool[]
     baseParams: BaseParams

@@ -41,6 +41,10 @@ export class ChatRepository {
 		return await this._.deleteOne({ scope, where: { _id: this._.parseId(id) } })
 	}
 
+	public async findForSearch (where: Record<string, unknown>, limit: number, scope: Scope): Promise<ChatProps[]> {
+		return await this._.findMany({ scope, where: where as any, select: { title: 1, messages: 1, organizationId: 1 } as any, options: { limit, sortBy: { updatedAt: -1 } } })
+	}
+
 	public async findByProps (where: ChatProps, options: QueryOptions, scope: Scope): Promise<{ items: ChatProps[], hasMore: boolean }> {
 		return await this._.findManyPaginated({ scope, where, options })
 	}

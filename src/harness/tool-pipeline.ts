@@ -38,6 +38,8 @@ interface ToolPipelineDeps {
     searchTools: (keywords: WeightedKeyword[], opts?: { page?: number; limit?: number; server?: string }) => Promise<ScoredTool[]>
     searchEnabled: () => boolean
     messagesBehindFiles?: () => string[] | undefined
+    searchInContext?: ConstructorParameters<typeof NativeTools>[0]['searchInContext']
+    readContextItem?: ConstructorParameters<typeof NativeTools>[0]['readContextItem']
     isGated: (tool: Tool) => boolean
     baseParams: BaseParams
     logger: Logger
@@ -51,7 +53,7 @@ export class ToolPipeline {
     private readonly nativeTools: NativeTools
 
     constructor (private readonly deps: ToolPipelineDeps, options?: ToolPipelineOptions) {
-        this.nativeTools = new NativeTools({ workspace: deps.workspace, searchTools: deps.searchTools })
+        this.nativeTools = new NativeTools({ workspace: deps.workspace, searchTools: deps.searchTools, searchInContext: deps.searchInContext, readContextItem: deps.readContextItem })
         this.offloadThresholdChars = options?.offloadThresholdChars ?? DEFAULT_OFFLOAD_THRESHOLD_CHARS
         this.stubThresholdChars = options?.stubThresholdChars ?? DEFAULT_STUB_THRESHOLD_CHARS
         this.maxStoredChars = options?.maxStoredChars ?? DEFAULT_MAX_STORED_CHARS
