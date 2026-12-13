@@ -7,6 +7,7 @@ All notable changes to `openloops` are written here, newest first. The format fo
 ### Added
 
 - A large attached file comes with an `outline`: the columns and rows of a CSV or of a single table, or the number of pages. The model uses it to choose what to search or read.
+- The column names of a table are found under a title row, in a CSV with some uneven rows and in a CSV with spaces after the commas.
 
 ### Changed
 

@@ -110,6 +110,16 @@ describe('searchContent', () => {
         expect(records(csv, 'brass price')[0]).toBe('sku,name,price\nB1,"Lamp, brass",45')
     })
 
+    it('keeps the column names under a title row', () => {
+        const rows = 'A,x,1\nB,y,2\nC,z,3'
+        const sheet = '## Sales\n\n| Sales report |  |  |\n| --- | --- | --- |\n| sku | name | price |\n| A | x | 1 |'
+
+        expect(records(`Sales report 2026\nsku,name,price\n${rows}`, 'B')).toEqual(['sku,name,price\nB,y,2'])
+        expect(records(`Sales report 2026\nsku,name,price\n${rows}`, 'report')).toHaveLength(1)
+        expect(records(sheet, 'x')).toEqual(['| sku | name | price |\n| A | x | 1 |'])
+        expect(records(sheet, 'report')).toEqual(['| Sales report |  |  |'])
+    })
+
     it('returns table rows with their header', () => {
         const table = '## Prices\n\n| name | price |\n| --- | --- |\n' + Array.from({ length: 200 }, (_, i) => `| item ${i} | ${i} USD |`).join('\n')
 

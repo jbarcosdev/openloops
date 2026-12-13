@@ -45,8 +45,12 @@ const MIN_TERM_CHARS = 2
 const MIN_PREFIX_TERM_CHARS = 3
 const MIN_INNER_TERM_CHARS = 5
 const CSV_DELIMITERS = [',', ';', '\t']
-const CSV_SAMPLE_ROWS = 10
+const CSV_SAMPLE_ROWS = 20
+const CSV_MAX_HEADER_ROW = 4
+const CSV_MIN_MATCHING_ROWS = 0.8
 const CSV_MAX_HEADER_CHARS = 60
+const CSV_MAX_SPACED_HEADER_CHARS = 30
+const CSV_MAX_SPACED_HEADER_WORDS = 4
 const HEADING = /^#{1,6} +/
 const TABLE_DIVIDER = /^[|\-: \t]+$/
 const BREAKS = ['\n', '. ', '。', ' ']
@@ -96,18 +100,6 @@ export function linesOf (text: string): Line[] {
     return lines
 }
 
-function countDelimiter (row: string, delimiter: string): number {
-    let count = 0
-    let quoted = false
-
-    for (const char of row) {
-        if (char === '"') quoted = !quoted
-        else if (char === delimiter && !quoted) count++
-    }
-
-    return count
-}
-
 export function csvRows (text: string): Line[] {
     const rows: Line[] = []
     let open: Line | undefined
@@ -150,32 +142,75 @@ function passagesOf (text: string, start: number, end: number): { offset: number
     return passages
 }
 
-export function csvHeader (text: string): { header: string; delimiter: string } | undefined {
-    const sample = csvRows(text.slice(0, MAX_PASSAGE_CHARS * CSV_SAMPLE_ROWS)).slice(0, CSV_SAMPLE_ROWS)
-    if (sample.length < 3) return undefined
+export function splitRow (row: string, delimiter: string): string[] {
+    const cells = ['']
+    let quoted = false
 
-    const header = sample[0].text.trim()
-    const delimiter = CSV_DELIMITERS.find(candidate => {
-        const count = countDelimiter(header, candidate)
-        return count > 0 && sample.every(row => countDelimiter(row.text, candidate) === count)
-    })
+    for (let index = 0; index < row.length; index++) {
+        const char = row[index]
+        if (char === '"') quoted = !quoted
 
-    if (!delimiter || header.startsWith('|') || header.includes(`${delimiter} `)) return undefined
-    if (header.split(delimiter).some(cell => cell.length > CSV_MAX_HEADER_CHARS)) return undefined
+        if (char === delimiter && !quoted && row[index - 1] !== '\\') cells.push('')
+        else cells[cells.length - 1] += char
+    }
 
-    return { header, delimiter }
+    return cells.map(cell => cell.trim())
+}
+
+export function tableCells (row: string): string[] {
+    return splitRow(row.trim().replace(/^\||\|$/g, ''), '|')
+}
+
+export function isTitleRow (cells: string[], next: string[] | undefined): boolean {
+    return cells.length > 1 && !!cells[0] && cells.slice(1).every(cell => !cell) && !!next && next.filter(Boolean).length > 1
+}
+
+export function csvHeader (text: string): { header: string; delimiter: string; start: number } | undefined {
+    const head = text.slice(0, MAX_PASSAGE_CHARS * CSV_SAMPLE_ROWS)
+    const read = csvRows(head)
+    const sample = read.slice(0, head.length < text.length && read.length <= CSV_SAMPLE_ROWS ? -1 : CSV_SAMPLE_ROWS)
+
+    for (const delimiter of CSV_DELIMITERS) {
+        const rows = sample.map(row => splitRow(row.text, delimiter))
+        const counts = rows.map(cells => cells.length - 1)
+        const frequency = new Map<number, number>()
+        for (const count of counts) if (count) frequency.set(count, (frequency.get(count) ?? 0) + 1)
+
+        const expected = [...frequency.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+        if (!expected) continue
+
+        const index = counts.findIndex((count, position) => count === expected && !isTitleRow(rows[position], rows[position + 1]))
+        if (index < 0 || index > CSV_MAX_HEADER_ROW) continue
+
+        const header = sample[index].text.trim()
+        const cells = rows[index]
+        const body = counts.slice(index + 1)
+        const matching = body.filter(count => count === expected).length
+        const spaced = header.includes(`${delimiter} `)
+
+        if (header.startsWith('|') || matching < 2 || matching < body.length * (expected > 1 ? CSV_MIN_MATCHING_ROWS : 1)) continue
+        if (cells.some(cell => cell.length > (spaced ? CSV_MAX_SPACED_HEADER_CHARS : CSV_MAX_HEADER_CHARS))) continue
+        if (spaced && (expected < 2 || cells.some(cell => cell.split(/\s+/).length > CSV_MAX_SPACED_HEADER_WORDS) || sample.slice(index).some(row => row.text.trim().endsWith('.')))) continue
+
+        return { header, delimiter, start: sample[index].start }
+    }
+
+    return undefined
 }
 
 function csvFragments (text: string, path: string): Fragment[] | undefined {
-    const header = csvHeader(text)?.header
-    if (header === undefined) return undefined
+    const found = csvHeader(text)
+    if (!found) return undefined
 
-    return csvRows(text).slice(1).flatMap(row => {
+    const { header, start } = found
+    const preamble = passagesOf(text, 0, start).map(({ offset, passage }) => ({ path, record: passage, offset, values: [{ path, text: passage }], labels: '' }))
+
+    return [...preamble, ...csvRows(text).filter(row => row.start > start).flatMap(row => {
         const long = row.text.length > MAX_PASSAGE_CHARS
         const parts = long ? passagesOf(text, row.start, row.end) : [{ offset: row.start, passage: row.text }]
 
         return parts.map(({ offset, passage }) => ({ path, record: `${header}\n${passage.trim()}`, offset, values: [{ path, text: passage }], labels: header }))
-    })
+    })]
 }
 
 function textFragments (text: string, path: string): Fragment[] {
@@ -216,6 +251,10 @@ function textFragments (text: string, path: string): Fragment[] {
         if (row) {
             flush()
             if (header === undefined) {
+                header = line.text
+                lone = line
+            } else if (lone && !TABLE_DIVIDER.test(line.text) && isTitleRow(tableCells(header), tableCells(line.text))) {
+                flushLone()
                 header = line.text
                 lone = line
             } else if (!TABLE_DIVIDER.test(line.text)) {

@@ -1,4 +1,4 @@
-import { csvHeader, csvRows, linesOf } from './search-content'
+import { csvHeader, csvRows, isTitleRow, linesOf, splitRow, tableCells } from './search-content'
 
 export interface Outline {
     columns?: string[]
@@ -12,15 +12,14 @@ const HEADING = /^#{1,6} +(.+)/
 const PAGE_TITLE = /^Page \d+$/
 const TABLE_DIVIDER = /^[|\-: \t]+$/
 
-const cellsOf = (row: string, delimiter: string): string[] => row
-    .split(delimiter)
-    .map(cell => cell.trim().slice(0, MAX_COLUMN_CHARS))
+const columnsOf = (cells: string[]): string[] => cells
+    .map(cell => cell.slice(0, MAX_COLUMN_CHARS))
     .filter(Boolean)
     .slice(0, MAX_COLUMNS)
 
 export function outlineOf (text: string): Outline | undefined {
     const csv = csvHeader(text)
-    if (csv) return { columns: cellsOf(csv.header, csv.delimiter), rows: csvRows(text).length - 1 }
+    if (csv) return { columns: columnsOf(splitRow(csv.header, csv.delimiter)), rows: csvRows(text).filter(row => row.start > csv.start).length }
 
     const titles: string[] = []
     const tables: string[][] = []
@@ -39,7 +38,8 @@ export function outlineOf (text: string): Outline | undefined {
     if (titles.length && titles.every(title => PAGE_TITLE.test(title))) return { pages: titles.length }
     if (titles.length > 1 || tables.length !== 1) return undefined
 
-    const [header, ...rows] = tables[0]
+    const rows = tables[0].map(tableCells)
+    while (rows.length > 1 && isTitleRow(rows[0], rows[1])) rows.shift()
 
-    return { columns: cellsOf(header, '|'), rows: rows.length }
+    return { columns: columnsOf(rows[0]), rows: rows.length - 1 }
 }
