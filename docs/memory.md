@@ -10,13 +10,13 @@ The agent keeps a personal memory of each user, per organization. It is on by de
 
 ## How it is written
 
-There is no tool to save. The model returns `remember` in its answer, and the harness applies it: an entry with the same `key` is replaced, and an empty `value` forgets it. The activity says so while it is saved.
+There is no tool to save. The model returns `remember` in its answer, and the harness applies it: an entry with the same `key` is replaced, and an empty `value` forgets it. A reminder is not erased: it is marked `done` and kept as history, and a new one with the same `key` is a separate entry. The activity says so while it is saved.
 
-Only what the user says is meant to be saved. As a guard, the changes of the reasoning engine are ignored once the run has read something else (a tool result, a file or another chat), and when the message brings attachments. Nothing is saved in private sessions or autonomous runs.
+Only what the user says is meant to be saved. As a guard, once the run has read something else (a tool result, a file or another chat), or when the message brings attachments, the reasoning engine can only close or move a reminder that already exists. Nothing is saved in private sessions or autonomous runs.
 
 ## Reminders
 
-A reminder is shown when the user writes on or after its date. Once the model mentions it, it is not repeated until the next day. The user can say it is done or move it to another date. Nothing is sent when the user does not write: to notify, read the pending reminders from your application.
+A reminder is shown when the user writes on or after its date. Once it has been given to the model for an answer, it is not repeated until the next day. The user can say it is done or move it to another date. Nothing is sent when the user does not write: to notify, read the pending reminders from your application.
 
 Dates are days (`YYYY-MM-DD`) in the time zone of the profile of the user.
 
@@ -32,7 +32,7 @@ await saveMemory({ actor, organizationId, payload: { key: 'tax', rememberAt: '20
 await deleteMemory({ actor, organizationId, key: 'tax' })
 ```
 
-A user keeps up to 200 memories in each organization. Run `ensureIndexes` after updating: it adds the unique index of the `memories` collection.
+A user keeps up to 200 memories in each organization, finished reminders apart. `deleteMemory` erases every entry of the key, history included. Run `ensureIndexes` after updating: it adds the index of the `memories` collection.
 
 ## Turning it off
 

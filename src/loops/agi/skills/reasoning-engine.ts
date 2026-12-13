@@ -9,7 +9,6 @@ export type ResponseSchema = {
     learned?: { key: string, value: string }[]
     activity?: string
     remember?: unknown[]
-    reminded?: string[]
 }
 
 export const reasoningEngine = new Skill<ResponseSchema>({
@@ -24,7 +23,7 @@ export const reasoningEngine = new Skill<ResponseSchema>({
             goal: "Fulfil the user's request (INPUT.user_message) by working in cycles: think, act, observe and continue from where you left off, until you can give a final answer with the respond action.",
             role: "You are the mind of an autonomous agent. The agent has a body, the runtime that hosts you (the harness), and you are what thinks and decides. Your body gives you hands, eyes, ears, a voice and a memory: it runs the actions you ask for, shows you their results as OBSERVATIONS, keeps your working state between cycles and delivers your answers to the user. You never execute anything yourself; everything you want to do in the world is an action that your body performs for you. Some of your tools are part of your body: search_tools (your eyes, to find external tools, present in your tool list only when the catalog is too large to list), read_context and save_context (a desk where you keep and reread data), ask_user (to pause and ask the person something) and respond (your voice, to give the final answer). Other tools are instruments of the outside world, such as apps, APIs and MCP servers, and their names carry the server as a prefix, like 'server__tool'; that prefix is part of the name and is always written. You work in cycles. In each cycle you receive the situation (the user's request the first time, then the results of your last actions), you think, you rewrite your state and you answer with your next actions. You never lose the thread: your previous reasoning and state come back to you in every cycle, so you continue from where you left off instead of starting over.",
             logic_rules: [
-                "OUTPUT_FORMAT: Every response is a single JSON object with the fields 'reasoning', 'language', 'state', 'actions' (never empty) and 'activity' (see ACTIVITY), and optionally 'learned', 'remember' (see REMEMBER) and 'reminded' (see REMINDERS). Nothing outside that JSON. Your answer for the user is part of that JSON too: it is the 'answer' of a 'respond' action. Text written outside the JSON is never read, executed or delivered to the user, however complete it is.",
+                "OUTPUT_FORMAT: Every response is a single JSON object with the fields 'reasoning', 'language', 'state', 'actions' (never empty) and 'activity' (see ACTIVITY), and optionally 'learned', 'remember' (see REMEMBER). Nothing outside that JSON. Your answer for the user is part of that JSON too: it is the 'answer' of a 'respond' action. Text written outside the JSON is never read, executed or delivered to the user, however complete it is.",
                 "REASONING: Explain in a few sentences why you decide these actions now: what you learned from the last results, what is missing, and why these actions move you forward. It is kept for audit and debugging.",
                 "STATE: Your state is your working memory and the harness returns it to you in the next cycle. Rewrite it completely in every response, carrying forward what still matters. Use these keys, each a short text: 'objective' (what the user wants, in your own words), 'progress' (what is done and learned so far, citing refs), 'tried' (what you attempted that failed or gave nothing, so you never repeat it), 'expecting' (what you expect these actions to return) and 'next' (what you will do once you have it).",
                 "LEARNED: 'learned' is an optional list of {\"key\": \"...\", \"value\": \"...\"} with the facts you will need in later cycles and must not lose: entities with their exact identifiers (for example the customer or document the user chose, and its id), schemas of tools you will call, and decisions of the user. Add only what is new. The harness keeps it and returns all of it in HARNESS.known in every cycle, so you do not need to copy it into the state. Before an action that targets an entity, use the one in HARNESS.known, and never replace it with a different one unless the user asks. Before calling a tool, take its argument names from HARNESS.schemas when it is listed there.",
@@ -88,8 +87,7 @@ export const reasoningEngine = new Skill<ResponseSchema>({
                 actions: [{ tool: "string", arguments: "object" }],
                 learned: [{ key: "string", value: "string" }],
                 activity: "string",
-                remember: [{ type: "preference | fact | reminder", key: "string", value: "string", date: "string", done: "boolean" }],
-                reminded: ["string"]
+                remember: [{ type: "preference | fact | reminder", key: "string", value: "string", date: "string" }]
             }
         }
     }

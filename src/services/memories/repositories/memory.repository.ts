@@ -3,6 +3,7 @@ import { entityPatch, getDatabaseName } from 'nanosaas/common'
 import { Memory, MemoryProps } from '../entities'
 
 export const MAX_MEMORIES = 200
+const MAX_READ = 1000
 
 export class MemoryRepository {
     public readonly _ = new MongoRepository<MemoryProps>({
@@ -22,7 +23,7 @@ export class MemoryRepository {
     }
 
     public async findByOwner (ownerId: ObjectId, organizationId: ObjectId | null, scope: Scope): Promise<MemoryProps[]> {
-        return await this._.findMany({ scope, where: { ownerId, organizationId } as any, options: { limit: MAX_MEMORIES, sortBy: { _id: -1 } } })
+        return await this._.findMany({ scope, where: { ownerId, organizationId } as any, options: { limit: MAX_READ, sortBy: { _id: -1 } } })
     }
 
     public async deleteById (id: string, scope: Scope): Promise<number> {

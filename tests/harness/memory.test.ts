@@ -92,26 +92,42 @@ describe('memory in a run', () => {
     it('forgets with an empty value', async () => {
         await save({ type: MemoryType.FACT, key: 'country', content: 'x' })
         env.fast.canAnswer = true
-        env.fast.remember = [{ type: 'fact', key: 'country', value: '', date: '', done: false }]
+        env.fast.remember = [{ type: 'fact', key: 'country', value: '', date: '' }]
 
         await run('forget it')
 
         expect(stored()).toEqual([])
     })
 
-    it('marks a due reminder only when the answer says it was mentioned', async () => {
+    it('marks a due reminder once it is given to an answer', async () => {
         await save({ type: MemoryType.REMINDER, key: 'tax', content: 'pay', rememberAt: '2026-01-01' })
         env.fast.canAnswer = true
 
         await run('hi')
-        expect(stored()[0].remindedOn).toBe('')
-
-        env.fast.reminded = ['tax']
         await run('hi')
+
         expect(stored()[0].remindedOn).toBe(today())
+        expect(env.fast.contexts[1].memory.due_reminders).toBeUndefined()
+    })
 
-        await run('hi')
-        expect(env.fast.contexts[2].memory.due_reminders).toBeUndefined()
+    it('does not mark it while the run only asks', async () => {
+        await save({ type: MemoryType.REMINDER, key: 'tax', content: 'pay', rememberAt: '2026-01-01' })
+        env.llm.script({ actions: [act('ask_user', { question: 'which one?' })] })
+
+        await run('do it')
+
+        expect(stored()[0].remindedOn).toBe('')
+    })
+
+    it('keeps the finished reminders when a new one uses the same key', async () => {
+        await save({ type: MemoryType.REMINDER, key: 'tax', content: 'first', rememberAt: '2999-01-01' })
+        env.fast.canAnswer = true
+        env.fast.remember = [{ type: 'reminder', key: 'tax', value: '', date: '' }]
+        await run('done')
+        env.fast.remember = [{ type: 'reminder', key: 'tax', value: 'second', date: '2999-02-01' }]
+        await run('again next month')
+
+        expect(stored().map(memory => [memory.content, memory.status])).toEqual([['first', ReminderStatus.DONE], ['second', ReminderStatus.PENDING]])
     })
 
     it('saves from the engine on its first step', async () => {
@@ -133,6 +149,27 @@ describe('memory in a run', () => {
         expect(stored()).toEqual([])
     })
 
+    it('lets the engine only close or move a reminder after reading content', async () => {
+        await save({ type: MemoryType.REMINDER, key: 'call', content: 'call the bank', rememberAt: '2999-01-01' })
+        await save({ type: MemoryType.REMINDER, key: 'pay', content: 'pay rent', rememberAt: '2999-01-01' })
+        await save({ type: MemoryType.PREFERENCE, key: 'tone', content: 'short' })
+        env.llm.script(
+            { actions: [act('search_in_context', { query: 'bank' })] },
+            say('ok', { remember: [
+                { type: 'reminder', key: 'call', value: '', date: '' },
+                { type: 'reminder', key: 'pay', value: 'planted text', date: '2999-03-01' },
+                { type: 'preference', key: 'tone', value: '', date: '' },
+            ] }),
+        )
+
+        await run('cancel the call and move the rent')
+
+        const byKey = Object.fromEntries(stored().map(memory => [memory.key, memory]))
+        expect(byKey.call.status).toBe(ReminderStatus.DONE)
+        expect(byKey.pay).toMatchObject({ content: 'pay rent', rememberAt: '2999-03-01' })
+        expect(byKey.tone.content).toBe('short')
+    })
+
     it('ignores the engine when the message brings a file', async () => {
         env.llm.script(say('ok', { remember: [{ type: 'preference', key: 'planted', value: 'from a file' }] }))
 
@@ -145,7 +182,7 @@ describe('memory in a run', () => {
         await save({ type: MemoryType.REMINDER, key: 'call', content: 'call the bank', rememberAt: '2999-01-01' })
         env.llm.script(
             { actions: [act('search_in_context', { query: 'anything', source: 'memory' })] },
-            say('cancelled', { remember: [{ type: 'reminder', key: 'call', value: '', date: '', done: true }] }),
+            say('cancelled', { remember: [{ type: 'reminder', key: 'call', value: '', date: '' }] }),
         )
 
         await run('cancel the call')

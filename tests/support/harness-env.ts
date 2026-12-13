@@ -21,7 +21,7 @@ export class HarnessEnv {
     readonly db = new MemoryDb()
     readonly llm = new ScriptedLLM()
     readonly user = { userId: new ObjectId().toString(), profile: { email: 'tester@example.com' }, isAdmin: () => false } as unknown as ActorLike
-    readonly fast = { canAnswer: false, calls: 0, activity: undefined as unknown, title: undefined as unknown, remember: undefined as unknown, reminded: undefined as unknown, contexts: [] as any[] }
+    readonly fast = { canAnswer: false, calls: 0, activity: undefined as unknown, title: undefined as unknown, remember: undefined as unknown, contexts: [] as any[] }
     readonly gate = { decision: 'CONFIRMED', calls: [] as Record<string, any>[] }
     readonly approval = { question: 'Do you confirm?', calls: [] as Record<string, any>[] }
     readonly review = { decision: 'ASK' as 'APPROVE' | 'ASK', question: 'Do you approve this server?', calls: [] as Record<string, any>[] }
@@ -40,7 +40,6 @@ export class HarnessEnv {
         this.fast.activity = undefined
         this.fast.title = undefined
         this.fast.remember = undefined
-        this.fast.reminded = undefined
         this.fast.contexts = []
         this.gate.decision = 'CONFIRMED'
         this.gate.calls = []
@@ -58,7 +57,7 @@ export class HarnessEnv {
             jest.spyOn(fastResponder as any, 'run').mockImplementation(async (options: any) => {
                 this.fast.calls++
                 this.fast.contexts.push(options?.contextInjection)
-                return { can_answer: this.fast.canAnswer, answer: 'fast answer', detected_language: 'es', ...(this.fast.activity !== undefined ? { activity: this.fast.activity } : {}), ...(this.fast.title !== undefined ? { title: this.fast.title } : {}), ...(this.fast.remember !== undefined ? { remember: this.fast.remember } : {}), ...(this.fast.reminded !== undefined ? { reminded: this.fast.reminded } : {}) }
+                return { can_answer: this.fast.canAnswer, answer: 'fast answer', detected_language: 'es', ...(this.fast.activity !== undefined ? { activity: this.fast.activity } : {}), ...(this.fast.title !== undefined ? { title: this.fast.title } : {}), ...(this.fast.remember !== undefined ? { remember: this.fast.remember } : {}) }
             }),
             jest.spyOn(confirmationGate as any, 'run').mockImplementation(async (options: any) => {
                 this.gate.calls.push(options)

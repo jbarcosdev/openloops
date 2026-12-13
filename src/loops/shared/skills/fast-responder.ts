@@ -9,7 +9,6 @@ type ResponseSchema = {
     activity?: string
     title?: string
     remember?: unknown[]
-    reminded?: string[]
 }
 
 export const fastResponder = new Skill<ResponseSchema>({
@@ -60,8 +59,7 @@ export const fastResponder = new Skill<ResponseSchema>({
                 detected_language: "string",
                 activity: "string",
                 title: "string",
-                remember: [{ type: "preference | fact | reminder", key: "string", value: "string", date: "string", done: "boolean" }],
-                reminded: ["string"],
+                remember: [{ type: "preference | fact | reminder", key: "string", value: "string", date: "string" }],
             }
         }
     }

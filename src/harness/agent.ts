@@ -569,25 +569,23 @@ export class Agent {
         if (!this.memories || this.executionMode === 'autonomous') return
 
         const changes = Array.isArray(output.remember) ? output.remember : []
-        const reminded = opts.delivered && Array.isArray(output.reminded) ? output.reminded : []
+        const reminded = opts.delivered ? this.memoryContext()?.due_reminders?.map(reminder => reminder.key) ?? [] : []
         if (!changes.length && !reminded.length) return
 
         try {
             const params = await this.memoryParams()
 
-            if (reminded.length) await markReminded(params, this.memories, reminded, todayOf(this.actor!))
+            if (reminded.length) await markReminded(params, reminded, todayOf(this.actor!))
 
-            if (changes.length) {
-                const allowed = !this.currentChat.settings?.isPrivateSession && (opts.fromUser || !(this.readExternalContent || this.attachments?.length))
+            if (changes.length && this.currentChat.settings?.isPrivateSession) {
+                this.currentChat.addTrace({ node: 'memory', kind: 'agent', reasoning: 'Memory changes were ignored in a private session' })
+            } else if (changes.length) {
+                const remindersOnly = !opts.fromUser && (this.readExternalContent || Boolean(this.attachments?.length))
+                const { saved, ignored, failed } = await saveChanges(params, this.memories, changes, { remindersOnly })
 
-                if (!allowed) {
-                    this.currentChat.addTrace({ node: 'memory', kind: 'agent', reasoning: 'Memory changes were ignored: private session, or the run had already read content that the user did not write' })
-                } else {
-                    const { saved, failed } = await saveChanges(params, this.memories, changes)
-
-                    if (saved) this.currentChat.state?.setCurrentActivity(memoryActivity(this.currentChat.state.language))
-                    if (failed.length) this.currentChat.addTrace({ node: 'memory', kind: 'agent', reasoning: `Some memory changes were not saved: ${failed.join('; ')}` })
-                }
+                if (saved) this.currentChat.state?.setCurrentActivity(memoryActivity(this.currentChat.state.language))
+                if (ignored.length) this.currentChat.addTrace({ node: 'memory', kind: 'agent', reasoning: `Memory changes ignored after reading content that the user did not write: ${ignored.join(', ')}` })
+                if (failed.length) this.currentChat.addTrace({ node: 'memory', kind: 'agent', reasoning: `Some memory changes were not saved: ${failed.join('; ')}` })
             }
 
             this.memories = await listMemories(params)

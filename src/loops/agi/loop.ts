@@ -168,7 +168,7 @@ export class AgiLoop extends AgentLoop {
             meta: { ...callInfo, rawResponse: rawText, loopVersion: this.version, executionMode: harness.executionMode, costInUsd: result.costInUsd, blocks: callInfo.blocks > 1 ? callInfo.blocks : undefined, answerId: ctx.answerId, startedAt, durationMs, openloopsVersion: OPENLOOPS_VERSION, harness: history.length ? structuredClone(notice) : undefined },
         })
 
-        await harness.updateMemory(result, { delivered: Array.isArray(result.actions) && result.actions.some(action => action?.tool === 'respond' || action?.tool === 'ask_user') })
+        await harness.updateMemory(result, { delivered: Array.isArray(result.actions) && result.actions.some(action => action?.tool === 'respond') })
 
         if (stopReason) {
             const answer = task.forceAnswer(`I could not finish the task: ${stopReason}.`)

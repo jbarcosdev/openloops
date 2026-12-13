@@ -11,7 +11,6 @@ export interface MemoryOptions {
 
 export interface MemoryOutput {
     remember?: unknown
-    reminded?: unknown
 }
 
 interface MemoryEntry {
@@ -84,8 +83,9 @@ export function memoryView (memories: MemoryProps[], today: string, opts: { maxC
     }
 }
 
-export async function saveChanges (params: MemoryParams, memories: MemoryProps[], changes: unknown): Promise<{ saved: number, failed: string[] }> {
+export async function saveChanges (params: MemoryParams, memories: MemoryProps[], changes: unknown, opts: { remindersOnly: boolean }): Promise<{ saved: number, ignored: string[], failed: string[] }> {
     const failed: string[] = []
+    const ignored: string[] = []
     let saved = 0
 
     for (const change of (Array.isArray(changes) ? changes : []).slice(0, MAX_CHANGES)) {
@@ -94,15 +94,27 @@ export async function saveChanges (params: MemoryParams, memories: MemoryProps[]
 
         const content = typeof change.value === 'string' ? change.value.trim() : ''
         const rememberAt = typeof change.date === 'string' && change.date.trim() ? change.date.trim() : undefined
-        const done = change.done === true
-        const existing = memories.find(memory => memory.key === key)
+        const existing = memories.find(memory => memory.key === key && memory.status !== ReminderStatus.DONE)
+
+        const closes = !content && !rememberAt
+        const moves = Boolean(rememberAt) && rememberAt !== existing?.rememberAt
+
+        if (opts.remindersOnly && !(existing?.type === MemoryType.REMINDER && (closes || moves))) {
+            ignored.push(key)
+            continue
+        }
 
         try {
-            if (!content && !done && !rememberAt) {
-                if (!existing) continue
-                await deleteMemory({ ...params, key })
+            if (opts.remindersOnly && moves) {
+                await saveMemory({ ...params, payload: { key, rememberAt } })
+            } else if (content || rememberAt) {
+                await saveMemory({ ...params, payload: { key, type: change.type || undefined, content, rememberAt } })
+            } else if (!existing) {
+                continue
+            } else if (existing.type === MemoryType.REMINDER) {
+                await saveMemory({ ...params, payload: { key, status: ReminderStatus.DONE } })
             } else {
-                await saveMemory({ ...params, payload: { key, type: change.type || undefined, content, rememberAt, ...(done ? { status: ReminderStatus.DONE } : {}) } })
+                await deleteMemory({ ...params, key })
             }
 
             saved++
@@ -111,13 +123,9 @@ export async function saveChanges (params: MemoryParams, memories: MemoryProps[]
         }
     }
 
-    return { saved, failed }
+    return { saved, ignored, failed }
 }
 
-export async function markReminded (params: MemoryParams, memories: MemoryProps[], keys: unknown, today: string): Promise<void> {
-    const mentioned = new Set((Array.isArray(keys) ? keys : []).map(memoryKey))
-
-    for (const memory of memories.filter(candidate => mentioned.has(candidate.key!) && isDue(candidate, today))) {
-        await saveMemory({ ...params, payload: { key: memory.key, remindedOn: today } })
-    }
+export async function markReminded (params: MemoryParams, keys: string[], today: string): Promise<void> {
+    for (const key of keys) await saveMemory({ ...params, payload: { key, remindedOn: today } })
 }

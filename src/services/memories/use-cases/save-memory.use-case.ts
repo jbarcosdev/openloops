@@ -37,12 +37,13 @@ export class SaveMemoryUseCase extends BaseUseCase<Params, Output> {
         const organization = organizationId ? BaseEntity.toObjectId(organizationId)! : null
 
         const saved = await this.memoryRepository.findByOwner(ownerId, organization, scope)
-        const existing = saved.find(memory => memory.key === key)
+        const active = saved.filter(memory => memory.status !== ReminderStatus.DONE)
+        const existing = active.find(memory => memory.key === key) ?? (payload.content ? undefined : saved.find(memory => memory.key === key))
         const content = payload.content?.trim().slice(0, MAX_CONTENT_CHARS) || existing?.content
         const type = payload.type ?? existing?.type
 
         if (!type || !content) throw new Error('type and content are required to save a new memory')
-        if (!existing && saved.length >= MAX_MEMORIES) throw new Error(`A user can keep up to ${MAX_MEMORIES} memories`)
+        if (!existing && active.length >= MAX_MEMORIES) throw new Error(`A user can keep up to ${MAX_MEMORIES} memories`)
 
         const reminder = type === MemoryType.REMINDER
         const rememberAt = reminder ? payload.rememberAt ?? existing?.rememberAt : undefined

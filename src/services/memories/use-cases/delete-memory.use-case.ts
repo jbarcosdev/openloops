@@ -28,12 +28,12 @@ export class DeleteMemoryUseCase extends BaseUseCase<Params, Output> {
             organizationId ? BaseEntity.toObjectId(organizationId)! : null,
             scope,
         )
-        const existing = memories.find(memory => memory.key === key)
+        let deletedCount = 0
 
-        if (!existing?._id) return { deletedCount: 0 }
+        for (const memory of memories.filter(candidate => candidate.key === key)) {
+            deletedCount += await this.memoryRepository.deleteById(memory._id!.toString(), scope)
+        }
 
-        const deletedCount = await this.memoryRepository.deleteById(existing._id.toString(), scope)
-
-        return { deletedCount: deletedCount ?? 0 }
+        return { deletedCount }
     }
 }

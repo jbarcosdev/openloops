@@ -7,7 +7,7 @@ All notable changes to `openloops` are written here, newest first. The format fo
 ### Added
 
 - Personal memory of each user per organization, with preferences, facts and reminders. The model saves it with `remember` in its answer, without a tool. See [docs/memory.md](docs/memory.md).
-- Due reminders are brought up when the user writes, once a day until they are done.
+- Due reminders are brought up when the user writes, once a day until they are done. The finished ones are kept.
 - `openloops/memories` to list, save and delete memories, and `memory` in `AgentOptions`.
 - A `memory` preference of the user, with `registerMemoryExtension` and `setMemoryPreference`, so each user can turn it off.
 - `search_in_context` also finds memories, and lists them all with `source: 'memory'`.
