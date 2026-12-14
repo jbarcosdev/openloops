@@ -428,12 +428,13 @@ export class AgentTask extends BaseEntity {
 		return this.actions.slice().reverse().find(a => a.name === name)
 	}
 
-	findExecuted (name: string | undefined, args: Record<string, any> | undefined, opts?: { status?: 'completed' | 'failed'; exclude?: AgentAction }): AgentAction | undefined {
+	findExecuted (name: string | undefined, args: Record<string, any> | undefined, opts?: { status?: 'completed' | 'failed'; exclude?: AgentAction; where?: (action: AgentAction) => boolean }): AgentAction | undefined {
 		const signature = stableStringify(args ?? {})
 
 		return this.actions.find(a => {
 			if (a === opts?.exclude || !a.isTerminal || a.name !== name) return false
 			if (opts?.status && a.status !== opts.status) return false
+			if (opts?.where && !opts.where(a)) return false
 			return stableStringify(a.args ?? {}) === signature
 		})
 	}
