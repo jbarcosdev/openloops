@@ -16,6 +16,38 @@ describe('Agent lifecycle', () => {
         expect((await agent.run({ input: { message: 'x' }, actor: undefined as any })).error).toContain('actor is required')
     })
 
+    it('does not mutate or return previous user chat on early error with reused Agent', async () => {
+        const loop = makeLoop({
+            initialNode: 'greet',
+            nodes: {
+                greet: async (ctx, harness) => {
+                    ctx.chat.state.setStatus(AgentStatus.IDLE)
+                    harness.reply('hola')
+                },
+            },
+        })
+        const agent = new Agent({ loop })
+        const resA = await env.send(agent, 'hi')
+        expect(resA.error).toBeUndefined()
+        expect(resA.data.state.status).toBe(AgentStatus.IDLE)
+        const chatAId = resA.data._id.toString()
+
+        const userB = {
+            userId: '507f191e810c19729de860ea',
+            profile: { email: 'userb@example.com' },
+            isAdmin: () => false,
+        } as any
+
+        const resB = await agent.run({ input: { message: '' }, actor: userB })
+
+        expect(resB.error).toContain('Message is required')
+        expect(resB.data).toBeUndefined()
+
+        const chatInDb = env.db.chats.findById(chatAId)
+        expect(chatInDb?.state?.status).toBe(AgentStatus.IDLE)
+        expect(chatInDb?.state?.status).not.toBe(AgentStatus.FAILED)
+    })
+
     it('creates a chat, stores both messages and goes idle after a reply', async () => {
         const loop = makeLoop({
             initialNode: 'greet',
