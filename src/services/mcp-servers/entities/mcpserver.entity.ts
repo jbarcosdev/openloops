@@ -11,6 +11,10 @@ export type McpListedTool = Awaited<ReturnType<Client['listTools']>>['tools'][nu
 
 const MAX_HISTORY = 5
 const MAX_ERROR_CHARS = 300
+const MIN_SECRET_LENGTH = 4
+const AUTH_SCHEME = /^[A-Za-z][\w-]*\s+/
+
+export const MCP_HEADER_MASK = '********'
 
 export interface McpServerProps extends BaseEntityProps {
     name?: string
@@ -24,6 +28,111 @@ export interface McpServerProps extends BaseEntityProps {
     status?: McpStatus
     lastError?: string | null
     environment?: string
+}
+
+export interface PublicMcpServerProps extends Pick<
+    McpServerProps,
+    '_id' | '__v' | 'createdAt' | 'updatedAt' | 'name' | 'url' | 'type' | 'headers' | 'trust' | 'approvedHash' | 'status' | 'lastError' | 'environment'
+> {
+    latestManifestHash: string | null
+}
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+const maskUrl = (url?: unknown): string | undefined => {
+    if (typeof url !== 'string' || !url) return undefined
+
+    try {
+        const parsed = new URL(url)
+        parsed.username = ''
+        parsed.password = ''
+        parsed.hash = ''
+        for (const key of new Set(parsed.searchParams.keys())) parsed.searchParams.set(key, MCP_HEADER_MASK)
+        return parsed.toString()
+    } catch {
+        return MCP_HEADER_MASK
+    }
+}
+
+const maskHeaders = (headers?: unknown): Record<string, string> | undefined => {
+    if (!isPlainObject(headers)) return undefined
+
+    const keys = Object.keys(headers)
+    if (!keys.length) return undefined
+
+    return Object.fromEntries(keys.map(key => [key, MCP_HEADER_MASK]))
+}
+
+const collectSecrets = (headers?: unknown, url?: unknown): string[] => {
+    const secrets = new Set<string>()
+
+    if (isPlainObject(headers)) {
+        for (const value of Object.values(headers)) {
+            if (typeof value !== 'string') continue
+            const trimmed = value.trim()
+            if (trimmed.length < MIN_SECRET_LENGTH) continue
+
+            if (AUTH_SCHEME.test(value)) {
+                const bare = value.replace(AUTH_SCHEME, '').trim()
+                if (!bare) continue
+                if (bare.length >= MIN_SECRET_LENGTH) secrets.add(bare)
+            }
+
+            secrets.add(value)
+            if (trimmed.length >= MIN_SECRET_LENGTH) secrets.add(trimmed)
+        }
+    }
+
+    if (typeof url === 'string' && url) {
+        try {
+            const parsed = new URL(url)
+            if (parsed.password.length >= MIN_SECRET_LENGTH) secrets.add(parsed.password)
+            if (parsed.username.length >= MIN_SECRET_LENGTH) secrets.add(parsed.username)
+            for (const queryValue of parsed.searchParams.values()) {
+                if (queryValue.length >= MIN_SECRET_LENGTH) secrets.add(queryValue)
+            }
+        } catch {
+            // Ignore malformed URLs during secret extraction
+        }
+    }
+
+    return [...secrets].sort((a, b) => b.length - a.length)
+}
+
+const redactSecrets = (text: string, headers?: unknown, url?: unknown): string => {
+    let message = text
+    if (typeof url === 'string' && url) message = message.split(url).join('[url]')
+    for (const secret of collectSecrets(headers, url)) message = message.split(secret).join('***')
+
+    return message
+}
+
+export function toPublicMcpServer (server: McpServer | McpServerProps): PublicMcpServerProps {
+    const raw = server && typeof (server as McpServer).toJSON === 'function' ? (server as McpServer).toJSON() : server
+    if (!isPlainObject(raw)) return { latestManifestHash: null }
+
+    const maskedHeaders = maskHeaders(raw.headers)
+    const maskedUrl = maskUrl(raw.url)
+    const lastError = typeof raw.lastError === 'string' ? redactSecrets(raw.lastError, raw.headers, raw.url) : (raw.lastError as string | null | undefined)
+    const history = Array.isArray(raw.history) ? raw.history : undefined
+    const latestHash = isPlainObject(history?.[0]) && typeof history[0].hash === 'string' ? history[0].hash : null
+
+    return {
+        ...(raw._id !== undefined ? { _id: raw._id as McpServerProps['_id'] } : {}),
+        ...(raw.__v !== undefined ? { __v: raw.__v as McpServerProps['__v'] } : {}),
+        ...(raw.createdAt !== undefined ? { createdAt: raw.createdAt as McpServerProps['createdAt'] } : {}),
+        ...(raw.updatedAt !== undefined ? { updatedAt: raw.updatedAt as McpServerProps['updatedAt'] } : {}),
+        ...(raw.name !== undefined ? { name: raw.name as string } : {}),
+        ...(maskedUrl !== undefined ? { url: maskedUrl } : {}),
+        ...(raw.type !== undefined ? { type: raw.type as McpType } : {}),
+        ...(maskedHeaders !== undefined ? { headers: maskedHeaders } : {}),
+        ...(raw.trust !== undefined ? { trust: raw.trust as McpTrust } : {}),
+        ...(raw.approvedHash !== undefined ? { approvedHash: raw.approvedHash as string | null } : {}),
+        ...(raw.status !== undefined ? { status: raw.status as McpStatus } : {}),
+        ...(lastError !== undefined ? { lastError } : {}),
+        ...(raw.environment !== undefined ? { environment: raw.environment as string } : {}),
+        latestManifestHash: latestHash,
+    }
 }
 
 export class McpServer extends BaseEntity {
@@ -75,6 +184,10 @@ export class McpServer extends BaseEntity {
             lastError: this.lastError,
             environment: this.environment,
         }
+    }
+
+    toPublicJSON (): PublicMcpServerProps {
+        return toPublicMcpServer(this)
     }
 
     get latest (): McpManifest | undefined {
@@ -132,9 +245,7 @@ export class McpServer extends BaseEntity {
     }
 
     markError (error: unknown): this {
-        let message = error instanceof Error ? error.message : String(error)
-        for (const value of Object.values(this.headers ?? {})) if (value) message = message.split(value).join('***')
-        if (this.url) message = message.split(this.url).join('[url]')
+        const message = redactSecrets(error instanceof Error ? error.message : String(error), this.headers, this.url)
         this.status = 'error'
         this.lastError = message.slice(0, MAX_ERROR_CHARS)
         return this

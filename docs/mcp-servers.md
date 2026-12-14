@@ -53,7 +53,7 @@ Creating a server connects to it once to read its manifest (tools and instructio
 
 The latest manifest is `history[0]`. The approved manifest is the entry of `history` whose hash equals `approvedHash`. What changed between them is computed when it is needed and is never stored.
 
-`headers` and `history` are returned in the clear. The headers are stored encrypted (see [encrypted headers](#encrypted-headers)), but the records that the functions return carry the values so the agent can connect. If your API exposes these records to a client, mask the header values and leave out `history` in your controller.
+`headers` and `history` are returned in the clear. The headers are stored encrypted (see [encrypted headers](#encrypted-headers)), but the records that the functions return carry the values so the agent can connect. If your API exposes these records to a client, pass them through `toPublicMcpServer` from `openloops/mcps` (or call `server.toPublicJSON()`). It masks header values and URL credentials/query values, re-redacts `lastError`, drops `history` and `headersCipher`, and exposes `latestManifestHash`.
 
 ## Listing a user's servers
 
