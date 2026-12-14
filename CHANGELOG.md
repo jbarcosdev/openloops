@@ -4,6 +4,10 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ## 0.34.1
 
+### Added
+
+- An [example with image attachments](examples/run-agent/run-agent-with-images.ts), and files and images in the README, the integration guide and the reference.
+
 ### Changed
 
 - `gpt-6-luna` no longer gets `temperature` when it thinks. It rejects it, so the first call of each process failed and was sent again.

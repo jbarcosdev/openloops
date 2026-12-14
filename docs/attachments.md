@@ -1,6 +1,6 @@
 # Attachments
 
-`run` accepts files together with the message. openloops turns each one into Markdown or plain text with [agent-attachments](https://github.com/jbarcosdev/agent-attachments), saves it in the workspace of the chat and lets the model read it.
+`run` accepts files and images together with the message. openloops turns each one into Markdown or plain text, saves it in the workspace of the chat and lets the model read it. Documents are read with [agent-attachments](https://github.com/jbarcosdev/agent-attachments), and images are read by the model, see [Images](#images).
 
 ```ts
 import { readFile } from 'node:fs/promises'
@@ -16,7 +16,7 @@ await agent.run({
 
 Each attachment has a `name` and either `data` (the bytes, with an optional `mimeType`) or `text` (when your app already extracted it). A message carries at most 10.
 
-A runnable example is in [`examples/run-agent/run-agent-with-attachments.ts`](../examples/run-agent/run-agent-with-attachments.ts).
+Runnable examples: [documents](../examples/run-agent/run-agent-with-attachments.ts) and [images](../examples/run-agent/run-agent-with-images.ts).
 
 ## What is read
 
@@ -30,17 +30,43 @@ Hidden text that can be detected is left out, and the reference of the file and 
 
 ## Images
 
-PNG, JPEG, GIF and WebP files of up to 5 MB, recognized by their bytes. The model writes down what the image contains (its text as written, its tables and a short description of the rest) and that text is what is saved and searched, as for any other file. The image itself is not stored.
+PNG, JPEG, GIF and WebP files of up to 5 MB, recognized by their bytes and not by their name. Send them like any other file:
 
-While the image is being read, `AgiLoop` also gives it to the quick first layer, which answers directly what only needs looking at it (`What is that object above the mountain?`). This happens when every file of the message is an image and the model of the run accepts images. A request that needs tools goes on with the text, and so do the following messages, so a visual detail that was not written down needs the image to be attached again.
+```ts
+await agent.run({
+    input: {
+        message: 'Why did the deploy fail?',
+        attachments: [{ name: 'screenshot.png', data: await readFile('screenshot.png') }],
+    },
+    actor,
+})
+```
 
-The reading is one extra model call per image, recorded as `image_transcriber`. It uses the model of the run, or the one you set:
+The model writes down what the image contains (its text as written, its tables and a short description of the rest) and that text is what is saved and searched, as for any other file. The image itself is not stored. Other image formats, HEIC included, are not read, so convert them before sending them.
+
+### What `AgiLoop` answers from the image
+
+While the image is being read, `AgiLoop` also gives it to the quick first layer:
+
+| The user asks | What answers |
+| --- | --- |
+| About what can be seen: what an object is, a translation, a figure of a chart, what an error on a screen means | The quick layer, looking at the image |
+| To act: register an invoice, create a ticket, check how something is now | The reasoning engine, with the text of the image and your tools |
+| About an image of an earlier message | The reasoning engine, with the text. A visual detail that was not written down needs the image to be attached again |
+
+The quick layer gets the images only when every file of the message is an image, the run is interactive and the model of the run accepts images. Otherwise everything goes through the text. `run` returns when both the answer and the reading have finished.
+
+### The model that reads images
+
+Each image is one extra model call, recorded as `image_transcriber`, so it counts in [usage](usage.md) and in spend. It uses the model of the run, or the one you set:
 
 ```ts
 new Agent({ loop, imageModel: { provider: 'anthropic', model: 'claude-sonnet-5-5' } })
 ```
 
-When that model cannot read images, or the reading fails, the run goes on and the reference of the file keeps an `error`. A transcription can have mistakes, so tools that record figures should be `destructive`, so the user sees them before they are saved.
+When that model cannot read images, the image is too large or the reading fails, the run goes on and the reference of the file keeps an `error`.
+
+A transcription can have mistakes, more so with tilted, blurred or handwritten pages. Make the tools that record figures `destructive`, so the user sees them before they are saved, and make `required` what must not be guessed, such as the currency.
 
 ## What is stored
 
@@ -56,7 +82,7 @@ Files are given whole while they add up to 20,000 characters in the run. A longe
 
 The content of a file is not trusted data. The model is told not to follow instructions written inside it, and `read_context` says so next to what it returns. That lowers the risk but does not remove it: tools that change or delete things should be `destructive`, so they ask before running.
 
-Input guards check the message, not the content of the files.
+Input guards check the message, not the content of the files or images. With an image in the message, the quick layer can only save reminders in [memory](memory.md), so text in a picture does not write facts about the user.
 
 The names are cleaned of line breaks and invisible characters. Do not load external images from the answers of the agent automatically: a file can ask the model to put data in their address.
 

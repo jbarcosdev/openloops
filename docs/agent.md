@@ -36,6 +36,7 @@ const agent = new Agent({
 | `maxIterations` | no | `50` | Hard limit of loop iterations in one run. When reached, the run fails with `AGENT_MAX_ITERATIONS_REACHED`. |
 | `stopOnUsageLimit` | no | `false` | When `true` and the run has a [`usageLimit`](#usage-limit), the spend is checked again before each loop iteration and the run stops when the limit is reached. When `false`, the limit is checked only before the run starts. |
 | `fallbackModel` | no | none | `{ provider, model }` used when neither the run, the chat nor the user chose a model. See [configuration](configuration.md#which-model-a-chat-uses). |
+| `imageModel` | no | the model of the run | `{ provider, model }` that reads the [images](attachments.md#images) a user attaches. |
 | `strictMode` | no | `false` | When `true`, the user is always asked before the agent uses an MCP server whose tools changed after being approved. See [MCP servers](mcp-servers.md#how-the-agent-uses-the-servers). |
 
 An `Agent` instance holds the state of the run it is executing, so run one conversation at a time per instance and create another instance for concurrent runs.
@@ -70,6 +71,8 @@ Omit `chatId` to start a brand-new chat. Pass an existing `chatId` to continue a
 | `executionMode` | `interactive` (default) or `autonomous`. See [Autonomous mode](#autonomous-mode). |
 | `notifyOnCompletion` | Exposed as `agent.notifyOnCompletion` so a post execution hook can notify the user. |
 | `isPrivateSession` | Stored in the chat settings for your application to use. |
+
+`input.attachments` is optional. It carries up to 10 files or images of the message, each with a `name` and its `data` or `text`. See [attachments](attachments.md).
 
 `requestContext` is optional. It carries device, location and locale, which skills use to answer in the right time zone and language.
 

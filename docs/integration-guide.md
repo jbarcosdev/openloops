@@ -31,7 +31,7 @@ The use cases check who owns every record, in the repository, with the `actor` y
 
 | Your endpoint | `openloops` call |
 | --- | --- |
-| Send a message | `new Agent({ loop, tools, guards }).run({ input: { message, chatId? }, actor })` |
+| Send a message, with or without files | `new Agent({ loop, tools, guards }).run({ input: { message, chatId?, attachments? }, actor })` |
 | Stop a running message | `Agent.interruptExecution(chatId, actor)` |
 | List, read, delete chats | `listChatsByUser` (with `executionMode` to separate interactive from autonomous, `search` for the title and the messages, and `select` for a light history list), `getChatById`, `updateChat` to rename a chat with `title`, `deleteChat` |
 | Poll the state of a chat | `getChatById({ id, select: { state: 1 } })` |
@@ -73,6 +73,17 @@ const { data, error } = await agent.run({
 - **A run does not stream.** `agent.run` returns when the turn ends, which can take from seconds to minutes. Either give the request a long timeout, or start the run without waiting for it and let the client poll `getChatById` with `select: { state: 1 }` until the status stops being `processing`.
 - **It does not throw for failures inside the run.** Read `error` and `data.state.status`. See [agent](agent.md#the-result).
 - **Send the chat to your client with `data.toJSON()`**, after you have removed what the client must not see.
+
+### Files and images
+
+Your endpoint receives the upload and passes the bytes in `input.attachments` as `{ name, data }`. A message is always required.
+
+- Limit the size and the number of files in your HTTP layer, before reading them: `openloops` takes up to 10 files, 20 MB per document and 5 MB per image.
+- The originals are not stored. To show a thumbnail or a download, keep the file in your own storage.
+- After the run, each user message keeps `attachments` with the `name`, the `format` and, when a file could not be read, the `error`. Show that error to the user.
+- Phones often send HEIC photos, which are not read. Convert them to JPEG, and resize large photos, before the run.
+
+See [attachments](attachments.md).
 
 ## What the client has to handle
 

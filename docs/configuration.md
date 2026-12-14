@@ -102,6 +102,8 @@ await agent.run({
 
 The provider and the model go together: sending only one of them is an error. The choice is saved in the chat and used for its next runs until you send another one. Set the API key variable that the provider expects.
 
+Images that users attach are read with the model of the run, unless the agent sets `imageModel`. See [attachments](attachments.md#images).
+
 The model call goes through a single client that retries, cancels and repeats an attempt that does not answer in time, waits when the provider asks to slow down, drops a temperature setting the model rejects and turns provider errors into messages that are safe to show to the user.
 
 ## Indexes

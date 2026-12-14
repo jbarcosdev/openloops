@@ -74,6 +74,7 @@ if (result.can_answer) {
 | `history` | The conversation of a reasoning cycle, as messages. Used by loops that keep a state between cycles. |
 | `chatHistory` | Previous user and assistant turns. Cannot be combined with `history`. |
 | `tools` | Tool definitions to show the model. |
+| `images` | Images sent with the last user message, as `{ mimeType, data }` with `data` in base64. The model of the call must accept images. A loop gets the ones of the message in `ctx.images`, see [loops](loops.md). |
 | `mode` | Overrides the mode of the skill for this call. |
 
 `tools`, `mode`, `history` and `chatHistory` are run options. Putting them inside `contextInjection` throws.

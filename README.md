@@ -86,6 +86,7 @@ You know the pattern: before you write a single line of what your agent actually
 - **Zero-boilerplate persistence.** Messages, tasks, and every tool call your agent makes are saved automatically to MongoDB, and a conversation resumes exactly where it stopped, including in the middle of a confirmation or a question. You never write a `save()` call.
 - **Safe tool execution.** Arguments are validated against the tool's schema, destructive tools wait for the user's confirmation, identical failing calls are blocked, identifiers the model invented are rejected before they reach a real system, and large outputs are kept out of the prompt. LLM calls retry with backoff and wait out rate limits.
 - **Native MCP support with a trust flow.** Connect any MCP server and its tools become regular tools. Each server must be approved by the user before its first tool runs, and a server that changes its tools is reviewed again, so a third party cannot quietly change what your agent does.
+- **Files and images.** Users attach documents, spreadsheets, PDFs, photos and screenshots to a message, and the agent answers about them or acts with what they say. See [attachments](docs/attachments.md).
 - **Autonomous runs.** The same agent can work without a person in the chat, for scheduled tasks. Whatever needs the user pauses the run in the chat, and the user answers there to continue. See [autonomous mode](docs/agent.md#autonomous-mode).
 - **Automations.** Tasks that the agent runs by itself, on a schedule (daily, weekly, monthly or once, in the timezone of the user) or when another system sends an event, with signed tokens that can be revoked and a queue per automation. A worker runs what is due, safely across several instances, and keeps a history of every run with its chat. See [automations](docs/automations.md).
 - **Guardrails.** Input guards block messages with card numbers, emails, code or anything you define, before the model sees them. See [guardrails](docs/guardrails.md).
@@ -239,6 +240,29 @@ The built-in `sendSlackMessageTool` posts a message to a channel. Create a Slack
 - **LLM calls and traces**: every call is stored with its usage and cost (`openloops/llmcalls`), and every node, skill and guard writes a trace per chat that you can read back.
 - **Studio**: to analyze traces, runs and calls without building anything, use Studio of AIRunr, free at [airunr.co](https://airunr.co). Add the connection string of your agent and observe it.
 
+## Files and images
+
+A message can carry files. Your app passes the bytes and the agent reads them, so "summarize this budget" or "register the expenses of this photo" work with no parsing on your side:
+
+```typescript
+import { readFile } from 'node:fs/promises'
+
+await agent.run({
+    input: {
+        message: 'Register the expenses of this invoice',
+        attachments: [{ name: 'invoice.jpg', data: await readFile('invoice.jpg') }],
+    },
+    actor,
+})
+```
+
+| What the user sends | What the agent does |
+| --- | --- |
+| Text, Markdown, CSV, JSON, HTML, docx, pptx, xlsx or PDF with a text layer | Turns it into text, keeps it in the chat and searches it when it is long |
+| A PNG, JPEG, GIF or WebP image | Writes down its content and keeps that text. A question about what the image shows is answered directly from the image |
+
+Up to 10 files per message. The original files are not stored, and their content is treated as data, never as instructions. See [attachments](docs/attachments.md) for limits and behavior, and the examples with [documents](examples/run-agent/run-agent-with-attachments.ts) and [images](examples/run-agent/run-agent-with-images.ts).
+
 ## The AGI loop, and your own if you need it
 
 The loop is the transmission of the harness: it decides how the agent reasons, when it asks for confirmation and whether it answers in one shot or works through a sequence of tools, and it lives in an `AgentLoop`. Most products never need to write one: `openloops` ships `AgiLoop`, a reasoning loop that answers directly when it can and otherwise works in cycles of think, act and observe until it has a final answer. What makes your agent yours is the interface you build and the tools and MCP servers you connect.
@@ -275,7 +299,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 - [Building an `AgentLoop`](docs/loops.md)
 - [How the harness works](docs/harness.md)
 - [Tools](docs/tools.md)
-- [Attachments](docs/attachments.md)
+- [Attachments and images](docs/attachments.md)
 - [Memory](docs/memory.md)
 - [Skills](docs/skills.md)
 - [Guardrails](docs/guardrails.md)

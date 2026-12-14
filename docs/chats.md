@@ -13,7 +13,7 @@ import { createChat, getChatById, listChatsByUser, updateChat, deleteChat } from
 | `title` | A short text that names the chat. See [the title](#the-title). |
 | `state` | `status`, detected `language`, `activeTaskId`, `lastError` and `stopRequested`. See [agent](agent.md#the-result) for the statuses. Follow the activity of a run with [`agent.onActivity`](agent.md#activity-updates), it is not part of the chat. |
 | `settings` | `modelProvider` and `modelName` (the model the chat uses, saved on every run), `thinkingEffort` (only when a run sent it), `loopName`, `executionMode`, `notifyOnCompletion` and `isPrivateSession`. |
-| `messages` | The conversation. Each message has `role` (`user` or `assistant`), `source`, `content`, `answerId` and `excludeFromContext`. |
+| `messages` | The conversation. Each message has `role` (`user` or `assistant`), `source`, `content`, `answerId` and `excludeFromContext`. A message of the user with files also has [`attachments`](attachments.md#what-is-stored). |
 
 Every assistant message of one answer shares an `answerId`. It is the id you pass as `messageId` to [usage](usage.md).
 
