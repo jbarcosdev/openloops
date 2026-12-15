@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.34.2
+
+### Added
+
+- `bytes` in `ChatAttachment`: the size of the file the user sent, so the app can show it in the history. Messages saved before this version do not have it.
+
 ## 0.34.1
 
 ### Added

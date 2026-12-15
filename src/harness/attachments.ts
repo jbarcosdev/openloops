@@ -41,6 +41,8 @@ export function validateAttachments (uploads: AttachmentUpload[] | undefined): A
     return uploads
 }
 
+const bytesOf = (upload: AttachmentUpload): number => upload.data ? upload.data.length : Buffer.byteLength(upload.text ?? '')
+
 const cleanName = (name: string): string => (name.split(/[\\/]/).pop() ?? '')
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ')
     .replace(/\s+/g, ' ')
@@ -106,7 +108,7 @@ export async function saveAttachments (uploads: AttachmentUpload[], workspace: W
             read = await (reads[index] ?? readUpload(upload, readImage))
         } catch (error) {
             if (!(error instanceof AttachmentError || error instanceof ImageError)) throw error
-            views.push({ name: original, error: error.message })
+            views.push({ name: original, bytes: bytesOf(upload), error: error.message })
             continue
         }
 
@@ -118,7 +120,7 @@ export async function saveAttachments (uploads: AttachmentUpload[], workspace: W
         const fits = content.length <= budget
         if (fits) budget -= content.length
 
-        views.push({ name, format, chars: content.length, ...(truncated ? { truncated } : {}), ...(warnings.length ? { warnings } : {}), notice: CONTENT_NOTICE, ...(fits ? { content } : { preview: content.slice(0, PREVIEW_CHARS), outline: outlineOf(content) }) })
+        views.push({ name, format, chars: content.length, bytes: bytesOf(upload), ...(truncated ? { truncated } : {}), ...(warnings.length ? { warnings } : {}), notice: CONTENT_NOTICE, ...(fits ? { content } : { preview: content.slice(0, PREVIEW_CHARS), outline: outlineOf(content) }) })
     }
 
     return views

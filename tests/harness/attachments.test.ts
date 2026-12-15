@@ -22,7 +22,15 @@ describe('attachments', () => {
 
         const message = env.db.chats.all()[0].messages[0]
         expect(message.content).toBe('read this')
-        expect(message.attachments).toEqual([{ name: 'plan.md', format: 'markdown', chars: 21 }])
+        expect(message.attachments).toEqual([{ name: 'plan.md', format: 'markdown', chars: 21, bytes: 21 }])
+    })
+
+    it('keeps the size in bytes of a file and of a text', async () => {
+        env.llm.script(answer)
+
+        await send([{ name: 'a.txt', text: 'ñandú' }, { name: 'b.md', data: Buffer.from('# Lumbre') }])
+
+        expect(env.db.chats.all()[0].messages[0].attachments.map((file: any) => file.bytes)).toEqual([7, 8])
     })
 
     it('gives only a preview of a long file', async () => {

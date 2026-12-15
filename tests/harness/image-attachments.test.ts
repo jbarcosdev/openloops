@@ -36,7 +36,7 @@ describe('image attachments', () => {
         expect(result.error).toBeUndefined()
         expect((fastResponder.run as jest.Mock).mock.calls[0][0].images).toEqual([{ mimeType: 'image/png', data: png.toString('base64') }])
         expect(env.workspaceItems()[0]).toMatchObject({ name: 'invoice.png', content: 'Invoice LN-204, total 118.00' })
-        expect(message().attachments).toEqual([{ name: 'invoice.png', format: 'image', chars: 28 }])
+        expect(message().attachments).toEqual([{ name: 'invoice.png', format: 'image', chars: 28, bytes: png.length }])
     })
 
     it('gives the reasoning engine the text of the image', async () => {
@@ -64,7 +64,7 @@ describe('image attachments', () => {
         const result = await send([{ name: 'invoice.png', data: png }])
 
         expect(result.error).toBeUndefined()
-        expect(message().attachments[0]).toEqual({ name: 'invoice.png', error: 'The image could not be read' })
+        expect(message().attachments[0]).toEqual({ name: 'invoice.png', bytes: png.length, error: 'The image could not be read' })
     })
 
     it('says so when the model cannot read images', async () => {

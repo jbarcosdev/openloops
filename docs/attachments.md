@@ -72,7 +72,7 @@ A transcription can have mistakes, more so with tilted, blurred or handwritten p
 
 - The original file is not stored. Keep it in your own storage if you need it.
 - The extracted content is a workspace item of kind `file` with chat scope. A repeated name gets a number, as in `budget (2).xlsx`.
-- The user message keeps `attachments: [{ name, format, chars, truncated, warnings, error }]`, so your app can show them. `format` of an image is `ImageFormat.IMAGE` and `chars` is the length of its text. `content` of the message is only what the user wrote.
+- The user message keeps `attachments: [{ name, format, chars, bytes, truncated, warnings, error }]`, so your app can show them. `format` of an image is `ImageFormat.IMAGE` and `chars` is the length of its text. `bytes` is the size of the file the user sent. `content` of the message is only what the user wrote.
 
 ## What the model sees
 

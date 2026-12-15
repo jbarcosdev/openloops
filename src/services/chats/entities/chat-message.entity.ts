@@ -14,6 +14,7 @@ export interface ChatAttachment {
 	name: string
 	format?: AttachmentFormat | ImageFormat
 	chars?: number
+	bytes?: number
 	truncated?: boolean
 	warnings?: string[]
 	error?: string
