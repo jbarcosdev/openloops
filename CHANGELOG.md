@@ -2,6 +2,14 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.35.0
+
+This version does not break the API: the new field is optional and nothing has to be migrated.
+
+### Added
+
+- `description` in `Connector`, optional and up to 300 characters, written by the admin when creating or updating it. The model reads it next to the name in `mcp_servers` to choose the connector. Connectors saved before this version do not have it.
+
 ## 0.34.2
 
 ### Added

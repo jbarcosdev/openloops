@@ -1189,7 +1189,7 @@ export class Agent {
 
     private mcpIndex (): McpIndexEntry[] {
         return this._mcps.map(entry => {
-            if (entry.internal) return { name: entry.name, state: 'approved' }
+            if (entry.internal) return { name: entry.name, ...(entry.connector?.description ? { description: entry.connector.description } : {}), state: 'approved' }
             if (entry.access === 'blocked') return { name: entry.name, state: 'blocked' }
 
             const approved = entry.access === 'ready' || (['not_connected', 'unavailable'].includes(entry.access) && entry.server.trust === 'approved')

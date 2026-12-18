@@ -24,6 +24,7 @@ export interface FakeMcpServerSpec {
 export interface FakeStoredMcp {
     id?: string
     name: string
+    description?: string
     url: string
     headers?: Record<string, string>
     auth?: 'none' | 'shared' | 'api_key' | 'oauth' | 'user_session'

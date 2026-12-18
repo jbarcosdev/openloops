@@ -6,6 +6,7 @@ export type { ConnectorVisibility }
 export interface StoredConnector {
     id: string
     name: string
+    description?: string
     url: string
     headers?: Record<string, string>
     auth: ConnectorAuth
@@ -17,6 +18,7 @@ export interface StoredConnector {
 const toStored = (item: ConnectorProps): StoredConnector[] => item.name && item.url ? [{
     id: String(item._id),
     name: item.name,
+    ...(item.description ? { description: item.description } : {}),
     url: item.url,
     ...(item.headers ? { headers: item.headers } : {}),
     auth: item.auth ?? ConnectorAuth.NONE,

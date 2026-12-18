@@ -9,7 +9,7 @@ export interface ConnectorVisibility {
 	groupIds?: string[]
 }
 
-const MANAGED = ['name', 'url', 'type', 'auth', 'service', 'oauth', 'enabled', 'environment', 'sharedWith', 'trust', 'approvedHash', 'history', 'status', 'lastError']
+const MANAGED = ['name', 'description', 'url', 'type', 'auth', 'service', 'oauth', 'enabled', 'environment', 'sharedWith', 'trust', 'approvedHash', 'history', 'status', 'lastError']
 
 const reveal = <T extends ConnectorProps | null>(doc: T): T => {
 	if (!doc?.headersCipher) return doc

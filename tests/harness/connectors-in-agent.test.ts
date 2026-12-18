@@ -26,6 +26,21 @@ describe('connectors in the agent', () => {
             expect(fakeMcp.visibilityQueries).toEqual([{ userId: user() }])
         })
 
+        it('tells the model what the connector is for when it has a description', async () => {
+            fakeMcp.setInternal([{ name: 'crm' }, { name: 'wiki' }])
+            fakeMcp.stored = [
+                { name: 'crm', description: 'Customers, deals and contacts of the sales team', url: 'http://fake/crm' },
+                { name: 'wiki', url: 'http://fake/wiki' },
+            ]
+            env.llm.script(say('ok'))
+            await env.send(env.agent(), 'hola')
+
+            expect(env.llm.opening(0).CONTEXT.mcp_servers).toEqual([
+                { name: 'crm', description: 'Customers, deals and contacts of the sales team', state: 'approved' },
+                { name: 'wiki', state: 'approved' },
+            ])
+        })
+
         it('asks for the ones of the organization and the groups of the person', async () => {
             fakeNano.join(user(), org, [marketing])
             fakeMcp.setInternal([{ name: 'hubspot' }, { name: 'ledger' }, { name: 'wiki' }])

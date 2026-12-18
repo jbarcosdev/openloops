@@ -3,10 +3,13 @@ import { Connector, ConnectorAuth, ConnectorOAuth, ConnectorProps } from '../ent
 
 export const CONNECTOR_SECRET_MASK = '********'
 
+export const CONNECTOR_DESCRIPTION_CHARS = 300
+
 const SERVICE = /^[a-z][a-z0-9_-]{0,39}$/
 
 export interface ConnectorInput {
     name?: string
+    description?: string
     url?: string
     headers?: Record<string, string>
     auth?: ConnectorAuth
@@ -79,6 +82,9 @@ export function cleanConnector (input: ConnectorInput, fail: Fail, current?: Con
 
     if (!name || !url) fail('A connector needs a name and a url')
 
+    const description = text(input.description ?? current?.description)
+    if (description && description.length > CONNECTOR_DESCRIPTION_CHARS) fail(`description can have up to ${CONNECTOR_DESCRIPTION_CHARS} characters`)
+
     const auth = input.auth ?? current?.auth ?? ConnectorAuth.NONE
     if (!Object.values(ConnectorAuth).includes(auth)) fail(`auth must be one of ${Object.values(ConnectorAuth).join(', ')}`)
 
@@ -111,6 +117,7 @@ export function cleanConnector (input: ConnectorInput, fail: Fail, current?: Con
     return {
         ...(current?._id ? { _id: current._id } : {}),
         name,
+        ...(description ? { description } : {}),
         url,
         type: 'http',
         auth,

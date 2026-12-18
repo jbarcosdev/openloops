@@ -79,6 +79,17 @@ describe('connectors of the back office', () => {
             expect(McpServer.prototype.fetchManifest).not.toHaveBeenCalled()
         })
 
+        it('saves the description, trims it, removes it when it comes empty and refuses a long one', async () => {
+            const created = await create({ ...payload, description: '  Customers and deals  ' })
+            const id = String(created._id)
+
+            expect(created.description).toBe('Customers and deals')
+            expect(stored().description).toBe('Customers and deals')
+            expect(await update(id, { name: 'crm2', __v: stored().__v })).toMatchObject({ description: 'Customers and deals' })
+            expect((await update(id, { description: '', __v: stored().__v })).description).toBeUndefined()
+            await expect(update(id, { description: 'x'.repeat(301), __v: stored().__v })).rejects.toMatchObject({ statusCode: 400 })
+        })
+
         it('needs a name and a web address', async () => {
             await expect(create({ name: 'crm' })).rejects.toMatchObject({ statusCode: 400 })
             await expect(create({ url: 'http://x' })).rejects.toMatchObject({ statusCode: 400 })

@@ -24,6 +24,7 @@ export interface ConnectorOAuth {
 
 export interface ConnectorProps extends BaseEntityProps {
     name?: string
+    description?: string
     url?: string
     type?: 'http'
     headers?: Record<string, string>
@@ -45,6 +46,7 @@ export class Connector extends BaseEntity {
         return new Connector(
             props,
             props.name || undefined,
+            props.description || undefined,
             props.url || undefined,
             props.type || 'http',
             props.headers || undefined,
@@ -64,6 +66,7 @@ export class Connector extends BaseEntity {
     constructor (
         props: ConnectorProps,
         public name?: string,
+        public description?: string,
         public url?: string,
         public type: 'http' = 'http',
         public headers?: Record<string, string>,
@@ -85,6 +88,7 @@ export class Connector extends BaseEntity {
         return {
             ...super.toJSON(),
             name: this.name,
+            description: this.description,
             url: this.url,
             type: this.type,
             headers: this.headers,
