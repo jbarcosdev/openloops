@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.35.1
+
+### Changed
+
+- `nanosaas` 0.22.1, in the tests and as the minimum of the peer range, which is now `>=0.22.1` instead of `^0.16.1`. The suite passes against it and the package no longer asks to stay on 0.16.
+
 ## 0.35.0
 
 This version does not break the API: the new field is optional and nothing has to be migrated.
