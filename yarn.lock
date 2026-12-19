@@ -5143,7 +5143,7 @@ __metadata:
     tsup: "npm:^9.0.0"
     typescript: "npm:^6.0.3"
   peerDependencies:
-    nanosaas: ^0.16.1
+    nanosaas: ">=0.22.1"
   languageName: unknown
   linkType: soft
 
