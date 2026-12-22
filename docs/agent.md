@@ -39,6 +39,7 @@ const agent = new Agent({
 | `imageModel` | no | the model of the run | `{ provider, model }` that reads the [images](attachments.md#images) a user attaches. |
 | `files` | no | none | Where the originals of the attached files are kept, for how long, the address of your viewer and the limits of the uploads. See [files](files.md#reference). Without it they are not stored. |
 | `attachments` | no | see [attachments](attachments.md#limits) | Limits of what a message can carry: number of attachments, size of a document and of an image, and characters of text. |
+| `taskContext` | no | see [harness](harness.md#the-turns-of-a-task) | `{ maxPromptTokens, keepRecentTurns }`: when the prompt of a long task goes over the limit, its older turns are reduced to one line per action. |
 | `strictMode` | no | `false` | When `true`, the user is always asked before the agent uses an MCP server whose tools changed after being approved. See [MCP servers](mcp-servers.md#how-the-agent-uses-the-servers). |
 
 An `Agent` instance holds the state of the run it is executing, so run one conversation at a time per instance and create another instance for concurrent runs.

@@ -72,6 +72,25 @@ These are the defaults, except `model`, which by default is the model of the run
 
 A custom loop reads `ctx.history`, `ctx.summary` and `ctx.files`.
 
+### The turns of a task
+
+A task that runs for a long time sends the model every turn it has had so far, so its prompt grows with each cycle. The harness reads how many tokens the provider counted for the last call (`promptTokens` in each turn of the task) and, when that number goes over the limit, it reduces all the turns older than the last `keepRecentTurns` to one line per action: the tool, its arguments (shortened to 500 characters), its status and a stub of its result. The reasoning and the states of those turns are dropped, except the latest state that is not empty, because every state is a complete rewrite of the one before. The full result stays in the workspace under the `workspace_ref` of the stub, even a small one, and the model loads it with `read_context`. The turn where the cut was made (`trimmedUpTo`) is saved with the task, so the older part of the prompt does not change between calls until the next cut, and the prompt cache keeps working. It costs no model call, so there is no activity to show.
+
+```ts
+new Agent({
+    loop,
+    taskContext: {
+        maxPromptTokens: 150_000,
+        keepRecentTurns: 1,
+    },
+})
+```
+
+- `maxPromptTokens` has no default. Without it the limit is the context window of the model, minus the most it can write in one answer (`maxTokens`), minus the tokens of one result of the largest size that the harness shows in full (100,000 characters, about 25,000 tokens). That leaves room for the next turn to arrive in full and for the model to answer. Set it lower when a long prompt costs you more than it is worth. If the model is not in the registry of the provider library, nothing is trimmed until you set it. Several results of the maximum size in one turn can still go over the window, and the provider error is reported as always.
+- `keepRecentTurns` is `1`: the model reads the results of its last turn in full and finds the rest in its state and in the workspace, as the prompt already told it for large results.
+
+Tokens are the ones the provider counts in the last call, so the system prompt and the tools are included. The cut is made at the start of the turn after the one that went over the limit.
+
 ### Searching the context
 
 `search_in_context` searches the messages, attached files and saved notes of the chats of the user in the organization of the current chat, and the [memory](memory.md) of the user. It never searches the chats of another user or organization, deleted chats, messages left out of the context or what tools returned. It uses the same word search as `find`, and recent entries weigh a bit more. `read_context` opens a file or note of another chat when given its `chat`.
