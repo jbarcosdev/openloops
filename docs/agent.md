@@ -80,6 +80,28 @@ Omit `chatId` to start a brand-new chat. Pass an existing `chatId` to continue a
 
 `trustedMcps` is optional. It gives the [MCP servers of this run](mcp-servers.md#trusted-mcps-of-a-run), already built with their headers, that the agent trusts without asking. They are never saved, so give them again in every run. `connectorTokens` and `appContext` give the [session of the user](connectors.md#the-session-of-the-user) in your product and where they are in it. `organizationId` is optional too: it is the organization in which the chat is held, and the one whose [connectors](connectors.md) the person may use. A new chat is created in it and keeps it for good (see [the organization of a chat](chats.md#the-organization-of-a-chat)); without it the agent uses the active organization of the `actor` and, failing that, the first organization of the person. The groups of the person in it decide which servers they see.
 
+## Limits of a run
+
+`runLimit` stops one run by what it spends or by the time it has. It is for what the other limits cannot know: the budget you give to one job, or the time that is left in a function that dies at a fixed moment (Lambda). It has no default, you decide both values.
+
+```typescript
+const result = await agent.run({
+    input: { message: 'Register the invoices of March' },
+    actor,
+    runLimit: {
+        maxCostUsd: 2,
+        deadline: new Date(Date.now() + context.getRemainingTimeInMillis() - 30_000),
+    },
+})
+
+if (result.runLimit) result.runLimit.reason
+```
+
+- `maxCostUsd` is the cost, in US dollars, of the model calls of this run (all the skills, as the providers charge them). It does not count what earlier runs of the chat spent: for that, use a [usage limit or a spending quota](quotas.md).
+- `deadline` is a `Date`. Leave margin for the node that is running when it passes: a call to the model is not interrupted, so the run stops when that node ends.
+
+The limits are checked between the iterations of the loop, never before the first one, so a run always does one step. When one is reached the chat is marked as `failed`, `data.state.lastError.code` is `AGENT_RUN_COST_LIMIT_REACHED` or `AGENT_RUN_DEADLINE_REACHED` (not retryable), the task is failed with everything it did saved, and the result carries `runLimit: { reason, spentUsd }` (`reason` is `RunLimitReason.COST` or `RunLimitReason.DEADLINE`). The model gets no last turn, because the limit is usually about not having time or money left. To go on, send a new message such as `continue`: the chat links the new task with the one that stopped, and it can read what was done. A value that is not valid (`maxCostUsd` not greater than 0, a `deadline` that is not a valid `Date`) fails the run before it starts.
+
 ## Usage limit
 
 Pass `usageLimit` in the run to cap what a user can spend, in US dollars, in a period. For quotas stored in the database, in any currency and for plans, groups or organizations, use [spending quotas](quotas.md):
@@ -172,6 +194,7 @@ data?.state?.status
 - `data` is the `Chat` after the turn, or `undefined` if the chat could not even be created.
 - `error` is a message you can show to the user, present only when the run failed. The chat is marked as `failed` and saved.
 - `errorCode` and `usageLimit` are present only when the run was stopped by a [usage limit](#usage-limit).
+- `runLimit` is present only when the run was stopped by a [limit of the run](#limits-of-a-run).
 
 `data.state.status` tells you where the conversation is:
 
