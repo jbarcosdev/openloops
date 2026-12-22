@@ -5449,7 +5449,14 @@ __metadata:
     tsup: "npm:^9.0.0"
     typescript: "npm:^6.0.3"
   peerDependencies:
+    "@aws-sdk/client-s3": ">=3.0.0"
+    "@aws-sdk/s3-request-presigner": ">=3.0.0"
     nanosaas: ">=0.22.1"
+  peerDependenciesMeta:
+    "@aws-sdk/client-s3":
+      optional: true
+    "@aws-sdk/s3-request-presigner":
+      optional: true
   languageName: unknown
   linkType: soft
 
