@@ -2,6 +2,7 @@ import { LLMClient } from '@clients/llm/llm-client'
 import { LLMError, rejectsSamplingParameter, retryDelayMs } from '@clients/llm/llm-error'
 import { toPiContext, fromPiMessage } from '@clients/llm/pi-ai-adapter'
 import { createLLMCall } from '@services/llmcalls'
+import { runSpend, runWithRunSpend } from '@services/llmcalls/utils/run-spend'
 
 const mockModels = {
     getModel: jest.fn(),
@@ -125,6 +126,19 @@ describe('LLMClient.chat', () => {
         expect(response).toMatchObject({ text: '{"a":1}', stopReason: 'stop', responseId: 'resp-1' })
         expect(response.usage.costInUsd).toBe(0.25)
         expect(createLLMCall).toHaveBeenCalledWith(expect.objectContaining({ payload: expect.objectContaining({ origin: 'test', sessionId: 's' }) }))
+    })
+
+    it('adds the cost of each call to the spend of the run', async () => {
+        mockModels.complete.mockResolvedValue(reply())
+
+        const spent = await runWithRunSpend(async () => {
+            await new LLMClient().chat(params())
+            await new LLMClient().chat(params())
+
+            return runSpend()
+        })
+
+        expect(spent).toBe(0.5)
     })
 
     it('uses the simple completion when a tool choice is given', async () => {

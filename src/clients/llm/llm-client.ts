@@ -14,6 +14,7 @@ import { LLMCallRef, LLMChatParams, LLMResponse } from './llm-types'
 import { toPiContext, fromPiMessage } from './pi-ai-adapter'
 import { resolveModel, toModelRef } from './model-resolution'
 import { omitsTemperature } from './sampling-rules'
+import { addRunSpend } from '@services/llmcalls/utils/run-spend'
 import { LLMError, retryDelayMs, rejectsSamplingParameter } from './llm-error'
 
 const DEFAULT_TEMPERATURE = 0.7
@@ -215,6 +216,8 @@ export class LLMClient {
     private async postResponse (params: LLMPostResponseParams): Promise<any>  {
         const { origin, sessionId, answerId, actor, callRef, response, durationMs, error } = params ?? {}
         const failed = response.stopReason === 'error' || response.stopReason === 'aborted'
+
+        addRunSpend(response?.usage?.cost?.total)
 
         await createLLMCall({
             payload: {
