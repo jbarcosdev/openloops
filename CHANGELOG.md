@@ -2,6 +2,26 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.39.0
+
+This version removes the fixed limits of a task, which changes how long a task can run. Read [upgrading to 0.39](docs/upgrading-to-0.39.md). No data has to be migrated.
+
+### Added
+
+- [A task that makes no progress](docs/loops.md#a-task-that-makes-no-progress): `AgiLoop` counts the turns in a row that brought nothing new (calls that failed, repeated calls with the same result, results that found nothing, notes the model saved for itself), warns the model after `warnAfterIdleTurns` (3) and stops the task after `stopAfterIdleTurns` (6). Both are options of `new AgiLoop({ ... })`, and the docs say where each default comes from.
+- `idleTurns(task)` in `src/harness/progress.ts`, which the loop uses.
+
+### Changed
+
+- `AgiLoop` 1.21.0 and `reasoning_engine` 2.14.0 (the rule about the budget is gone): a final answer that cites identifiers found nowhere is rejected once for each identifier, not once for the whole task. An answer that repeats an identifier it was already told about is delivered.
+- `maxIterations` of `AgentOptions` has no default: it was 50. Set it for a loop of your own.
+- `HARNESS.budget` is not sent to the model any more.
+
+### Removed
+
+- The limits of 20 reasoning turns and 40 tool calls per task, the stop after 6 turns in a row on the same tool and the stop after 7 turns in a row of only reading and saving notes.
+- `turnCount`, `toolCallCount`, `sameToolStreak` and `workspaceStreak` of `AgentTask`. `rejectedAnswers` is now `rejectedAnswerTexts`.
+
 ## 0.38.0
 
 This version does not break the API and nothing has to be migrated.
