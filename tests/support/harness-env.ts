@@ -6,6 +6,8 @@ import { confirmationGate, approvalRequest, mcpChangeReview, autonomousAnswer } 
 import type { McpRunOptions } from '@harness/index'
 import type { Tool } from '@tools/tool'
 import type { Guard } from '@guardrails/guard'
+import type { FilesConfig } from '@services/files'
+import type { AttachmentsConfig } from '@harness/attachments'
 import type { ActorLike } from 'nanosaas/common'
 import { MemoryDb } from './memory-db'
 import { ScriptedLLM } from './scripted-llm'
@@ -85,7 +87,7 @@ export class HarnessEnv {
         this.spies = []
     }
 
-    agent (tools: Tool[] = [], guards: Guard[] = [], options: { strictMode?: boolean } = {}): Agent {
+    agent (tools: Tool[] = [], guards: Guard[] = [], options: { strictMode?: boolean, files?: FilesConfig, attachments?: AttachmentsConfig } = {}): Agent {
         return new Agent({ loop: new AgiLoop(), tools, guards, ...options })
     }
 

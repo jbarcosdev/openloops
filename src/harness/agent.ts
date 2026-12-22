@@ -39,7 +39,10 @@ import { rankToolsByKeywords, WeightedKeyword, ScoredTool } from './utils/rank-t
 import { AgentIdentity, AgentLoop, AgentLoopNode, AgentProductInfo, Harness, RunContext } from './agent-loop'
 import { AgentStatus, ActivityListener } from './agent-state'
 import { AgentWorkspace } from './workspace'
-import { AttachmentUpload, AttachmentView, ImageError, attachmentRefs, imagesOf, saveAttachments, validateAttachments } from './attachments'
+import { AttachmentUpload, AttachmentView, AttachmentsConfig, ImageError, ResolvedAttachmentsConfig, attachmentRefs, imagesOf, resolveAttachmentsConfig, saveAttachments, validateAttachments } from './attachments'
+import { RunFiles } from './run-files'
+import type { FilesConfig } from '@services/files'
+import { ResolvedFilesConfig, resolveFilesConfig } from '@services/files/utils/settings'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
 import { ContextSearchOptions, ContextSearchParams, ContextSource, readContextItem, searchInContext } from './context-search'
@@ -128,6 +131,8 @@ export interface AgentOptions {
     stopOnUsageLimit?: boolean
     fallbackModel?: { provider: string, model: string }
     imageModel?: { provider: string, model: string }
+    files?: FilesConfig
+    attachments?: AttachmentsConfig
     compaction?: CompactionOptions
     contextSearch?: ContextSearchOptions
     memory?: MemoryOptions
@@ -194,6 +199,9 @@ export class Agent {
     private spendingQuotas?: McpRunOptions['spendingQuotas']
     private readonly fallbackModel?: ModelRef
     private readonly imageModel?: ModelRef
+    private readonly filesConfig?: ResolvedFilesConfig
+    private readonly attachmentLimits: ResolvedAttachmentsConfig
+    private runFilesOfRun?: RunFiles
     private model?: ModelRef
     private thinkingEffort?: SelectableThinkingEffort
     private _tools: Tool[]
@@ -290,6 +298,11 @@ export class Agent {
             if (!this.imageModel) throw new Error('[AGENT] imageModel needs a provider and a model')
         }
 
+        this.attachmentLimits = resolveAttachmentsConfig(agentOptions.attachments)
+        this.filesConfig = agentOptions.files ? resolveFilesConfig(agentOptions.files) : undefined
+
+        if (this.filesConfig && this.attachmentLimits.maxImageBytes > this.filesConfig.maxFileBytes) throw new Error('[AGENT] attachments.maxImageBytes cannot be greater than files.maxFileBytes: an image that large could not be stored')
+
         const { model: compactionModel, ...compaction } = agentOptions.compaction ?? {}
         this.compaction = { ...DEFAULT_COMPACTION, ...compaction }
 
@@ -354,6 +367,7 @@ export class Agent {
             this.mcpListingFailed = false
             this._mcps = []
             this.workspace = undefined
+            this.runFilesOfRun = undefined
             this.pipeline = undefined
             this.snapshots.clear()
             this.iteration = 0
@@ -369,7 +383,8 @@ export class Agent {
             this.images = undefined
             this.pendingAttachments = undefined
             this.userMessage = undefined
-            this.uploads = validateAttachments(input.attachments)
+            this.uploads = validateAttachments(input.attachments, this.attachmentLimits)
+            if (!this.filesConfig && this.uploads.some(upload => upload.fileId)) throw new Error('[AGENT] An attachment with a fileId needs the files option')
             this.chatOptions = options
             this.trustedMcps = validateTrustedMcps(trustedMcps)
             this.connectorTokens = validateConnectorTokens(connectorTokens)
@@ -540,10 +555,10 @@ export class Agent {
         if (!await this.runInputGuards(userMessage)) return false
 
         if (this.uploads.length) {
-            const images = imagesOf(this.uploads)
+            const images = imagesOf(this.uploads, this.attachmentLimits)
             this.images = images && await supportsImages(this.model!.provider, this.model!.model) ? images : undefined
             this.userMessage = userMessage
-            this.pendingAttachments = saveAttachments(this.uploads, this.getWorkspace(), (image, name) => this.transcribeImage(image, name))
+            this.pendingAttachments = saveAttachments(this.uploads, this.getWorkspace(), (image, name) => this.transcribeImage(image, name), this.runFiles(), this.attachmentLimits)
             this.pendingAttachments.catch(() => undefined)
             this.uploads = []
 
@@ -682,8 +697,8 @@ export class Agent {
             .filter(message => !message.excludeFromContext)
             .flatMap(message => message.attachments ?? [])
             .filter(file => !file.error)
-            .map(({ name, format, chars }) => ({ name, format, chars }))
             .slice(-MAX_LISTED_FILES)
+            .map(({ name, format, chars, fileId }) => ({ name, format, chars, ...(fileId && this.filesConfig?.viewerUrl ? { link: this.fileLinkOf(fileId) } : {}) }))
 
         return files.length ? files : undefined
     }
@@ -696,6 +711,7 @@ export class Agent {
             currentMessageId: this.userMessageId,
             options: this.contextSearch,
             memory: Boolean(this.memories),
+            fileLink: id => this.fileLinkOf(id),
         }
     }
 
@@ -1603,8 +1619,36 @@ export class Agent {
     }
 
     private getWorkspace (): AgentWorkspace {
-        this.workspace ??= new AgentWorkspace(this.currentChat._id!.toString(), this.actor!, this.answerId)
+        this.workspace ??= new AgentWorkspace(this.currentChat._id!.toString(), this.actor!, this.answerId, id => this.fileText(id))
         return this.workspace
+    }
+
+    private fileLinkOf (fileId: string): string | undefined {
+        return this.filesConfig?.viewerUrl ? `${this.filesConfig.viewerUrl}/${fileId}` : undefined
+    }
+
+    private runFiles (): RunFiles | undefined {
+        if (!this.filesConfig) return undefined
+
+        this.runFilesOfRun ??= new RunFiles({
+            files: this.filesConfig,
+            limits: this.attachmentLimits,
+            actor: () => this.actor!,
+            organization: async () => this.currentChat.organizationId ? String(this.currentChat.organizationId) : await this.organization(),
+            transcriber: () => ({ model: (this.imageModel ?? this.model!).model, version: imageTranscriber.version! }),
+            readImage: (image, name) => this.transcribeImage(image, name),
+            link: id => this.fileLinkOf(id),
+            report: (error, details) => this.reportFailure(error, details),
+        })
+
+        return this.runFilesOfRun
+    }
+
+    private async fileText (id: string): Promise<string> {
+        const files = this.runFiles()
+        if (!files) throw new Error('The file is stored outside this agent: configure the files option to read it')
+
+        return await files.text(id)
     }
 
     private messagesBehindFiles (): string[] | undefined {
@@ -1623,7 +1667,11 @@ export class Agent {
             isGated: tool => this.isGated(tool),
             messagesBehindFiles: () => this.messagesBehindFiles(),
             searchInContext: async args => searchInContext(await this.contextParams(), args),
-            readContextItem: async (chatId, name) => readContextItem(await this.contextParams(), chatId, name),
+            fileLink: id => this.fileLinkOf(id),
+            readContextItem: async (chatId, name) => {
+                const item = await readContextItem(await this.contextParams(), chatId, name)
+                return item ? (await this.getWorkspace().withContent(item)) ?? undefined : undefined
+            },
             baseParams: this.baseParams,
             logger: this.logger,
         })

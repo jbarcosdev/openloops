@@ -117,7 +117,7 @@ describe('attachments', () => {
     it('rejects an attachment without data or text', async () => {
         const result = await send([{ name: 'empty.txt' }])
 
-        expect(result.error).toContain('data (bytes) or text')
+        expect(result.error).toContain('data (bytes), text or a fileId')
     })
 
     const opened: string[] = []
