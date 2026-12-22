@@ -1,0 +1,301 @@
+import { ObjectId, setMongoDBClientProvider } from 'nanosaas/db'
+import type { ActorLike } from 'nanosaas/common'
+import { AgentStatus } from '@harness/agent-state'
+import { addRunSpend } from '@services/llmcalls/utils/run-spend'
+import { ForkStatus, createForkRunner, createForks } from '@services/forks'
+import { useHarness, makeLoop, act, say } from '../support'
+import { fakeMongo } from '../support/fake-mongo-client'
+
+jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
+jest.mock('nanosaas/db', () => jest.requireActual('nanosaas/db'))
+setMongoDBClientProvider(() => fakeMongo as any)
+
+describe('the runner of forks', () => {
+    const env = useHarness()
+    let owner: ActorLike
+    let parentChatId: string
+
+    const forks = () => fakeMongo.collection('forks').docs
+    const fork = (key: string) => forks().find(doc => doc.key === key)!
+    const launch = (keys: string[], parent = parentChatId) => createForks({ parentChatId: parent, items: keys.map(key => ({ key, message: `Register the invoice ${key}` })), actor: owner })
+    const looping = (spend = 0) => makeLoop({ initialNode: 'a', nodes: { a: async (_ctx, harness) => { addRunSpend(spend); harness.setNextNode('a') } } })
+    const failing = (code?: string) => makeLoop({ initialNode: 'a', nodes: { a: async () => { throw Object.assign(new Error('provider down'), code ? { code } : {}) } } })
+
+    beforeEach(async () => {
+        fakeMongo.reset()
+        owner = env.user
+        parentChatId = new ObjectId().toString()
+        await fakeMongo.collection('users').insertOne({ _id: new ObjectId(owner.userId), email: 'tester@example.com', preferences: {} })
+    })
+
+    afterEach(() => jest.restoreAllMocks())
+
+    describe('running a fork', () => {
+        it('runs it in a new autonomous chat of its parent and keeps a short result', async () => {
+            env.llm.script(say('Registered with the id INV-1042 in Stripe'))
+            await launch(['stripe-2026-11'])
+
+            const settled: any[] = []
+            const runner = createForkRunner({ workerId: 'w1', onSettled: event => { settled.push(event) } })
+
+            await runner.advance()
+
+            const [chat] = env.db.chats.all()
+
+            expect(fork('stripe-2026-11')).toMatchObject({ status: ForkStatus.COMPLETED, result: 'Registered with the id INV-1042 in Stripe', attempts: 0 })
+            expect(fork('stripe-2026-11').lockedBy).toBeUndefined()
+            expect(fork('stripe-2026-11').finishedAt).toBeInstanceOf(Date)
+            expect(String(fork('stripe-2026-11').chatId)).toBe(String(chat._id))
+            expect(String(chat.parentChatId)).toBe(parentChatId)
+            expect(chat.title).toBe('stripe-2026-11')
+            expect(chat.settings).toMatchObject({ executionMode: 'autonomous' })
+            expect(env.llm.opening(0).INPUT.user_message).toBe('Register the invoice stripe-2026-11')
+            expect(settled.map(event => event.fork.status)).toEqual([ForkStatus.COMPLETED])
+        })
+
+        it('cuts a long answer to the size kept in the record', async () => {
+            env.llm.script(say('x'.repeat(2000)))
+            await launch(['a'])
+            await createForkRunner().advance()
+
+            expect(fork('a').result).toHaveLength(500)
+        })
+
+        it('adds up what the run spent', async () => {
+            await launch(['a'])
+            await createForkRunner({ agent: { loop: makeLoop({ initialNode: 'a', nodes: { a: async ctx => { addRunSpend(0.25); ctx.chat.state.setStatus(AgentStatus.IDLE) } } }) } }).advance()
+
+            expect(fork('a')).toMatchObject({ status: ForkStatus.COMPLETED, costUsd: 0.25 })
+        })
+
+        it('leaves a fork whose owner does not exist as failed without retrying', async () => {
+            await fakeMongo.collection('users').docs.splice(0)
+            await launch(['a'])
+            await createForkRunner().advance()
+
+            expect(fork('a')).toMatchObject({ status: ForkStatus.FAILED, attempts: 1, error: { code: 'OWNER_NOT_FOUND' } })
+        })
+
+        it('leaves the fork waiting for its parent when the run needs someone', async () => {
+            env.autonomy.decision = 'CANNOT_DETERMINE'
+            env.llm.script({ actions: [act('ask_user', { question: 'Is Notion Labs the payee?' })] })
+            await launch(['notion-2026-11'])
+            await createForkRunner().advance()
+
+            expect(fork('notion-2026-11')).toMatchObject({ status: ForkStatus.AWAITING_PARENT })
+            expect(fork('notion-2026-11').question).toContain('Notion Labs')
+            expect(fork('notion-2026-11').lockedBy).toBeUndefined()
+        })
+
+        it('continues a fork with the answer of its parent, in the chat it already has', async () => {
+            env.autonomy.decision = 'CANNOT_DETERMINE'
+            env.llm.script({ actions: [act('ask_user', { question: 'Is Notion Labs the payee?' })] }, say('Registered'))
+            await launch(['notion-2026-11'])
+            await createForkRunner().advance()
+
+            const doc = fork('notion-2026-11')
+            Object.assign(doc, { status: ForkStatus.PENDING, reply: 'Yes, Notion Labs is the payee' })
+            await createForkRunner().advance()
+
+            expect(fork('notion-2026-11')).toMatchObject({ status: ForkStatus.COMPLETED, result: 'Registered' })
+            expect(fork('notion-2026-11').reply).toBeUndefined()
+            expect(env.db.chats.all()).toHaveLength(1)
+            expect(JSON.stringify(env.llm.lastMessage(1))).toContain('Yes, Notion Labs is the payee')
+        })
+    })
+
+    describe('failures', () => {
+        it('tries again a failure that can be retried, until the attempts end', async () => {
+            await launch(['a'])
+            await createForkRunner({ agent: { loop: failing() }, maxAttempts: 2 }).advance()
+
+            expect(fork('a')).toMatchObject({ status: ForkStatus.FAILED, attempts: 2, error: { code: 'AGENT_RUN_FAILED' } })
+            expect(env.db.chats.all()).toHaveLength(1)
+        })
+
+        it('does not try again when it has one attempt only', async () => {
+            await launch(['a'])
+            await createForkRunner({ agent: { loop: failing() }, maxAttempts: 1 }).advance()
+
+            expect(fork('a')).toMatchObject({ status: ForkStatus.FAILED, attempts: 1 })
+        })
+
+        it('does not stop the other forks', async () => {
+            await launch(['a', 'b'])
+            env.llm.script(say('done'))
+            const runner = createForkRunner({ agent: ({ fork: current }) => current.key === 'a' ? { loop: failing() } : {}, maxAttempts: 1 })
+
+            await runner.advance()
+
+            expect(fork('a').status).toBe(ForkStatus.FAILED)
+            expect(fork('b').status).toBe(ForkStatus.COMPLETED)
+        })
+
+        it('fails a fork that reached its cost limit and does not try it again', async () => {
+            await launch(['a'])
+            await createForkRunner({ agent: { loop: looping(1) }, maxCostUsd: 2, maxAttempts: 3 }).advance()
+
+            expect(fork('a')).toMatchObject({ status: ForkStatus.FAILED, attempts: 1, costUsd: 2 })
+        })
+
+        it('puts back in line a fork that reached the deadline, without counting an attempt', async () => {
+            await launch(['a'])
+            const runner = createForkRunner({ agent: { loop: looping() } })
+            const [claim] = await runner.claim()
+
+            await runner.execute(claim, new Date(Date.now() - 1))
+
+            expect(fork('a')).toMatchObject({ status: ForkStatus.PENDING, attempts: 0 })
+            expect(fork('a').lockedBy).toBeUndefined()
+            expect(fork('a').chatId).toBeDefined()
+        })
+    })
+
+    describe('the window', () => {
+        it('claims as many forks of a parent as maxConcurrent says and no more', async () => {
+            await launch(['a', 'b', 'c', 'd', 'e'])
+            const runner = createForkRunner({ maxConcurrent: 2 })
+
+            expect((await runner.claim()).map(claim => claim.fork.key)).toEqual(['a', 'b'])
+            expect(await runner.claim()).toEqual([])
+            expect(forks().filter(doc => doc.status === ForkStatus.RUNNING)).toHaveLength(2)
+        })
+
+        it('gives each parent its own window', async () => {
+            const other = new ObjectId().toString()
+
+            await launch(['a', 'b'])
+            await launch(['c', 'd'], other)
+
+            expect((await createForkRunner().claim()).map(claim => claim.fork.key)).toEqual(['a', 'c'])
+        })
+
+        it('does not go over the window when several workers claim at the same time', async () => {
+            await launch(Array.from({ length: 12 }, (_, index) => `k${index}`))
+
+            const claims = await Promise.all(['w1', 'w2', 'w3', 'w4', 'w5', 'w6'].map(workerId => createForkRunner({ workerId, maxConcurrent: 3 }).claim()))
+            const running = forks().filter(doc => doc.status === ForkStatus.RUNNING)
+
+            expect(claims.flat()).toHaveLength(3)
+            expect(running).toHaveLength(3)
+            expect(running.map(doc => doc.slot).sort()).toEqual([0, 1, 2])
+        })
+
+        it('frees the slot of a fork that ends, so the next one takes it', async () => {
+            env.llm.script(say('ok'))
+            await launch(['a', 'b'])
+
+            const runner = createForkRunner()
+            const [first] = await runner.claim()
+
+            expect(await runner.claim()).toEqual([])
+            await runner.execute(first)
+
+            expect((await runner.claim()).map(claim => claim.fork.key)).toEqual(['b'])
+            expect(fork('b').slot).toBe(0)
+        })
+
+        it('runs them all, one window after another', async () => {
+            env.llm.script(say('ok'), say('ok'), say('ok'))
+            await launch(['a', 'b', 'c'])
+
+            await createForkRunner({ maxConcurrent: 2 }).advance()
+
+            expect(forks().map(doc => doc.status)).toEqual([ForkStatus.COMPLETED, ForkStatus.COMPLETED, ForkStatus.COMPLETED])
+        })
+
+        it('stops starting forks after the deadline', async () => {
+            await launch(['a'])
+
+            const { claimed } = await createForkRunner().advance({ deadline: new Date(Date.now() - 1) })
+
+            expect(claimed).toBe(0)
+            expect(fork('a').status).toBe(ForkStatus.PENDING)
+        })
+
+        it('only claims the forks of the parent it is asked for', async () => {
+            await launch(['a'])
+            await launch(['b'], new ObjectId().toString())
+
+            expect((await createForkRunner().claim({ parentChatId })).map(claim => claim.fork.key)).toEqual(['a'])
+        })
+
+        it('cancels what is pending when the forks of a parent reached their cost limit', async () => {
+            await launch(['a', 'b'])
+            Object.assign(fork('a'), { status: ForkStatus.COMPLETED, costUsd: 3 })
+
+            expect(await createForkRunner({ maxGroupCostUsd: 3 }).claim()).toEqual([])
+            expect(fork('b')).toMatchObject({ status: ForkStatus.CANCELLED, error: { code: 'FORK_GROUP_COST_LIMIT' } })
+        })
+    })
+
+    describe('a worker that died', () => {
+        const expire = (key: string) => Object.assign(fork(key), { status: ForkStatus.RUNNING, lockedBy: 'dead', lockedUntil: new Date(Date.now() - 1) })
+
+        it('leaves its fork in line again when its lease ends', async () => {
+            await launch(['a'])
+            expire('a')
+
+            const claims = await createForkRunner({ maxAttempts: 2 }).claim()
+
+            expect(claims.map(claim => claim.fork.key)).toEqual(['a'])
+            expect(fork('a').attempts).toBe(1)
+        })
+
+        it('fails the fork when it has no attempts left, and says so', async () => {
+            await launch(['a'])
+            expire('a')
+
+            const settled: any[] = []
+
+            expect(await createForkRunner({ maxAttempts: 1, onSettled: event => { settled.push(event) } }).claim()).toEqual([])
+            expect(fork('a')).toMatchObject({ status: ForkStatus.FAILED, error: { code: 'FORK_LEASE_EXPIRED' } })
+            expect(settled).toHaveLength(1)
+        })
+
+        it('does not touch a fork whose lease is still valid', async () => {
+            await launch(['a'])
+            Object.assign(fork('a'), { status: ForkStatus.RUNNING, lockedBy: 'alive', lockedUntil: new Date(Date.now() + 60_000) })
+
+            expect(await createForkRunner().claim()).toEqual([])
+            expect(fork('a')).toMatchObject({ status: ForkStatus.RUNNING, lockedBy: 'alive' })
+        })
+    })
+
+    describe('another place to run them', () => {
+        it('hands the claimed forks to launch and runs none itself', async () => {
+            await launch(['a', 'b'])
+
+            const launched: string[] = []
+            const runner = createForkRunner({ maxConcurrent: 2, launch: ({ fork: claimed }) => { launched.push(claimed.key as string) } })
+
+            expect(await runner.advance()).toEqual({ claimed: 2 })
+            expect(launched).toEqual(['a', 'b'])
+            expect(forks().map(doc => doc.status)).toEqual([ForkStatus.RUNNING, ForkStatus.RUNNING])
+            expect(env.db.chats.all()).toHaveLength(0)
+        })
+
+        it('runs a fork that another worker claimed', async () => {
+            env.llm.script(say('ok'))
+            await launch(['a'])
+
+            const [claim] = await createForkRunner({ workerId: 'w1', launch: () => undefined }).claim()
+
+            await createForkRunner({ workerId: 'w2' }).execute(claim)
+
+            expect(fork('a')).toMatchObject({ status: ForkStatus.COMPLETED, result: 'ok' })
+        })
+    })
+
+    describe('the options', () => {
+        it.each([
+            [{ maxConcurrent: 0 }, 'maxConcurrent'],
+            [{ maxAttempts: 1.5 }, 'maxAttempts'],
+            [{ leaseMs: 2 }, 'leaseMs'],
+            [{ maxCostUsd: 0 }, 'maxCostUsd'],
+            [{ maxGroupCostUsd: -1 }, 'maxGroupCostUsd'],
+        ])('refuses %j', (options, name) => {
+            expect(() => createForkRunner(options)).toThrow(name)
+        })
+    })
+})
