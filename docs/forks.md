@@ -80,6 +80,8 @@ When a wake-up leaves the parent waiting for the user, the owner gets `openloops
 
 `openloops_attention` is mandatory (it ignores muted channels) because the work is stopped until the person answers. Register at least one external channel (email, push) in your product, or the owner only finds the notification inside the app. Pass `notify` to localize the text or to send it somewhere else.
 
+Examples: [`examples/forks`](../examples/forks) (`start-forks.ts`, `answer-forks.ts`, `run-fork-worker.ts`, `run-fork-worker-serverless.ts`) and [`examples/chats/follow-chat.ts`](../examples/chats/follow-chat.ts).
+
 ## Showing it in a client
 
 `getChatChanges({ id, after })` (in `openloops/chats`) returns the messages after the one with that id, plus `cursor`, `state` and `title`. Send the `cursor` of the previous answer as `after`. When the cursor is no longer in the chat (it was compacted), `reset` is `true` and you get every message. It works the same over polling and over server sent events. Messages with `source: 'fork'` are events of the forks: show them as system events, not as something the user wrote.

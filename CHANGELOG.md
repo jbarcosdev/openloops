@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.43.1
+
+### Changed
+
+- The README, the [agent](docs/agent.md), [chats](docs/chats.md) and [integration](docs/integration-guide.md) docs now cover the forks and `getChatChanges`, and there are examples to start forks, answer them, run the worker on a serverless platform and follow a chat with a cursor. No code changed.
+
 ## 0.43.0
 
 Forks: a conversation can start agents that work in parallel on the elements of a job. Read [forks](docs/forks.md). No data has to be migrated, and `ensureIndexes` creates the indexes of the new `forks` collection.

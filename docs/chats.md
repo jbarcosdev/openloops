@@ -114,6 +114,15 @@ await updateChat({ id: chatId, payload: { settings: { modelProvider: 'anthropic'
 
 You rarely need `createChat`: `agent.run` creates the chat when you omit `chatId`.
 
+## Following a chat
+
+```typescript
+const changes = await getChatChanges({ id: chatId, after: cursor, actor })
+// { cursor, reset, messages, state, title }
+```
+
+Returns only the messages after the one the `cursor` names, with the state and the title, and `null` for a chat that does not exist. Without `after` you get every message. When the cursor is not in the chat any more (it was compacted) `reset` is `true` and `messages` is the whole chat. Poll with it, or send the same answer over server sent events. A message with `source: 'fork'` is an event of the [forks](forks.md) of that chat. The chats that forks create have `parentChatId` and `listChatsByUser` leaves them out unless you pass `includeForks: true`. Example: [`examples/chats/follow-chat.ts`](../examples/chats/follow-chat.ts).
+
 ## Deleting a chat
 
 ```typescript

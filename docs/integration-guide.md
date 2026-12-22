@@ -34,7 +34,8 @@ The use cases check who owns every record, in the repository, with the `actor` y
 | Send a message, with or without files | `new Agent({ loop, tools, guards }).run({ input: { message, chatId?, attachments? }, actor })` |
 | Stop a running message | `Agent.interruptExecution(chatId, actor)` |
 | List, read, delete chats | `listChatsByUser` (with `executionMode` to separate interactive from autonomous, `search` for the title and the messages, and `select` for a light history list), `getChatById`, `updateChat` to rename a chat with `title`, `deleteChat` |
-| Poll the state of a chat | `getChatById({ id, select: { state: 1 } })` |
+| Poll the state of a chat | `getChatById({ id, select: { state: 1 } })`, or `getChatChanges({ id, after })` to also get only the new messages |
+| Forks of a chat | `listForks`, `countForks`, `answerForks`, `cancelForks` (`openloops/forks`), and a worker with `createForkRunner(...).start()`. See [forks](forks.md) |
 | Manage MCP servers | `createMcpServer`, `listMcpServersByUser`, `getMcpServerById`, `updateMcpServer`, `deleteMcpServer`, `verifyMcpServerConnection` |
 | Approve or block an MCP server from a screen | `decideMcpServerTrust` |
 | Usage of a chat or of an answer | `getLLMUsageByChat`, `getLLMUsageByMessage` |

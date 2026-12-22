@@ -27,6 +27,7 @@ const agent = new Agent({
 | Option | Required | Default | What it does |
 | --- | --- | --- | --- |
 | `loop` | yes | none | An instance of a class extending `AgentLoop`. Use `AgiLoop` unless you wrote your own. See [loops](loops.md). |
+| `forks` | no | off | Adds the tools that start parallel agents for the elements of a job: `{ maxPerGroup?, maxDepth?, onStarted? }`. See [forks](forks.md). |
 | `tools` | no | `[]` | Extra native `Tool` instances. See [tools](tools.md). |
 | `guards` | no | `[]` | Input guards that run before the model sees a message. See [guardrails](guardrails.md). |
 | `identity` | no | none | Name, gender and role injected into every skill. |
