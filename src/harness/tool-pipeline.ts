@@ -41,6 +41,7 @@ interface ToolPipelineDeps {
     readContextItem?: ConstructorParameters<typeof NativeTools>[0]['readContextItem']
     fileLink?: ConstructorParameters<typeof NativeTools>[0]['fileLink']
     isGated: (tool: Tool) => boolean
+    isApproved?: (tool: Tool) => boolean
     baseParams: BaseParams
     logger: Logger
 }
@@ -94,7 +95,7 @@ export class ToolPipeline {
 
     needsConfirmation (tool: Tool, action: AgentAction): boolean {
         if (action.approved) return false
-        return tool.destructive || this.unaskedDestination(tool, action) !== undefined
+        return (tool.destructive && !this.deps.isApproved?.(tool)) || this.unaskedDestination(tool, action) !== undefined
     }
 
     unaskedDestination (tool: Tool, action: AgentAction): string | undefined {

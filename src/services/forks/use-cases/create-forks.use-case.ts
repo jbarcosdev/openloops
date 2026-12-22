@@ -7,6 +7,7 @@ import { DEFAULT_MAX_FORKS_PER_GROUP, MAX_FORK_KEY_CHARS } from '../utils/settin
 export interface ForkItem {
     key: string
     message: string
+    fileId?: string
 }
 
 export interface Params extends BaseUseCaseParams {
@@ -14,6 +15,7 @@ export interface Params extends BaseUseCaseParams {
     organizationId?: string
     items: ForkItem[]
     depth?: number
+    approvedTools?: string[]
     maxPerGroup?: number
 }
 
@@ -29,7 +31,7 @@ export class CreateForksUseCase extends BaseUseCase<Params, Output> {
     }
 
     async execute (params: Params): Promise<Output> {
-        const { parentChatId, organizationId, items, depth, actor } = params
+        const { parentChatId, organizationId, items, depth, approvedTools, actor } = params
         const maxPerGroup = params.maxPerGroup ?? DEFAULT_MAX_FORKS_PER_GROUP
 
         if (!actor) this.throwError403()
@@ -59,6 +61,8 @@ export class CreateForksUseCase extends BaseUseCase<Params, Output> {
             groupId,
             key: item.key.trim(),
             message: item.message,
+            ...(item.fileId ? { fileIds: [item.fileId] } : {}),
+            ...(approvedTools?.length ? { approvedTools } : {}),
             depth: depth ?? 1,
             ...(organizationId ? { organizationId: BaseEntity.toObjectId(organizationId) } : {}),
         })), scope)

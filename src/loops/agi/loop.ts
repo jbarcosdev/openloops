@@ -50,7 +50,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.21.0'
+        return '1.22.0'
     }
 
     get imageNodes () {

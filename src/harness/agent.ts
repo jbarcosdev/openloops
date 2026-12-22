@@ -45,6 +45,9 @@ import type { FilesConfig } from '@services/files'
 import { ResolvedFilesConfig, resolveFilesConfig } from '@services/files/utils/settings'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
+import { createForkTools, validateForkOptions, DEFAULT_MAX_FORK_DEPTH } from './fork-tools'
+import type { ForkOptions } from './fork-tools'
+import { countForks } from '@services/forks'
 import { ContextSearchOptions, ContextSearchParams, ContextSource, readContextItem, searchInContext } from './context-search'
 import { CHARS_PER_TOKEN, CompactionOptions, CompactionSettings, DEFAULT_COMPACTION, compactionActivity, historyOf, planCompaction } from './history'
 import { historySummarizer } from './skills/history-summarizer'
@@ -92,6 +95,7 @@ export interface McpRunOptions {
     connectorTokens?: Record<string, string>
     appContext?: string
     spendingQuotas?: { plan?: string }
+    approvedTools?: string[]
 }
 
 interface McpEntry {
@@ -136,7 +140,7 @@ export interface RunLimit {
     deadline?: Date
 }
 
-export type { CompactionOptions, ContextSearchOptions, MemoryOptions }
+export type { CompactionOptions, ContextSearchOptions, MemoryOptions, ForkOptions }
 
 export interface TaskContextOptions {
     maxPromptTokens?: number
@@ -162,6 +166,7 @@ export interface AgentOptions {
     taskContext?: TaskContextOptions
     contextSearch?: ContextSearchOptions
     memory?: MemoryOptions
+    forks?: ForkOptions
 }
 
 export interface AgentRunResult {
@@ -227,6 +232,8 @@ export class Agent {
     private usageLimit?: UsageLimit
     private spendingQuotas?: McpRunOptions['spendingQuotas']
     private runLimit?: RunLimit
+    private readonly forkOptions?: ForkOptions
+    private approvedTools: string[] = []
     private readonly runLeaseMs: number
     private lockedChatId?: string
     private lockTimer?: ReturnType<typeof setInterval>
@@ -318,6 +325,18 @@ export class Agent {
 
         this._loop = agentOptions.loop
         this._tools = agentOptions.tools ?? []
+
+        if (agentOptions.forks) {
+            validateForkOptions(agentOptions.forks)
+            this.forkOptions = agentOptions.forks
+            this._tools.push(...createForkTools(agentOptions.forks, {
+                actor: () => this.actor!,
+                chatId: () => this.currentChat?._id?.toString(),
+                organizationId: () => this.currentChat?.organizationId ? String(this.currentChat.organizationId) : undefined,
+                depth: maxDepth => this.chatDepth(maxDepth),
+                tools: () => this.tools,
+            }))
+        }
         this._identity = agentOptions.identity
         this._productInfo = agentOptions.productInfo
         this.maxIterations = agentOptions.maxIterations
@@ -446,7 +465,7 @@ export class Agent {
 
     private async execute (props: Parameters<Agent['run']>[0]): Promise<AgentRunResult> {
         try {
-            const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit, spendingQuotas, runLimit } = props || {}
+            const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit, spendingQuotas, runLimit, approvedTools } = props || {}
             const { chatId, message } = input || {}
 
             this.logger.debug({ chatId, message, attachments: input?.attachments?.map(attachment => attachment?.name) }, '[AGENT] Agent started')
@@ -457,6 +476,7 @@ export class Agent {
 
             this.stopLoop = false
             this.lockLost = false
+            this.approvedTools = Array.isArray(approvedTools) ? approvedTools.filter(name => typeof name === 'string') : []
             this.runLimit = validateRunLimit(runLimit)
             this.runLimitReached = undefined
             this.stopRequested = false
@@ -803,6 +823,29 @@ export class Agent {
         const limit = limits.contextWindow - limits.maxTokens - Math.ceil(this.getPipeline().maxFreshOutputChars / CHARS_PER_TOKEN)
 
         return limit > 0 ? limit : undefined
+    }
+
+    private async forksContext (): Promise<Record<string, number> | undefined> {
+        const chatId = this.currentChat._id?.toString()
+
+        if (!this.forkOptions || !chatId) return undefined
+
+        const counts = await countForks({ parentChatId: chatId, actor: this.actor! })
+        const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
+
+        return total ? { total, ...Object.fromEntries(Object.entries(counts).filter(([, count]) => count > 0)) } : undefined
+    }
+
+    private async chatDepth (maxDepth: number): Promise<number> {
+        let depth = 0
+        let parent = this.currentChat.parentChatId
+
+        while (parent && depth < maxDepth) {
+            depth++
+            parent = (await getChatById({ id: String(parent), select: { parentChatId: 1 }, actor: this.actor }))?.parentChatId as typeof parent
+        }
+
+        return depth
     }
 
     private async fitHistory (task: AgentTask): Promise<void> {
@@ -1823,6 +1866,7 @@ export class Agent {
             searchTools: (keywords, opts) => this.searchTools(keywords, opts),
             searchEnabled: () => needsSearch(this.tools) || this._mcps.length > 0,
             isGated: tool => this.isGated(tool),
+            isApproved: tool => this.approvedTools.includes(tool.name),
             messagesBehindFiles: () => this.messagesBehindFiles(),
             searchInContext: async args => searchInContext(await this.contextParams(), args),
             fileLink: id => this.fileLinkOf(id),
@@ -1904,9 +1948,10 @@ export class Agent {
                 await this.connectOwnersOf(discovered)
 
                 const catalog = buildToolCatalog(this.tools, NATIVE_TOOLS, discovered, this.mcpIndex())
+                const forks = await this.forksContext()
                 const unavailable = [...(this.mcpListingFailed ? ['configured tool servers'] : []), ...this._mcps.filter(entry => entry.access === 'unavailable').map(entry => entry.name)]
 
-                return unavailable.length ? { ...catalog, context: { ...catalog.context, unavailable_sources: unavailable } } : catalog
+                return unavailable.length || forks ? { ...catalog, context: { ...catalog.context, ...(forks ? { forks } : {}), ...(unavailable.length ? { unavailable_sources: unavailable } : {}) } } : catalog
             },
             workspace: this.getWorkspace(),
             fitHistory: task => this.fitHistory(task),

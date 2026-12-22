@@ -23,6 +23,8 @@ export interface ForkProps extends BaseEntityProps {
     chatId?: ObjectId | string
     key?: string
     message?: string
+    fileIds?: (ObjectId | string)[]
+    approvedTools?: string[]
     depth?: number
     status?: ForkStatus
     attempts?: number
@@ -47,6 +49,8 @@ export class Fork extends BaseEntity {
             BaseEntity.toObjectId(props.chatId),
             props.key,
             props.message,
+            props.fileIds?.map(id => String(id)),
+            props.approvedTools,
             props.depth ?? 1,
             props.status ?? ForkStatus.PENDING,
             props.attempts ?? 0,
@@ -70,6 +74,8 @@ export class Fork extends BaseEntity {
         public chatId?: ObjectId,
         public key?: string,
         public message?: string,
+        public fileIds?: string[],
+        public approvedTools?: string[],
         public depth: number = 1,
         public status: ForkStatus = ForkStatus.PENDING,
         public attempts: number = 0,
@@ -95,6 +101,8 @@ export class Fork extends BaseEntity {
             chatId: this.chatId,
             key: this.key,
             message: this.message,
+            fileIds: this.fileIds,
+            approvedTools: this.approvedTools,
             depth: this.depth,
             status: this.status,
             attempts: this.attempts,

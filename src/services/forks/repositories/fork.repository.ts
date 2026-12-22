@@ -168,4 +168,28 @@ export class ForkRepository {
 
 		return result.modifiedCount
 	}
+
+	public async answer (id: string, parentChatId: string, reply: string, scope: Scope): Promise<boolean> {
+		const answered = await this._.patchOne({
+			scope,
+			where: { _id: this._.parseId(id), parentChatId: new ObjectId(parentChatId), status: ForkStatus.AWAITING_PARENT } as any,
+			set: { status: ForkStatus.PENDING, reply } as any,
+			unset: { question: '' } as any,
+		})
+
+		return Boolean(answered)
+	}
+
+	public async cancel (parentChatId: string, filter: { ids?: string[], groupId?: string }, now: Date, scope: Scope): Promise<number> {
+		return await this._.updateMany({
+			scope,
+			where: {
+				parentChatId: new ObjectId(parentChatId),
+				status: { $in: [ForkStatus.PENDING, ForkStatus.AWAITING_PARENT] },
+				...(filter.ids ? { _id: { $in: filter.ids.map(id => new ObjectId(id)) } } : {}),
+				...(filter.groupId ? { groupId: new ObjectId(filter.groupId) } : {}),
+			} as any,
+			payload: { status: ForkStatus.CANCELLED, finishedAt: now } as any,
+		})
+	}
 }

@@ -266,10 +266,11 @@ export class ForkRunner {
         const runLimit: RunLimit = { ...(this.options.maxCostUsd !== undefined ? { maxCostUsd: this.options.maxCostUsd } : {}), ...(deadline ? { deadline } : {}) }
 
         const result = await agent.run({
-            input: { message: fork.chatId ? fork.reply ?? FORK_CONTINUE_MESSAGE : fork.message as string, chatId },
+            input: { message: fork.chatId ? fork.reply ?? FORK_CONTINUE_MESSAGE : fork.message as string, chatId, ...(!fork.chatId && fork.fileIds?.length ? { attachments: fork.fileIds.map(fileId => ({ fileId: String(fileId) })) } : {}) },
             options: { executionMode: 'autonomous' },
             actor,
             ...runOptions,
+            ...(fork.approvedTools?.length ? { approvedTools: fork.approvedTools } : {}),
             organizationId,
             ...(Object.keys(runLimit).length ? { runLimit } : {}),
             requestContext: RequestContext.fromJSON({ situation: { timezone: profile.preferences?.timezone?.ianaIdentifier } }),
