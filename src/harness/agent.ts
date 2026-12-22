@@ -4,7 +4,7 @@ import { Logger, reportError, ActorLike, RequestContext } from 'nanosaas/common'
 import { listGroupsOfUser } from 'nanosaas/groups'
 import { OrganizationRepository, resolveOrganization } from 'nanosaas/organizations'
 import { McpServer, McpServerProps, McpManifest, McpManifestDiff, needsUserReview } from '@services/mcp-servers/entities'
-import { createChat, updateChat, getChatById, setChatOrganization } from '@services/chats'
+import { createChat, updateChat, getChatById, setChatOrganization, claimChatRun, renewChatRun, releaseChatRun } from '@services/chats'
 import { Chat, ChatProps } from '@services/chats/entities/chat.entity'
 import { ChatMessage, MessageSource } from '@services/chats/entities/chat-message.entity'
 import { ChatSettingsProps, ExecutionMode } from '@services/chats/entities/chat-settings.entity'
@@ -22,7 +22,7 @@ import { AgentAction } from '@services/tasks/entities/agent-action.entity'
 import { createAgentTraces } from '@services/traces'
 import { Tool } from '@tools/tool'
 import { Guard, GuardResult, InputGuardContext } from '@guardrails/guard'
-import { DEFAULT_MAX_INPUT_LENGTH, GUARD_FAILURE_REPLY } from '@common/constants'
+import { DEFAULT_MAX_INPUT_LENGTH, DEFAULT_RUN_LEASE_MS, GUARD_FAILURE_REPLY, RUN_LEASE_RENEWALS } from '@common/constants'
 import { approvalRequest, confirmationGate, mcpChangeReview, autonomousAnswer } from './skills'
 import { writtenByUser } from './utils/destination'
 import { DEFAULT_MEMORY_CHARS, MemoryOptions, MemoryOutput, markReminded, memoryActivity, memoryView, saveChanges, todayOf } from './memory'
@@ -118,7 +118,13 @@ export const AGENT_ERROR_CODES = {
     QUOTA_CHECK_FAILED,
     RUN_COST_LIMIT_REACHED: 'AGENT_RUN_COST_LIMIT_REACHED',
     RUN_DEADLINE_REACHED: 'AGENT_RUN_DEADLINE_REACHED',
+    CHAT_BUSY: 'AGENT_CHAT_BUSY',
+    CHAT_LOCK_LOST: 'AGENT_CHAT_LOCK_LOST',
 } as const
+
+const CHAT_BUSY_MESSAGE = 'This conversation is still running. Try again when it finishes.'
+
+const CHAT_LOCK_LOST_MESSAGE = 'The run stopped because another run took over the conversation. Try again.'
 
 export enum RunLimitReason {
     COST = 'cost',
@@ -145,6 +151,7 @@ export interface AgentOptions {
     identity?: AgentIdentity
     productInfo?: AgentProductInfo
     maxIterations?: number
+    runLeaseMs?: number
     strictMode?: boolean
     stopOnUsageLimit?: boolean
     fallbackModel?: { provider: string, model: string }
@@ -219,6 +226,10 @@ export class Agent {
     private usageLimit?: UsageLimit
     private spendingQuotas?: McpRunOptions['spendingQuotas']
     private runLimit?: RunLimit
+    private readonly runLeaseMs: number
+    private lockedChatId?: string
+    private lockTimer?: ReturnType<typeof setInterval>
+    private lockLost = false
     private runLimitReached?: AgentRunResult['runLimit']
     private readonly fallbackModel?: ModelRef
     private readonly imageModel?: ModelRef
@@ -312,6 +323,9 @@ export class Agent {
         this.strictMode = agentOptions.strictMode ?? false
         this.stopOnUsageLimit = agentOptions.stopOnUsageLimit
 
+        this.runLeaseMs = agentOptions.runLeaseMs ?? DEFAULT_RUN_LEASE_MS
+        if (!(Number.isInteger(this.runLeaseMs) && this.runLeaseMs >= RUN_LEASE_RENEWALS)) throw new Error(`[AGENT] runLeaseMs must be an integer of at least ${RUN_LEASE_RENEWALS}`)
+
         if (agentOptions.fallbackModel) {
             this.fallbackModel = toModelRef(agentOptions.fallbackModel)
             if (!this.fallbackModel) throw new Error('[AGENT] fallbackModel needs a provider and a model')
@@ -374,7 +388,59 @@ export class Agent {
     }
 
     async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; usageLimit?: UsageLimit; runLimit?: RunLimit } & McpRunOptions): Promise<AgentRunResult> {
-        return runWithRunSpend(() => runWithSpendOrganization(() => this.currentChat?.organizationId?.toString(), () => this.execute(props)))
+        try {
+            const result = await runWithRunSpend(() => runWithSpendOrganization(() => this.currentChat?.organizationId?.toString(), () => this.execute(props)))
+
+            return this.lockLost ? { error: CHAT_LOCK_LOST_MESSAGE, errorCode: AGENT_ERROR_CODES.CHAT_LOCK_LOST } : result
+        } finally {
+            await this.releaseChat()
+        }
+    }
+
+    private async acquireChat (chatId: string): Promise<boolean> {
+        if (await claimChatRun({ id: chatId, holder: this.answerId, leaseMs: this.runLeaseMs, actor: this.actor })) {
+            this.holdChat(chatId)
+
+            return true
+        }
+
+        const existing = await getChatById({ id: chatId, select: { _id: 1 }, actor: this.actor })
+
+        return !existing?._id
+    }
+
+    private holdChat (chatId: string): void {
+        this.lockedChatId = chatId
+        this.lockTimer = setInterval(() => void this.renewChat(), Math.floor(this.runLeaseMs / RUN_LEASE_RENEWALS))
+        this.lockTimer.unref?.()
+    }
+
+    private async renewChat (): Promise<void> {
+        try {
+            if (await renewChatRun({ id: this.lockedChatId!, holder: this.answerId, leaseMs: this.runLeaseMs, actor: this.actor })) return
+
+            this.lockLost = true
+            this.stopLoop = true
+            clearInterval(this.lockTimer)
+            this.logger.error({ chatId: this.lockedChatId }, '[AGENT] The run lost the reservation of its chat, so it stops without saving')
+        } catch (error: any) {
+            this.logger.error({ error: error?.message ?? error }, '[AGENT] The reservation of the chat could not be renewed')
+        }
+    }
+
+    private async releaseChat (): Promise<void> {
+        clearInterval(this.lockTimer)
+
+        const chatId = this.lockedChatId
+        this.lockedChatId = undefined
+
+        if (!chatId || this.lockLost) return
+
+        try {
+            await releaseChatRun({ id: chatId, holder: this.answerId, actor: this.actor })
+        } catch (error: any) {
+            this.logger.error({ error: error?.message ?? error }, '[AGENT] The chat could not be released, it stays reserved until its lease ends')
+        }
     }
 
     private async execute (props: Parameters<Agent['run']>[0]): Promise<AgentRunResult> {
@@ -389,6 +455,7 @@ export class Agent {
             if (!actor) throw new Error('[AGENT] actor is required')
 
             this.stopLoop = false
+            this.lockLost = false
             this.runLimit = validateRunLimit(runLimit)
             this.runLimitReached = undefined
             this.stopRequested = false
@@ -454,6 +521,8 @@ export class Agent {
                     return { error: error?.userMessage ?? 'The spending quotas could not be checked. Try again in a few minutes.', errorCode: QUOTA_CHECK_FAILED }
                 }
             }
+
+            if (chatId && !await this.acquireChat(chatId)) return { error: CHAT_BUSY_MESSAGE, errorCode: AGENT_ERROR_CODES.CHAT_BUSY }
 
             const proceed = await this.preRunner(chatId)
 
@@ -537,6 +606,7 @@ export class Agent {
             if (!this.actor) throw new Error('[AGENT] ActorLike params is required')
 
             this.currentChat = await Agent.createChatSession(this.actor, this._loop, await this.organization())
+            if (this.currentChat._id && await claimChatRun({ id: String(this.currentChat._id), holder: this.answerId, leaseMs: this.runLeaseMs, actor: this.actor })) this.holdChat(String(this.currentChat._id))
             this.currentChat.settings?.setExecutionMode(this.executionMode)
             if (this.organizationFailed) this.currentChat.addTrace({ node: 'agent', kind: 'agent', reasoning: ORGANIZATION_UNRESOLVED })
         } else {
@@ -1119,6 +1189,8 @@ export class Agent {
     }
 
     private async persist (props?: { resetStop: boolean }): Promise<void> {
+        if (this.lockLost) return
+
         await this.persistTasks()
         await this.saveChat(props)
         await this.flushTraces()
@@ -1564,7 +1636,7 @@ export class Agent {
 
         let iterations = 0
 
-        while (!this.stopLoop) {
+        while (!this.stopLoop && !this.lockLost) {
             if (this.maxIterations !== undefined && iterations >= this.maxIterations) {
                 this.logger.error({ maxIterations: this.maxIterations, loop: this._loop.name }, '[AGENT] Iteration limit reached')
 
