@@ -62,4 +62,52 @@ describe('Spending quotas in a run', () => {
         expect(attributed).toEqual([])
         expect(result.errorCode).toBe(AGENT_ERROR_CODES.QUOTA_CHECK_FAILED)
     })
+
+    describe('between the iterations of the loop', () => {
+        let turns: number
+
+        const walking = () => makeLoop({ initialNode: 'a', nodes: { a: async (ctx, harness) => { turns++; if (turns < 3) harness.setNextNode('a'); else ctx.chat.state.setStatus(AgentStatus.IDLE) } } })
+        const walk = (options: { stopOnUsageLimit?: boolean } = {}, extra: Record<string, unknown> = {}) => new Agent({ loop: walking(), ...options }).run({ input: { message: 'x' }, actor: env.user, ...extra })
+
+        beforeEach(() => {
+            turns = 0
+        })
+
+        it('checks them before the run and before each later iteration by default', async () => {
+            await walk({}, { spendingQuotas: {} })
+
+            expect(turns).toBe(3)
+            expect(check).toHaveBeenCalledTimes(3)
+        })
+
+        it('stops the run when a quota is reached in the middle of it', async () => {
+            check.mockResolvedValueOnce([]).mockRejectedValue(reached())
+
+            const result = await walk({}, { spendingQuotas: {} })
+
+            expect(turns).toBe(1)
+            expect(result.errorCode).toBe(AGENT_ERROR_CODES.SPENDING_QUOTA_REACHED)
+            expect(result.spendingQuota?.name).toBe('free')
+            expect(result.data?.state?.status).toBe(AgentStatus.FAILED)
+        })
+
+        it('checks them only before the run when stopOnUsageLimit is false', async () => {
+            await walk({ stopOnUsageLimit: false }, { spendingQuotas: {} })
+
+            expect(turns).toBe(3)
+            expect(check).toHaveBeenCalledTimes(1)
+        })
+
+        it('checks them between iterations when stopOnUsageLimit is true', async () => {
+            await walk({ stopOnUsageLimit: true }, { spendingQuotas: {} })
+
+            expect(check).toHaveBeenCalledTimes(3)
+        })
+
+        it('does not look at them in the middle of a run that did not ask for quotas', async () => {
+            await walk()
+
+            expect(check).not.toHaveBeenCalled()
+        })
+    })
 })

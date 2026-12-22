@@ -203,7 +203,7 @@ export class Agent {
     private readonly _productInfo?: AgentProductInfo
     private readonly maxIterations: number
     private readonly strictMode: boolean
-    private readonly stopOnUsageLimit: boolean
+    private readonly stopOnUsageLimit?: boolean
     private usageLimit?: UsageLimit
     private spendingQuotas?: McpRunOptions['spendingQuotas']
     private readonly fallbackModel?: ModelRef
@@ -296,7 +296,7 @@ export class Agent {
         this._productInfo = agentOptions.productInfo
         this.maxIterations = agentOptions.maxIterations ?? DEFAULT_MAX_ITERATIONS
         this.strictMode = agentOptions.strictMode ?? false
-        this.stopOnUsageLimit = agentOptions.stopOnUsageLimit ?? false
+        this.stopOnUsageLimit = agentOptions.stopOnUsageLimit
 
         if (agentOptions.fallbackModel) {
             this.fallbackModel = toModelRef(agentOptions.fallbackModel)
@@ -1540,8 +1540,8 @@ export class Agent {
                 break
             }
 
-            if (iterations > 0 && this.stopOnUsageLimit && this.usageLimit) await checkUsageLimit(this.usageLimit, this.actor!)
-            if (iterations > 0 && this.stopOnUsageLimit && this.spendingQuotas) await this.checkSpending(this.currentChat._id?.toString())
+            if (iterations > 0 && this.stopOnUsageLimit === true && this.usageLimit) await checkUsageLimit(this.usageLimit, this.actor!)
+            if (iterations > 0 && this.stopOnUsageLimit !== false && this.spendingQuotas) await this.checkSpending(this.currentChat._id?.toString())
 
             iterations++
             this.iteration = iterations
