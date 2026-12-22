@@ -2,6 +2,14 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.38.0
+
+This version does not break the API and nothing has to be migrated.
+
+### Changed
+
+- A run with `spendingQuotas` checks them again before each later iteration of the loop, so a long task stops when a quota is reached in the middle of it instead of finishing. It costs the queries of the check on every iteration. `stopOnUsageLimit: false` brings back the check only before the run, and `stopOnUsageLimit: true` also applies to `usageLimit`, which keeps its old default (checked only before the run). See [quotas](docs/quotas.md#in-a-run).
+
 ## 0.37.0
 
 This version does not break the API and nothing has to be migrated. A task that is saved without `trimmedUpTo` is read as one that was never trimmed.
