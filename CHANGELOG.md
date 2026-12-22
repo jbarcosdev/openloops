@@ -2,6 +2,20 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.37.0
+
+This version does not break the API and nothing has to be migrated. A task that is saved without `trimmedUpTo` is read as one that was never trimmed.
+
+### Added
+
+- [`taskContext` in `AgentOptions`](docs/harness.md#the-turns-of-a-task): `maxPromptTokens` and `keepRecentTurns`. When the last call of a task had more tokens than the limit, the turns older than the last `keepRecentTurns` are reduced to one line per action (tool, shortened arguments, status and the stub of the result), and their full results go to the workspace, even the small ones, so `read_context` loads them. Without `maxPromptTokens` the limit is the window of the model minus its longest answer and one full result. The cut is saved in `trimmedUpTo` of the task, so the older part of the prompt stays the same between calls.
+- `promptTokens` in each turn of a task: what the provider counted in the call (input, cache read and cache write).
+
+### Changed
+
+- `AgiLoop` 1.20.0 and `reasoning_engine` 2.13.0: the loop makes the cut before it builds the history, and the prompt says that, in a task that runs for very long, the oldest cycles come as one line per action with the full result in the workspace, so the model keeps its state and what it learned complete.
+- The tool pipeline can store an output of any size above the preview in the workspace (`storeOutputs`), not only the ones over 4,000 characters, and the preview (500 characters) is the same constant in the stub and in the line of a reduced turn.
+
 ## 0.36.0
 
 This version does not break the API: without `files` everything works as before and nothing has to be migrated. Run `ensureIndexes` to create the indexes of the new `files` collection.
