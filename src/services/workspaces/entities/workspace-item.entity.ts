@@ -14,6 +14,7 @@ export interface WorkspaceItemProps extends BaseEntityProps {
 	source?: string
 	truncated?: boolean
 	answerId?: string | ObjectId
+	fileId?: string | ObjectId
 }
 
 export class WorkspaceItem extends BaseEntity {
@@ -30,6 +31,7 @@ export class WorkspaceItem extends BaseEntity {
 			props.source,
 			props.truncated,
 			BaseEntity.toObjectId(props.answerId),
+			BaseEntity.toObjectId(props.fileId),
 		)
 	}
 
@@ -45,6 +47,7 @@ export class WorkspaceItem extends BaseEntity {
 		public source?: string,
 		public truncated?: boolean,
 		public answerId?: ObjectId,
+		public fileId?: ObjectId,
 	) {
 		super(props)
 	}
@@ -62,6 +65,7 @@ export class WorkspaceItem extends BaseEntity {
 			source: this.source,
 			truncated: this.truncated,
 			answerId: this.answerId,
+			fileId: this.fileId,
 		}
 	}
 
@@ -71,7 +75,7 @@ export class WorkspaceItem extends BaseEntity {
 
 	refreshSize (): void {
 		if (this.content === undefined) {
-			this.size = 0
+			this.size ??= 0
 			return
 		}
 
