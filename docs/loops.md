@@ -19,11 +19,26 @@ import { AgiLoop } from 'openloops/loops'
 
 The sentences of both nodes are what [`agent.onActivity`](agent.md#activity-updates) tells, written in the language of the conversation, so a client can show what the agent is doing. The loop never invents one: when a node leaves it out or writes something unusable (not a text, empty, `running`, `stopped`), the listener hears nothing and the last one the model gave stays, also when the answer of a turn is not valid and the model has to try again. The text is cleaned of markup and line breaks and cut at 80 characters, and each one is kept in the turn that produced it (`turns[].activity`) to audit what the user saw.
 
-The loop works within a budget per task (20 reasoning turns and 40 tool calls) and stops with an honest answer when the model repeats itself, keeps only reading notes, or runs out of budget. It also rejects final answers that cite identifiers that never appeared in a result or in the user's words.
+A task has no limit of turns or tool calls: it goes on for as long as it makes progress, and stops with an honest answer when it does not (see [a task that makes no progress](#a-task-that-makes-no-progress)). The loop also rejects final answers that cite identifiers that never appeared in a result or in the user's words, once for each identifier: if the model repeats an identifier it was already told about, the answer is delivered.
 
 ```typescript
 const agent = new Agent({ loop: new AgiLoop() })
 ```
+
+### A task that makes no progress
+
+Before each turn the loop counts the turns in a row that brought nothing new. A turn brings something new when one of its calls completed with a result that the task did not have: another call, or the same call with a different result. These do not count: a call that failed, a call that repeats one that already gave the same result (so going back and forth between two calls brings nothing after the first round), a result that found nothing (an empty list, `found: false`), and a note that the model saves for itself. An answer of the user always counts.
+
+- After `warnAfterIdleTurns` turns in a row the model gets a warning in `HARNESS.warning` that says why: every call failed, or repeated one that gave the same result. It can change its approach, use what it already has, or tell the user what is missing.
+- After `stopAfterIdleTurns` the task stops: the model gets `HARNESS.stop_reason` and writes the explanation for the user in their language, its other actions are ignored, and the task is left as `failed`. The user can say `continue`, which starts a new task linked to the one that stopped.
+
+```typescript
+new AgiLoop({ warnAfterIdleTurns: 3, stopAfterIdleTurns: 6 })
+```
+
+Those are the defaults. They come from what was measured on 22 December 2026: in 259 tasks of a real assistant, a task that ended well had at most 3 turns in a row without anything new, and three models (`claude-haiku-5-5`, `gpt-6-luna` and `gemini-2.5-flash-lite`) that were given a search that always came back empty, a tool that always failed and a list whose next page was always the same, gave up on their own after at most 3. The warning goes at that edge. The stop is at twice that, so a model that is still exploring is not cut, and a loop costs at most six turns. It is a small sample: raise `stopAfterIdleTurns` if your tasks explore more, and `stopAfterIdleTurns` must be greater than `warnAfterIdleTurns`.
+
+A result that always changes (a timestamp, a counter) counts as new, and so does one that has content and only varies in the words of the question. This check does not catch a task that goes on like that: what stops it is the [quota of spend](quotas.md#in-a-run) or the time that your host gives the run.
 
 ## The contract
 

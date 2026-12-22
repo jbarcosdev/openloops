@@ -28,7 +28,7 @@ new Agent({ loop, attachments: { maxAttachments: 20, maxImageBytes: 3_000_000 } 
 
 | Field | Default | What it limits and why that value |
 | --- | --- | --- |
-| `maxAttachments` | 10 | Attachments in one message, more raises an error before the run starts. A run has 40 tool calls and opening an attachment can take one, so ten leave most of them for the work itself. |
+| `maxAttachments` | 10 | Attachments in one message, more raises an error before the run starts. It was chosen when a task had 40 tool calls and opening an attachment can take one, so ten left most of them for the work itself. A task has no fixed number of calls now, so it is only the most that one message can carry: raise it if your users attach more. |
 | `maxDocumentBytes` | 20,000,000 | Size of a document. It is the default of the extractor, `agent-attachments`. |
 | `maxImageBytes` | 3,750,000 | Size of an image. The Anthropic API accepts up to 5 MB counted in base64, which weighs 4/3 of the file (5,000,000 x 3/4), so a larger image would fail at the provider. Other providers accept more: raise it only if all your models do. |
 | `maxTextChars` | 2,000,000 | Characters kept of a file or of the reading of an image, the rest is cut and the reference says `truncated`. It is the default of the extractor, about 500,000 tokens at 4 characters each, and it only stops a runaway file. |

@@ -20,7 +20,6 @@ const agent = new Agent({
         role: 'Personal assistant and daily companion',
     },
     maxInputLength: 100_000,
-    maxIterations: 50,
     strictMode: false,
 })
 ```
@@ -33,7 +32,7 @@ const agent = new Agent({
 | `identity` | no | none | Name, gender and role injected into every skill. |
 | `productInfo` | no | none | Name, company and a short description of the product the agent serves, injected into every skill. |
 | `maxInputLength` | no | `100000` | Longest message accepted, in characters. Longer messages are blocked by a built-in guard. |
-| `maxIterations` | no | `50` | Hard limit of loop iterations in one run. When reached, the run fails with `AGENT_MAX_ITERATIONS_REACHED`. |
+| `maxIterations` | no | none | Limit of loop iterations in one run. Without it a run goes on while the loop does: `AgiLoop` stops by itself when a task makes no progress, and the spend is limited by your [quotas](quotas.md). Set it for a loop of your own, whose node could spin without calling the model. When reached, the run fails with `AGENT_MAX_ITERATIONS_REACHED`. |
 | `stopOnUsageLimit` | no | `false` for a [`usageLimit`](#usage-limit), `true` for [`spendingQuotas`](quotas.md#in-a-run) | When `true`, the spend is checked again before each loop iteration and the run stops when the limit or a quota is reached. When `false`, it is checked only before the run starts. Set it to a value to apply it to both. |
 | `fallbackModel` | no | none | `{ provider, model }` used when neither the run, the chat nor the user chose a model. See [configuration](configuration.md#which-model-a-chat-uses). |
 | `imageModel` | no | the model of the run | `{ provider, model }` that reads the [images](attachments.md#images) a user attaches. |

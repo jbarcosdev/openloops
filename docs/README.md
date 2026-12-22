@@ -2,6 +2,8 @@
 
 Start with the [README](../README.md) for what `openloops` is and how to run it. These pages go deeper, grouped by what you are trying to do.
 
+> **Updating to 0.39?** The fixed limits of turns and tool calls are gone. Read [upgrading to 0.39](upgrading-to-0.39.md).
+
 > **Updating from 0.31?** Read [upgrading to 0.33](upgrading-to-0.33.md): memory, context search and compaction are on by default.
 
 > **Updating from 0.10?** 0.11 is a breaking release: users, authentication and secrets now come from `nanosaas`. Read [migrating to 0.11](migrating-to-0.11.md) before you update.

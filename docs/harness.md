@@ -138,10 +138,9 @@ The reasoning engine reports in every turn the language in which it talks to the
 
 | Limit | Value |
 | --- | --- |
-| Loop iterations per run | `maxIterations`, 50 by default |
-| Reasoning turns per task (`AgiLoop`) | 20 |
+| Loop iterations per run | `maxIterations`, no limit by default |
+| Turns in a row without anything new (`AgiLoop`) | `warnAfterIdleTurns` 3 and `stopAfterIdleTurns` 6, see [loops](loops.md#a-task-that-makes-no-progress) |
 | Automatic answers per autonomous task | 3 |
-| Tool calls per task (`AgiLoop`) | 40 |
 | Message length | `maxInputLength`, 100000 characters by default |
 
 When a task hits a limit the agent answers with what it achieved and says what it could not do.
