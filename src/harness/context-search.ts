@@ -40,6 +40,7 @@ export interface ContextSearchParams {
     currentMessageId?: string
     memory?: boolean
     options?: ContextSearchOptions
+    fileLink?: (fileId: string) => string | undefined
 }
 
 interface ContextEntry {
@@ -51,6 +52,7 @@ interface ContextEntry {
     date: string
     role?: string
     name?: string
+    link?: string
 }
 
 export type ContextMatch = ContextEntry & Omit<SearchMatch, 'path' | 'partial'> & { partial?: boolean }
@@ -133,6 +135,10 @@ export async function searchInContext (params: ContextSearchParams, args: Contex
         : []
 
     const found: { content: unknown; date: Date; meta: ContextEntry }[] = []
+    const linkOf = (item: WorkspaceItemProps) => {
+        const link = item.fileId ? params.fileLink?.(String(item.fileId)) : undefined
+        return link ? { link } : {}
+    }
 
     const add = (content: unknown, date: Date, entry: Omit<ContextEntry, 'date' | 'chat_title'>) => {
         if (from !== undefined && date.getTime() < from) return
@@ -150,7 +156,7 @@ export async function searchInContext (params: ContextSearchParams, args: Contex
     }
 
     for (const item of items) {
-        add(item.content, createdAt(item), { source: item.kind as ContextSource, chat_id: String(item.chatId), name: item.name })
+        add(item.content ?? [item.name, item.description].filter(Boolean).join(' '), createdAt(item), { source: item.kind as ContextSource, chat_id: String(item.chatId), name: item.name, ...linkOf(item) })
     }
 
     if (scope === ContextSearchScope.ALL) {

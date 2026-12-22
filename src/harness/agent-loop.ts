@@ -29,7 +29,7 @@ export interface RunContext {
     images?: LLMImage[]
     history?: ChatMessage[]
     summary?: string
-    files?: ChatAttachment[]
+    files?: (ChatAttachment & { link?: string })[]
     memory?: MemoryView
     answerId: string
     tools: Tool[]

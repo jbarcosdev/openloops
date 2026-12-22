@@ -17,6 +17,8 @@ export interface WorkspaceSaveInput {
     taskId?: string
     source?: string
     truncated?: boolean
+    size?: number
+    fileId?: string
 }
 
 export interface WorkspaceFilters {
@@ -38,6 +40,7 @@ export class AgentWorkspace implements Workspace {
         private readonly chatId: string,
         private readonly actor: ActorLike,
         private readonly answerId?: string,
+        private readonly textOf?: (fileId: string) => Promise<string>,
     ) {}
 
     async save (input: WorkspaceSaveInput): Promise<WorkspaceItemProps> {
@@ -51,6 +54,8 @@ export class AgentWorkspace implements Workspace {
                 content: input.content,
                 source: input.source,
                 truncated: input.truncated,
+                size: input.size,
+                fileId: input.fileId,
                 answerId: this.answerId,
             },
             actor: this.actor,
@@ -68,7 +73,14 @@ export class AgentWorkspace implements Workspace {
             actor: this.actor,
         })
 
-        return data
+        return opts?.includeContent === false ? data : await this.withContent(data)
+    }
+
+    async withContent (item: WorkspaceItemProps | null | undefined): Promise<WorkspaceItemProps | null> {
+        if (!item) return null
+        if (!item.fileId || item.content !== undefined || !this.textOf) return item
+
+        return { ...item, content: await this.textOf(String(item.fileId)) }
     }
 
     async list (filters?: WorkspaceFilters): Promise<WorkspaceItemProps[]> {

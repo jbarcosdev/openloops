@@ -140,6 +140,7 @@ interface NativeToolsDeps {
     workspace: Workspace
     searchInContext?: (args: ContextSearchArgs) => Promise<ContextSearchResult>
     readContextItem?: (chatId: string, name: string) => Promise<WorkspaceItemProps | undefined>
+    fileLink?: (fileId: string) => string | undefined
     searchTools: (keywords: WeightedKeyword[], opts?: { page?: number; limit?: number; server?: string }) => Promise<ScoredTool[]>
 }
 
@@ -219,9 +220,11 @@ export class NativeTools {
         }
 
         const notice = item.kind === 'file' ? { notice: FILE_NOTICE } : {}
+        const fileLink = item.fileId ? this.deps.fileLink?.(String(item.fileId)) : undefined
+        const link = fileLink ? { link: fileLink } : {}
         const path = args.path ? String(args.path).replace(/^(?=[\w-])/, '.') : undefined
         const value = readPath(item.content, path)
-        if (value === undefined) return { found: true, name: item.name, path_found: false }
+        if (value === undefined) return { found: true, name: item.name, ...link, path_found: false }
 
         if (typeof args.find === 'string' && args.find.trim()) {
             const { matches: found, incomplete } = searchContent(value, args.find)
@@ -231,6 +234,7 @@ export class NativeTools {
 
             return {
                 name: item.name,
+                ...link,
                 find: args.find,
                 ...notice,
                 total_matches: found.length,
@@ -250,6 +254,7 @@ export class NativeTools {
 
         return {
             name: item.name,
+            ...link,
             total_chars: text.length,
             offset,
             has_more: offset + max < text.length,

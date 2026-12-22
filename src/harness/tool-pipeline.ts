@@ -40,6 +40,7 @@ interface ToolPipelineDeps {
     messagesBehindFiles?: () => string[] | undefined
     searchInContext?: ConstructorParameters<typeof NativeTools>[0]['searchInContext']
     readContextItem?: ConstructorParameters<typeof NativeTools>[0]['readContextItem']
+    fileLink?: ConstructorParameters<typeof NativeTools>[0]['fileLink']
     isGated: (tool: Tool) => boolean
     baseParams: BaseParams
     logger: Logger
@@ -53,7 +54,7 @@ export class ToolPipeline {
     private readonly nativeTools: NativeTools
 
     constructor (private readonly deps: ToolPipelineDeps, options?: ToolPipelineOptions) {
-        this.nativeTools = new NativeTools({ workspace: deps.workspace, searchTools: deps.searchTools, searchInContext: deps.searchInContext, readContextItem: deps.readContextItem })
+        this.nativeTools = new NativeTools({ workspace: deps.workspace, searchTools: deps.searchTools, searchInContext: deps.searchInContext, readContextItem: deps.readContextItem, fileLink: deps.fileLink })
         this.offloadThresholdChars = options?.offloadThresholdChars ?? DEFAULT_OFFLOAD_THRESHOLD_CHARS
         this.stubThresholdChars = options?.stubThresholdChars ?? DEFAULT_STUB_THRESHOLD_CHARS
         this.maxStoredChars = options?.maxStoredChars ?? DEFAULT_MAX_STORED_CHARS
