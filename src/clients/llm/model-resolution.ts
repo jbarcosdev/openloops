@@ -63,3 +63,19 @@ export async function supportsImages (provider: string, model: string): Promise<
         return false
     }
 }
+
+export interface ModelLimits {
+    contextWindow: number
+    maxTokens: number
+}
+
+export async function modelLimits (provider: string, model: string): Promise<ModelLimits | undefined> {
+    try {
+        const { builtinModels } = await import('@earendil-works/pi-ai/providers/all')
+        const found = builtinModels().getModel(provider as never, model as never)
+
+        return found && found.contextWindow > 0 && found.maxTokens > 0 ? { contextWindow: found.contextWindow, maxTokens: found.maxTokens } : undefined
+    } catch {
+        return undefined
+    }
+}
