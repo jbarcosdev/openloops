@@ -1,21 +1,24 @@
-import { ObjectId } from 'nanosaas/db'
+import { ObjectId, setMongoDBClientProvider } from 'nanosaas/db'
 import type { ActorLike } from 'nanosaas/common'
-import { ForkStatus, countForks, createForks, getFork, listForks } from '@services/forks'
+import { ForkStatus, countForks, createForks, deleteChatForks, getFork, listForks } from '@services/forks'
 import { Chat } from '@services/chats'
-import { MemoryDb } from '../support'
+import { fakeMongo } from '../support/fake-mongo-client'
+
+jest.mock('nanosaas/common', () => ({ ...jest.requireActual('nanosaas/common'), secretManager: { get: (key: string): string => key === 'OPENLOOPS_DB_NAME' ? 'openloops-test' : '' } }))
+jest.mock('nanosaas/db', () => jest.requireActual('nanosaas/db'))
+setMongoDBClientProvider(() => fakeMongo as any)
 
 const person = (): ActorLike => ({ userId: new ObjectId().toString(), profile: { email: 'tester@example.com' }, isAdmin: () => false } as unknown as ActorLike)
 
 describe('forks', () => {
-    const db = new MemoryDb()
     const actor = person()
     const parentChatId = new ObjectId().toString()
     const invoices = ['stripe-2026-11', 'shopify-2026-11', 'notion-2026-11'].map(key => ({ key, message: `Register the invoice ${key}` }))
 
-    beforeEach(() => {
-        db.reset()
-        db.install()
-    })
+    const forks = () => fakeMongo.collection('forks')
+    const setStatus = (id: unknown, status: ForkStatus) => { forks().docs.find(doc => String(doc._id) === String(id))!.status = status }
+
+    beforeEach(() => fakeMongo.reset())
 
     afterEach(() => jest.restoreAllMocks())
 
@@ -67,8 +70,8 @@ describe('forks', () => {
             const first = await createForks({ parentChatId, items: invoices.slice(0, 2), actor })
             const second = await createForks({ parentChatId, items: invoices.slice(2), actor })
 
-            db.forks.patch(first.created[0]._id as any, { status: ForkStatus.COMPLETED })
-            db.forks.patch(first.created[1]._id as any, { status: ForkStatus.FAILED })
+            setStatus(first.created[0]._id, ForkStatus.COMPLETED)
+            setStatus(first.created[1]._id, ForkStatus.FAILED)
 
             expect((await listForks({ parentChatId, status: [ForkStatus.PENDING], actor })).map(fork => fork.key)).toEqual(['notion-2026-11'])
             expect((await listForks({ parentChatId, groupId: second.groupId, actor })).map(fork => fork.key)).toEqual(['notion-2026-11'])
@@ -80,6 +83,25 @@ describe('forks', () => {
 
             expect((await getFork({ id: String(created[1]._id), actor }))?.key).toBe('shopify-2026-11')
             expect(await getFork({ id: new ObjectId().toString(), actor })).toBeNull()
+        })
+    })
+
+    describe('deleteChatForks', () => {
+        it('deletes the forks and the chats of a parent without touching the rest, and frees their keys', async () => {
+            const other = new ObjectId().toString()
+            const chats = fakeMongo.collection('chats')
+            await chats.insertOne({ parentChatId: new ObjectId(parentChatId), title: 'a' })
+            await chats.insertOne({ parentChatId: new ObjectId(other), title: 'b' })
+            await createForks({ parentChatId, items: invoices, actor })
+            await createForks({ parentChatId: other, items: invoices, actor })
+
+            expect(await deleteChatForks({ parentChatId })).toEqual({ forks: 3, chats: 1 })
+
+            expect(await listForks({ parentChatId, actor })).toEqual([])
+            expect(await listForks({ parentChatId: other, actor })).toHaveLength(3)
+            expect(chats.docs.filter(doc => doc.deletedAt).map(doc => doc.title)).toEqual(['a'])
+            expect(forks().docs.filter(doc => doc.deletedAt).every(doc => doc.key === undefined)).toBe(true)
+            expect((await createForks({ parentChatId, items: invoices, actor })).created).toHaveLength(3)
         })
     })
 

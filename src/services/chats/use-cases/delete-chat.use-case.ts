@@ -1,6 +1,7 @@
 import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { Scope } from 'nanosaas/db'
 import { ChatRepository } from '../repositories'
+import { DeleteChatForksUseCase } from '@services/forks/use-cases/delete-chat-forks.use-case'
 import { ChatProps } from '../entities'
 
 export interface Params extends BaseUseCaseParams {
@@ -26,6 +27,8 @@ export class DeleteChatUseCase extends BaseUseCase<Params, Output> {
 
 		const result = await this.chatRepository.softDeleteById(id, params.scope ?? Scope.canManage(actor))
 		if (!result) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
+
+		await new DeleteChatForksUseCase().execute({ parentChatId: id })
 
 		return result
 	}

@@ -1,4 +1,5 @@
 import { ObjectId } from 'nanosaas/db'
+import { indexes } from '../../src/db/indexes'
 
 type Doc = Record<string, any>
 
@@ -78,8 +79,26 @@ class FakeCollection {
     docs: Doc[] = []
     beforeUpdate?: () => void
 
+    constructor (private readonly name = '') {}
+
+    private assertUnique (candidate: Doc, ignore?: Doc): void {
+        for (const index of indexes[this.name] ?? []) {
+            if (!index.unique) continue
+
+            const fields = Object.keys(index.key)
+            const covered = (doc: Doc) => !index.partialFilterExpression || matches(doc, index.partialFilterExpression as Doc)
+
+            if (!covered(candidate)) continue
+
+            const clash = this.docs.find(doc => doc !== ignore && covered(doc) && fields.every(field => String(comparable(getPath(doc, field))) === String(comparable(getPath(candidate, field)))))
+
+            if (clash) throw Object.assign(new Error(`E11000 duplicate key error on ${this.name}`), { code: 11000 })
+        }
+    }
+
     async insertOne (doc: Doc) {
         const stored = clone({ _id: new ObjectId(), ...withoutUndefined(doc) })
+        this.assertUnique(stored)
         this.docs.push(stored)
         return { insertedId: stored._id }
     }
@@ -116,6 +135,51 @@ class FakeCollection {
         return cursor
     }
 
+    async insertMany (docs: Doc[]) {
+        const insertedIds: Record<number, ObjectId> = {}
+
+        docs.forEach((doc, index) => {
+            const stored = clone({ _id: new ObjectId(), ...withoutUndefined(doc) })
+
+            this.assertUnique(stored)
+            this.docs.push(stored)
+            insertedIds[index] = stored._id
+        })
+
+        return { insertedIds }
+    }
+
+    aggregate (pipeline: Doc[]) {
+        let rows = this.docs.map(doc => clone(doc))
+
+        for (const stage of pipeline) {
+            if (stage.$match) rows = rows.filter(doc => matches(doc, stage.$match))
+            else if (stage.$group) {
+                const groups = new Map<string, Doc>()
+
+                for (const doc of rows) {
+                    const id = stage.$group._id === null ? null : getPath(doc, String(stage.$group._id).slice(1))
+                    const key = String(comparable(id))
+                    const group = groups.get(key) ?? { _id: id }
+
+                    for (const [field, spec] of Object.entries(stage.$group) as [string, Doc][]) {
+                        if (field === '_id') continue
+
+                        const amount = spec.$sum === 1 ? 1 : Number(getPath(doc, String(spec.$sum).slice(1)) ?? 0)
+
+                        group[field] = (group[field] ?? 0) + amount
+                    }
+
+                    groups.set(key, group)
+                }
+
+                rows = [...groups.values()]
+            } else throw new Error('The fake mongo client does not support this stage of an aggregation')
+        }
+
+        return { toArray: async () => rows }
+    }
+
     async countDocuments (filter: Doc) {
         return this.docs.filter(doc => matches(doc, filter)).length
     }
@@ -142,7 +206,10 @@ class FakeCollection {
         if (!doc) return null
 
         const before = clone(doc)
+        const after = clone(doc)
 
+        this.apply(after, update)
+        this.assertUnique(after, doc)
         this.apply(doc, update)
 
         return options.returnDocument === 'before' ? before : clone(doc)
@@ -171,7 +238,7 @@ class FakeMongoClient {
     }
 
     collection (name: string): FakeCollection {
-        if (!this.collections.has(name)) this.collections.set(name, new FakeCollection())
+        if (!this.collections.has(name)) this.collections.set(name, new FakeCollection(name))
         return this.collections.get(name)!
     }
 

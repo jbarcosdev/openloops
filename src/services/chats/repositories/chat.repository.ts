@@ -61,6 +61,16 @@ export class ChatRepository {
 		})
 	}
 
+	public async softDeleteChildren (parentChatId: string, now: Date): Promise<number> {
+		const collection = await this._.raw()
+		const result = await collection.updateMany(
+			{ parentChatId: this._.parseId(parentChatId), deletedAt: { $exists: false } },
+			{ $set: { deletedAt: now, updatedAt: now }, $inc: { __v: 1 } },
+		)
+
+		return result.modifiedCount
+	}
+
 	public async findById (id: string, scope: Scope, select?: QueryParams<ChatProps>['select']): Promise<ChatProps | null> {
 		return await this._.findOne({ scope, where: { _id: this._.parseId(id) }, select })
 	}
