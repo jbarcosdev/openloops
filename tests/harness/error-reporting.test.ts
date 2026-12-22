@@ -66,7 +66,7 @@ describe('Agent and the error reporter', () => {
     })
 
     it('reports an activity listener that throws and goes on with the run', async () => {
-        const agent = new Agent({ loop: makeLoop({ initialNode: 'work', nodes: { work: async ctx => { ctx.chat.state.setCurrentActivity('Thinking...') } } }) })
+        const agent = new Agent({ loop: makeLoop({ initialNode: 'work', nodes: { work: async ctx => { ctx.chat.state.setCurrentActivity('Thinking...') } } }), maxIterations: 3 })
         agent.onActivity(() => { throw new Error('listener exploded') })
 
         const result = await env.send(agent, 'x')

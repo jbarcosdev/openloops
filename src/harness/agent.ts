@@ -161,8 +161,6 @@ interface ChatInput {
 
 type HookType = 'pre_execution' | 'post_execution'
 
-const DEFAULT_MAX_ITERATIONS = 50
-
 // The model reads the results of its last turn in full and finds the rest in its state and in the workspace: the prompt of reasoning_engine already says so for large outputs, which are shown in full only in the cycle after they arrive.
 const DEFAULT_KEEP_RECENT_TURNS = 1
 
@@ -201,7 +199,7 @@ export class Agent {
     private readonly _loop: AgentLoop
     private readonly _identity?: AgentIdentity
     private readonly _productInfo?: AgentProductInfo
-    private readonly maxIterations: number
+    private readonly maxIterations?: number
     private readonly strictMode: boolean
     private readonly stopOnUsageLimit?: boolean
     private usageLimit?: UsageLimit
@@ -294,7 +292,7 @@ export class Agent {
         this._tools = agentOptions.tools ?? []
         this._identity = agentOptions.identity
         this._productInfo = agentOptions.productInfo
-        this.maxIterations = agentOptions.maxIterations ?? DEFAULT_MAX_ITERATIONS
+        this.maxIterations = agentOptions.maxIterations
         this.strictMode = agentOptions.strictMode ?? false
         this.stopOnUsageLimit = agentOptions.stopOnUsageLimit
 
@@ -1523,7 +1521,7 @@ export class Agent {
         let iterations = 0
 
         while (!this.stopLoop) {
-            if (iterations >= this.maxIterations) {
+            if (this.maxIterations !== undefined && iterations >= this.maxIterations) {
                 this.logger.error({ maxIterations: this.maxIterations, loop: this._loop.name }, '[AGENT] Iteration limit reached')
 
                 this.currentChat.state?.setStatus(AgentStatus.FAILED)
