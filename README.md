@@ -87,6 +87,9 @@ You know the pattern: before you write a single line of what your agent actually
 - **Safe tool execution.** Arguments are validated against the tool's schema, destructive tools wait for the user's confirmation, identical failing calls are blocked, identifiers the model invented are rejected before they reach a real system, and large outputs are kept out of the prompt. LLM calls retry with backoff and wait out rate limits.
 - **Native MCP support with a trust flow.** Connect any MCP server and its tools become regular tools. Each server must be approved by the user before its first tool runs, and a server that changes its tools is reviewed again, so a third party cannot quietly change what your agent does.
 - **Files and images.** Users attach documents, spreadsheets, PDFs, photos and screenshots to a message, and the agent answers about them or acts with what they say. See [attachments](docs/attachments.md).
+- **A file storage.** Give the agent a folder, S3 or R2 and it keeps the original of every file: uploaded once, linked to the message and read again in later messages and other chats. The browser can send the file straight to the bucket, which is what a Lambda behind API Gateway needs. Files expire after the days you choose, and the agent cites the file it used with a link to your viewer. Every limit has a documented default and can be changed. See [files](docs/files.md).
+- **Memory.** The agent remembers each user's preferences, facts and reminders, per organization, and brings them up when they matter. It is on by default. See [memory](docs/memory.md).
+- **Connectors.** MCP servers of your own solution, kept in a catalog by an administrator and shared with organizations, groups or people. Each person connects with their own account or key. See [connectors](docs/connectors.md).
 - **Autonomous runs.** The same agent can work without a person in the chat, for scheduled tasks. Whatever needs the user pauses the run in the chat, and the user answers there to continue. See [autonomous mode](docs/agent.md#autonomous-mode).
 - **Automations.** Tasks that the agent runs by itself, on a schedule (daily, weekly, monthly or once, in the timezone of the user) or when another system sends an event, with signed tokens that can be revoked and a queue per automation. A worker runs what is due, safely across several instances, and keeps a history of every run with its chat. See [automations](docs/automations.md).
 - **Guardrails.** Input guards block messages with card numbers, emails, code or anything you define, before the model sees them. See [guardrails](docs/guardrails.md).
@@ -261,7 +264,26 @@ await agent.run({
 | Text, Markdown, CSV, JSON, HTML, docx, pptx, xlsx or PDF with a text layer | Turns it into text, keeps it in the chat and searches it when it is long |
 | A PNG, JPEG, GIF or WebP image | Writes down its content and keeps that text. A question about what the image shows is answered directly from the image |
 
-Up to 10 files per message by default ([configurable](docs/attachments.md#limits)). The original files are not stored unless you give the agent a [file storage](docs/files.md) (a folder, S3 or R2), and their content is treated as data, never as instructions. See [attachments](docs/attachments.md) for limits and behavior, and the examples with [documents](examples/run-agent/run-agent-with-attachments.ts) and [images](examples/run-agent/run-agent-with-images.ts).
+Up to 10 files per message by default, and the limits of a message are options of the agent (`attachments`). Their content is treated as data, never as instructions. See [attachments](docs/attachments.md) for limits and behavior, and the examples with [documents](examples/run-agent/run-agent-with-attachments.ts) and [images](examples/run-agent/run-agent-with-images.ts).
+
+### Keeping the files
+
+By default the original is gone once the agent has read it. With the `files` option the agent keeps it, so the user can attach 30 invoices once and keep asking about them in later messages and other chats:
+
+```typescript
+import { LocalFileStorage } from 'openloops/files'
+
+const agent = new Agent({
+    loop: new AgiLoop(),
+    files: {
+        storage: new LocalFileStorage({ root: '/var/data/openloops-files' }),
+        retentionDays: 30,
+        viewerUrl: 'https://app.example.com/files',
+    },
+})
+```
+
+For S3 or R2 use `S3FileStorage` from `openloops/files/s3`, which takes the AWS SDK as an optional peer dependency. A file can be uploaded through your backend or straight from the browser to the bucket, it is only reached by its owner and from the organization where it was uploaded, and it expires after `retentionDays` (without it, never). When the agent cites a file, it writes a link made of `viewerUrl` and the id of the file, and your app decides how to show it. See [files](docs/files.md) and the [examples](examples/files).
 
 ## The AGI loop, and your own if you need it
 
@@ -271,7 +293,7 @@ If you need full control, a loop is a single file with a handful of node functio
 
 ## More examples
 
-Every pattern above, and a lot more, lives as a runnable example in [`examples/`](examples), organized by domain: `run-agent`, `loops`, `tools`, `guardrails`, `automations`, `mcps`, `chats`, `usage`, `users`, `errors`, and `authentication`.
+Every pattern above, and a lot more, lives as a runnable example in [`examples/`](examples), organized by domain: `run-agent`, `loops`, `tools`, `guardrails`, `automations`, `mcps`, `chats`, `files`, `usage`, `users` and `errors`.
 
 ## Package structure
 
@@ -287,7 +309,14 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 | `openloops/mcps` | MCP server management, connection check and trust decisions |
 | `openloops/automations` | Scheduled and event tasks, their runs and the runner that executes them |
 | `openloops/chats` | Chats and their messages: list, read, update, delete |
+| `openloops/tasks`, `openloops/traces`, `openloops/workspaces` | The state of a chat: its tasks and actions, its traces and the items of its workspace |
+| `openloops/files` | Stored files: upload (through your backend or direct), download, temporary urls, delete and purge, with `LocalFileStorage` and the `FileStorage` interface |
+| `openloops/files/s3` | `S3FileStorage` for S3 and R2. It uses the AWS SDK, an optional peer dependency |
+| `openloops/memories` | The memory of each user: preferences, facts and reminders |
+| `openloops/connectors`, `openloops/connectors/admin` | The MCP servers of your solution, and the catalog that an administrator manages |
 | `openloops/llmcalls` | LLM usage and cost tracking |
+| `openloops/quotas`, `openloops/quotas/admin`, `openloops/exchange-rates` | Spending quotas, their administration and the conversion of currencies |
+| `openloops/db` | Indexes and migrations |
 | `openloops/clients` | `LLMClient` and the HTTP clients used by built-in tools (e.g. Serper) |
 
 ## Learn more
@@ -300,8 +329,9 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 - [How the harness works](docs/harness.md)
 - [Tools](docs/tools.md)
 - [Attachments and images](docs/attachments.md)
-- [Files](docs/files.md)
+- [Files and file storage](docs/files.md)
 - [Memory](docs/memory.md)
+- [Connectors](docs/connectors.md)
 - [Skills](docs/skills.md)
 - [Guardrails](docs/guardrails.md)
 - [MCP servers](docs/mcp-servers.md)
@@ -314,6 +344,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 - [LLM usage tracking](docs/usage.md)
 - [Spending quotas](docs/quotas.md)
 - [Configuration](docs/configuration.md)
+- [Error reporting](docs/error-reporting.md)
 - [Changelog](CHANGELOG.md)
 
 ## License
