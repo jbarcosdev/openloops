@@ -48,9 +48,9 @@ const result = await agent.run({
 if (result.errorCode === 'SPENDING_QUOTA_REACHED') result.spendingQuota
 ```
 
-Without `spendingQuotas` the quotas are not looked at. The plan comes from your server, never from something the person can write. With a quota reached the run does not start, as with [`usageLimit`](agent.md#usage-limit). With `stopOnUsageLimit` it is also checked between the iterations of the loop. When the quotas cannot be checked the run does not start and `errorCode` is `QUOTA_CHECK_FAILED`. In [automations](automations.md) return `spendingQuotas` from the `run` option of the runner.
+Without `spendingQuotas` the quotas are not looked at. The plan comes from your server, never from something the person can write. With a quota reached the run does not start, as with [`usageLimit`](agent.md#usage-limit). It is also checked before each later iteration of the loop, so a long task stops when a quota is reached in the middle of it and the chat is marked as `failed` with `SPENDING_QUOTA_REACHED`. That costs the queries of the check on every iteration: create the agent with `stopOnUsageLimit: false` to check only before the run. When the quotas cannot be checked the run does not start and `errorCode` is `QUOTA_CHECK_FAILED`. In [automations](automations.md) return `spendingQuotas` from the `run` option of the runner.
 
-A run that starts with room finishes, so the last one can spend a little more than the quota.
+A run can spend a little more than the quota: with the check between iterations, the cost of the call that went over it, and without it, whatever the run spends after it started with room.
 
 ## Progress bars
 

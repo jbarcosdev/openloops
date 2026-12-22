@@ -34,7 +34,7 @@ const agent = new Agent({
 | `productInfo` | no | none | Name, company and a short description of the product the agent serves, injected into every skill. |
 | `maxInputLength` | no | `100000` | Longest message accepted, in characters. Longer messages are blocked by a built-in guard. |
 | `maxIterations` | no | `50` | Hard limit of loop iterations in one run. When reached, the run fails with `AGENT_MAX_ITERATIONS_REACHED`. |
-| `stopOnUsageLimit` | no | `false` | When `true` and the run has a [`usageLimit`](#usage-limit), the spend is checked again before each loop iteration and the run stops when the limit is reached. When `false`, the limit is checked only before the run starts. |
+| `stopOnUsageLimit` | no | `false` for a [`usageLimit`](#usage-limit), `true` for [`spendingQuotas`](quotas.md#in-a-run) | When `true`, the spend is checked again before each loop iteration and the run stops when the limit or a quota is reached. When `false`, it is checked only before the run starts. Set it to a value to apply it to both. |
 | `fallbackModel` | no | none | `{ provider, model }` used when neither the run, the chat nor the user chose a model. See [configuration](configuration.md#which-model-a-chat-uses). |
 | `imageModel` | no | the model of the run | `{ provider, model }` that reads the [images](attachments.md#images) a user attaches. |
 | `files` | no | none | Where the originals of the attached files are kept, for how long, the address of your viewer and the limits of the uploads. See [files](files.md#reference). Without it they are not stored. |
