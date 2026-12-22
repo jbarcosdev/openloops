@@ -204,11 +204,11 @@ export class ToolPipeline {
 
         await Promise.all([
             ...offloaded.map(async referenced => {
-                const item = await this.deps.workspace.get(referenced.outputRef!, { taskId: task.id })
+                const item = await this.deps.workspace.get(referenced.outputRef!, { taskId: task.id }).catch(() => undefined)
                 if (item && !item.truncated) outputs.set(referenced.id, item.content)
             }),
             ...Array.from(new Set(contexts)).map(async name => {
-                const item = await this.deps.workspace.get(name, { taskId: task.id })
+                const item = await this.deps.workspace.get(name, { taskId: task.id }).catch(() => undefined)
                 if (item) notes.set(name, item.content)
             }),
         ])
