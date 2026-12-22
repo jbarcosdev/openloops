@@ -2,6 +2,34 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.36.0
+
+This version does not break the API: without `files` everything works as before and nothing has to be migrated. Run `ensureIndexes` to create the indexes of the new `files` collection.
+
+### Added
+
+- [File storage](docs/files.md): `files` in `AgentOptions` (and `FilesConfig` in `openloops/files`, which the use cases take too): the `storage`, the `retentionDays`, the `viewerUrl` and the limits of the uploads (`maxFileBytes`, `maxPendingUploads`, `uploadUrlSeconds`, `pendingMinutes`, `downloadUrlSeconds` and `maxDownloadUrlSeconds`), each with a documented default and the reason for it. With a storage the agent keeps the original of every attached file, links it to the message with a `fileId` and reads it again when it is needed.
+- `openloops/files`: `uploadFile`, `createFileUpload` and `completeFileUpload` (the browser sends the file straight to the bucket, which is what a Lambda behind API Gateway needs), `getFile`, `downloadFile`, `deleteFile` and `purgeExpiredFiles`, and the `files` collection with its indexes. A file is reached only by its owner and from the organization where it was uploaded.
+- Storages without installing an SDK in the core: `LocalFileStorage` (a folder of the server) in `openloops/files`, and `S3FileStorage` in `openloops/files/s3` for S3 and R2, which uses the AWS SDK as an optional peer dependency (`@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner`). The `FileStorage` interface lets you write your own.
+- Attachments by reference: `{ fileId }` in `input.attachments`, mixed with bytes in the same message. `fileId` in `ChatAttachment`, and in the items of the workspace.
+- Links to the files: `files.viewerUrl` is the address of your viewer, and the harness adds the id of each file to make its link. It gives it as `link` in the attachments, in the files of the chat and in the results of `read_context` and `search_in_context`, and the agent writes it in its answers when it cites the file. `createFileDownloadUrl` and `createDownloadUrl` in `FileStorage` (implemented by `S3FileStorage`) give a temporary url to see or download the file. The docs explain the page and the endpoints that your app needs behind the link, with an [example](examples/files/view-file-endpoint.ts), and how to show each type of document.
+- Retention: a stored file expires after `files.retentionDays` and cannot be read once it did. `purgeExpiredFiles` removes the objects and marks the records as deleted, and also removes the uploads that were never completed. Without the option a file does not expire.
+- Examples of a [local folder](examples/files/local-storage.ts), a [direct upload to S3 or R2](examples/files/direct-upload.ts) and the [purge](examples/files/purge-expired-files.ts).
+
+### Changed
+
+- With `files`, the workspace item of an attached file holds no text. The text of a document is extracted from the original when `read_context` opens it, once per run, so a fix in the extraction reaches the files that were already uploaded. The transcription of an image is kept in the file, with its model and the version of the skill, and is made again when the skill changes. `search_in_context` finds these files by name and description.
+- `AgiLoop` 1.19.0 and `reasoning_engine` 2.12.0: when a search finds several files or notes that could be the one the user means, the agent asks which one instead of opening one, and an answer built from a file, a note or another chat says where it came from, with the link of the file when it has one.
+- The type of a file is cleaned (lowercase, no parameters) and a type that is not valid becomes `application/octet-stream`. `createFileDownloadUrl` gives `inline` only for PDF, raster images, plain text, audio and video, and `attachment` for any other type, because the type comes from the user.
+- `S3FileStorage` creates its client with `requestChecksumCalculation` and `responseChecksumValidation` set to `WHEN_REQUIRED`: without it the signed upload url carries a checksum of an empty body and the browser upload fails. The name in the `Content-Disposition` of the download url is encoded as RFC 5987 asks.
+- `createFileUpload` no longer takes `sha256`, which nobody checked. A user can have 50 uploads pending (429 after that), `retentionDays` goes up to 36500, an id that is not valid answers 404, and `deleteFile` and the purge remove the `transcript` of the record.
+- With `files`, a file that cannot be read keeps its `fileId` in the attachment, so it can be removed, and a storage that fails on one file no longer stops the run: that attachment gets an error and the others go on. A reference like `{{context.name}}` to a file that is not available fails the step instead of the run.
+- `files.viewerUrl` cannot carry a user or a password, and `files.storage` must have `put`, `get`, `delete` and `stat`.
+- `attachments` in `AgentOptions` sets the limits of a message, with or without a storage: `maxAttachments` (10), `maxDocumentBytes` (20,000,000), `maxImageBytes` and `maxTextChars` (2,000,000). They were fixed numbers before. The [docs](docs/attachments.md#limits) say why each default is what it is.
+- The default of `maxImageBytes` is 3,750,000 and not 5 MB. The Anthropic API accepts 5 MB counted in base64, which weighs a third more than the file, so an image between 3.75 and 5 MB passed the check and failed at the provider. Raise it if all your models take more.
+- The agent fails to start when `attachments.maxImageBytes` is greater than `files.maxFileBytes`, or when a limit is not a whole number greater than 0.
+- `name` is optional in an attachment that has a `fileId`, and an attachment needs exactly one of `data`, `text` or `fileId`. The error of an invalid attachment now says so.
+
 ## 0.35.2
 
 ### Changed
