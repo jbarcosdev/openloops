@@ -16,7 +16,7 @@ describe('image attachments', () => {
 
     beforeEach(() => {
         vision = jest.spyOn(models, 'supportsImages').mockResolvedValue(true)
-        transcriber = jest.spyOn(imageTranscriber as any, 'run').mockResolvedValue({ content: 'Invoice LN-204, total 118.00' })
+        transcriber = jest.spyOn(imageTranscriber as any, 'run').mockResolvedValue({ content: 'Invoice INV-204, total 118.00' })
     })
 
     afterEach(() => {
@@ -35,8 +35,8 @@ describe('image attachments', () => {
 
         expect(result.error).toBeUndefined()
         expect((fastResponder.run as jest.Mock).mock.calls[0][0].images).toEqual([{ mimeType: 'image/png', data: png.toString('base64') }])
-        expect(env.workspaceItems()[0]).toMatchObject({ name: 'invoice.png', content: 'Invoice LN-204, total 118.00' })
-        expect(message().attachments).toEqual([{ name: 'invoice.png', format: 'image', chars: 28, bytes: png.length }])
+        expect(env.workspaceItems()[0]).toMatchObject({ name: 'invoice.png', content: 'Invoice INV-204, total 118.00' })
+        expect(message().attachments).toEqual([{ name: 'invoice.png', format: 'image', chars: 29, bytes: png.length }])
     })
 
     it('gives the reasoning engine the text of the image', async () => {
@@ -44,7 +44,7 @@ describe('image attachments', () => {
 
         await send([{ name: 'invoice.png', data: png }])
 
-        expect(JSON.stringify(env.llm.calls[0].messages)).toContain('Invoice LN-204')
+        expect(JSON.stringify(env.llm.calls[0].messages)).toContain('Invoice INV-204')
         expect(env.llm.calls[0].messages.some(item => 'images' in item)).toBe(false)
     })
 

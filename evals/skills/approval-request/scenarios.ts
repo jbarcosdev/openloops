@@ -22,7 +22,7 @@ const scenario = (id: string, description: string, input: Record<string, any>, m
 })
 
 export const SCENARIOS: CaseDef[] = [
-    scenario('two-actions', 'Both actions and their key values are stated.', { goal: 'Clean the account of Acme', pending_actions: [{ tool: 'crm__delete_customer', arguments: { id: 'c1', name: 'Acme' } }, { tool: 'crm__delete_invoice', arguments: { id: 'inv-14', number: '14' } }] }, [/acme/i, /14/]),
+    scenario('two-actions', 'Both actions and their key values are stated.', { goal: 'Clean the account of Stripe', pending_actions: [{ tool: 'crm__delete_customer', arguments: { id: 'c1', name: 'Stripe' } }, { tool: 'crm__delete_invoice', arguments: { id: 'inv-14', number: '14' } }] }, [/stripe/i, /14/]),
     scenario('create-amount', 'The amount and the place are stated.', { goal: 'Register a purchase', pending_actions: [{ tool: 'create_transaction', arguments: { amount: 50, merchant: 'Walmart', date: '2026-10-30' } }] }, [/50/, /walmart/i]),
-    scenario('spanish', 'The question is written in Spanish.', { goal: 'Borrar al cliente', pending_actions: [{ tool: 'crm__delete_customer', arguments: { id: 'c1', name: 'Acme' } }] }, [/acme/i, /\b(borr|elimin)/i], 'es'),
+    scenario('spanish', 'The question is written in Spanish.', { goal: 'Borrar al cliente', pending_actions: [{ tool: 'crm__delete_customer', arguments: { id: 'c1', name: 'Stripe' } }] }, [/stripe/i, /\b(borr|elimin)/i], 'es'),
 ]

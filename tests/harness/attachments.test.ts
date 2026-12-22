@@ -15,22 +15,22 @@ describe('attachments', () => {
     it('gives the model a short file whole and keeps only the reference in the message', async () => {
         env.llm.script(answer)
 
-        await send([{ name: 'plan.md', data: Buffer.from('# Lumbre Norte budget') }])
+        await send([{ name: 'plan.md', data: Buffer.from('# Spotify budget') }])
 
-        expect(input()).toContain('# Lumbre Norte budget')
-        expect(env.workspaceItems()[0]).toMatchObject({ name: 'plan.md', kind: 'file', content: '# Lumbre Norte budget' })
+        expect(input()).toContain('# Spotify budget')
+        expect(env.workspaceItems()[0]).toMatchObject({ name: 'plan.md', kind: 'file', content: '# Spotify budget' })
 
         const message = env.db.chats.all()[0].messages[0]
         expect(message.content).toBe('read this')
-        expect(message.attachments).toEqual([{ name: 'plan.md', format: 'markdown', chars: 21, bytes: 21 }])
+        expect(message.attachments).toEqual([{ name: 'plan.md', format: 'markdown', chars: 16, bytes: 16 }])
     })
 
     it('keeps the size in bytes of a file and of a text', async () => {
         env.llm.script(answer)
 
-        await send([{ name: 'a.txt', text: 'ñandú' }, { name: 'b.md', data: Buffer.from('# Lumbre') }])
+        await send([{ name: 'a.txt', text: 'ñandú' }, { name: 'b.md', data: Buffer.from('# Spotify') }])
 
-        expect(env.db.chats.all()[0].messages[0].attachments.map((file: any) => file.bytes)).toEqual([7, 8])
+        expect(env.db.chats.all()[0].messages[0].attachments.map((file: any) => file.bytes)).toEqual([7, 9])
     })
 
     it('gives only a preview of a long file', async () => {

@@ -12,14 +12,14 @@ describe('Agent identity and product info', () => {
         const agent = new Agent({
             loop: new AgiLoop(),
             identity: { name: 'Ava', role: 'AI assistant' },
-            productInfo: { name: 'Acme', company: 'Acme Inc.', about: 'Money app.' }
+            productInfo: { name: 'YNAB', company: 'You Need A Budget, LLC', about: 'Money app.' }
         })
 
         await env.send(agent, 'hola')
 
         expect(env.fast.contexts[0]).toMatchObject({
             agentIdentity: { name: 'Ava', role: 'AI assistant' },
-            productInfo: { name: 'Acme', company: 'Acme Inc.', about: 'Money app.' }
+            productInfo: { name: 'YNAB', company: 'You Need A Budget, LLC', about: 'Money app.' }
         })
     })
 

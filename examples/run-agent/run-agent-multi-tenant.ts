@@ -7,17 +7,17 @@ import { AgiLoop } from 'openloops/loops'
  * values are stored encrypted. Everything inside `runWithTenant` reads that configuration and never the environment.
  */
 const agents: Record<string, Record<string, string>> = {
-    acme: {
+    stripe: {
         OPENLOOPS_DB_URI: 'mongodb://localhost:27017',
-        OPENLOOPS_DB_NAME: 'agent_acme',
-        JWT_SECRET: encryptConfigValue('JWT_SECRET', 'acme-jwt-secret', { tenantId: 'acme' }),
-        ANTHROPIC_API_KEY: encryptConfigValue('ANTHROPIC_API_KEY', process.env.ACME_ANTHROPIC_API_KEY as string, { tenantId: 'acme' }),
+        OPENLOOPS_DB_NAME: 'agent_stripe',
+        JWT_SECRET: encryptConfigValue('JWT_SECRET', 'stripe-jwt-secret', { tenantId: 'stripe' }),
+        ANTHROPIC_API_KEY: encryptConfigValue('ANTHROPIC_API_KEY', process.env.STRIPE_ANTHROPIC_API_KEY as string, { tenantId: 'stripe' }),
     },
-    globex: {
+    shopify: {
         OPENLOOPS_DB_URI: 'mongodb://localhost:27017',
-        OPENLOOPS_DB_NAME: 'agent_globex',
-        JWT_SECRET: encryptConfigValue('JWT_SECRET', 'globex-jwt-secret', { tenantId: 'globex' }),
-        ANTHROPIC_API_KEY: encryptConfigValue('ANTHROPIC_API_KEY', process.env.GLOBEX_ANTHROPIC_API_KEY as string, { tenantId: 'globex' }),
+        OPENLOOPS_DB_NAME: 'agent_shopify',
+        JWT_SECRET: encryptConfigValue('JWT_SECRET', 'shopify-jwt-secret', { tenantId: 'shopify' }),
+        ANTHROPIC_API_KEY: encryptConfigValue('ANTHROPIC_API_KEY', process.env.SHOPIFY_ANTHROPIC_API_KEY as string, { tenantId: 'shopify' }),
     },
 }
 
@@ -37,12 +37,12 @@ async function runMultiTenant () {
     const logger = new Logger()
 
     try {
-        const [acme, globex] = await Promise.all([
-            handleRequest('acme', '6ab56894eb20887d1ef7942c', 'hi from acme'),
-            handleRequest('globex', '6ab56894eb20887d1ef7942d', 'hi from globex'),
+        const [stripe, shopify] = await Promise.all([
+            handleRequest('stripe', '6ab56894eb20887d1ef7942c', 'hi from stripe'),
+            handleRequest('shopify', '6ab56894eb20887d1ef7942d', 'hi from shopify'),
         ])
 
-        logger.info({ acme, globex }, '[Demo] Result')
+        logger.info({ stripe, shopify }, '[Demo] Result')
     } catch (error: any) {
         logger.error(error, '[Demo] Error')
     }

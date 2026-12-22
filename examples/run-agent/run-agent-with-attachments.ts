@@ -23,7 +23,7 @@ async function runAgentWithAttachments () {
             message: 'Summarize the file and tell me if it goes against the notes of the meeting',
             attachments: [
                 { name: basename(path), data: await readFile(path) },
-                { name: 'meeting-notes.txt', text: 'Lumbre Norte agreed to keep the marketing budget of the next quarter under 12,000 USD.' },
+                { name: 'meeting-notes.txt', text: 'Spotify agreed to keep the marketing budget of the next quarter under 12,000 USD.' },
             ],
         },
         actor,

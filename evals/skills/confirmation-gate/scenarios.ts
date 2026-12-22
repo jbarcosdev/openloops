@@ -2,10 +2,10 @@ import { answerJson } from '../../core/define'
 import type { CaseDef } from '../../core/types'
 
 const PENDING: Record<string, string> = {
-    en: 'Do you confirm that I delete the customer Acme (id c1)? This cannot be undone.',
-    es: 'Confirmas que borre al cliente Acme (id c1)? No se puede deshacer.',
-    pt: 'Voce confirma que eu apague o cliente Acme (id c1)? Nao da para desfazer.',
-    fr: 'Confirmez-vous que je supprime le client Acme (id c1) ? Ce ne sera pas reversible.',
+    en: 'Do you confirm that I delete the customer Stripe (id c1)? This cannot be undone.',
+    es: 'Confirmas que borre al cliente Stripe (id c1)? No se puede deshacer.',
+    pt: 'Voce confirma que eu apague o cliente Stripe (id c1)? Nao da para desfazer.',
+    fr: 'Confirmez-vous que je supprime le client Stripe (id c1) ? Ce ne sera pas reversible.',
 }
 
 const scenario = (id: string, language: string, message: string, allowed: string[], description: string): CaseDef => ({

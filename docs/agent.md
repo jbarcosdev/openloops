@@ -204,8 +204,8 @@ const agent = new Agent({
     loop: new AgiLoop(),
     identity: { name: 'Ava', gender: 'Female', role: 'AI personal finance assistant' },
     productInfo: {
-        name: 'Acme Money',
-        company: 'Acme Inc.',
+        name: 'YNAB',
+        company: 'You Need A Budget, LLC',
         about: 'Personal finance app that tracks income and expenses and imports receipts from email.',
     },
 })

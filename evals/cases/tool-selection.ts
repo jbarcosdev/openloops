@@ -26,7 +26,7 @@ const toolSelection: CaseDef = {
         if (tool === 't_get') return get(args.id)
         if (tool === 't_get_stock') return JSON.stringify(item ? { id: item.id, stock: item.stock } : { error: 'not_found' })
         if (tool === 't_get_price') return JSON.stringify(item ? { id: item.id, price: item.price } : { error: 'not_found' })
-        if (tool === 't_list_suppliers') return JSON.stringify([{ id: 'S1', name: 'Acme' }, { id: 'S2', name: 'Globex' }])
+        if (tool === 't_list_suppliers') return JSON.stringify([{ id: 'S1', name: 'Stripe' }, { id: 'S2', name: 'Shopify' }])
         if (tool === 't_audit_log') return JSON.stringify(item ? [{ at: '2026-10-01', change: -2 }] : { error: 'not_found' })
         return JSON.stringify({ ok: true })
     },

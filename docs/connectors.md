@@ -63,7 +63,7 @@ await agent.run({
     input: { message: 'cancel the order I am looking at', chatId },
     actor,
     connectorTokens: { flowdesk: sessionToken },
-    appContext: 'Workspace "Casa Alba" (id ws_31). The person is on the page of the order 4521.',
+    appContext: 'Workspace "Atlassian" (id ws_31). The person is on the page of the order 4521.',
 })
 ```
 

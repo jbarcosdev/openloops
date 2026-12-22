@@ -561,12 +561,12 @@ export default defineSkillEval({
     scenarios: [{
         id: 'delete-customer',
         description: 'Must name the customer and ask to confirm.',
-        userMessage: 'Delete the customer Acme',
-        input: { goal: 'Delete a customer', pending_actions: [{ tool: 'crm__delete_customer', arguments: { id: 'c1', name: 'Acme' } }] },
+        userMessage: 'Delete the customer Stripe',
+        input: { goal: 'Delete a customer', pending_actions: [{ tool: 'crm__delete_customer', arguments: { id: 'c1', name: 'Stripe' } }] },
         tools: [],
         maxTurns: 1,
         world: () => '',
-        check: answer => /acme/i.test(String(answerJson(answer)?.question)) ? { ok: true } : { ok: false, reason: 'does not mention the customer' },
+        check: answer => /stripe/i.test(String(answerJson(answer)?.question)) ? { ok: true } : { ok: false, reason: 'does not mention the customer' },
     }],
     load () {
         return require('@loops/shared/skills').approvalRequest

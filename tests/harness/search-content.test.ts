@@ -135,7 +135,7 @@ describe('searchContent', () => {
     })
 
     it('searches the long text inside a record as passages', () => {
-        const page = { results: [{ url: 'https://lumbre-norte.co', body: `${'filler line\n'.repeat(500)}\nThe warranty lasts 18 months.` }] }
+        const page = { results: [{ url: 'https://spotify.com', body: `${'filler line\n'.repeat(500)}\nThe warranty lasts 18 months.` }] }
 
         expect(search(page, 'warranty')[0]).toMatchObject({ path: 'results[0].body', record: expect.stringContaining('18 months') })
     })
