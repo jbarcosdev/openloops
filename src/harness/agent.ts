@@ -46,7 +46,7 @@ import { ResolvedFilesConfig, resolveFilesConfig } from '@services/files/utils/s
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
 import { ContextSearchOptions, ContextSearchParams, ContextSource, readContextItem, searchInContext } from './context-search'
-import { CompactionOptions, CompactionSettings, DEFAULT_COMPACTION, compactionActivity, historyOf, planCompaction } from './history'
+import { CHARS_PER_TOKEN, CompactionOptions, CompactionSettings, DEFAULT_COMPACTION, compactionActivity, historyOf, planCompaction } from './history'
 import { historySummarizer } from './skills/history-summarizer'
 import { imageTranscriber } from './skills/image-transcriber'
 import { toolNamespace, uniqueToolNamespace } from './utils/tool-namespace'
@@ -58,7 +58,7 @@ import { QUOTA_CHECK_FAILED, SPENDING_QUOTA_REACHED, SpendingQuotaError } from '
 import { SpendingQuotaStatus } from '@services/quotas/spending-quota-status'
 import { runWithSpendOrganization } from '@services/llmcalls/utils/spend-attribution'
 import { isSelectableThinkingEffort, SELECTABLE_THINKING_EFFORTS, SelectableThinkingEffort, LLMImage } from '@clients/llm/llm-types'
-import { ModelRef, resolveModel, supportsImages, toModelRef } from '@clients/llm/model-resolution'
+import { ModelRef, modelLimits, resolveModel, supportsImages, toModelRef } from '@clients/llm/model-resolution'
 
 const MCP_CONNECT_RETRY_DELAYS_MS = [1000, 2000]
 const MCP_DESCRIPTION_CHARS = 300
@@ -119,6 +119,11 @@ export const AGENT_ERROR_CODES = {
 
 export type { CompactionOptions, ContextSearchOptions, MemoryOptions }
 
+export interface TaskContextOptions {
+    maxPromptTokens?: number
+    keepRecentTurns?: number
+}
+
 export interface AgentOptions {
     loop: AgentLoop
     tools?: Tool[]
@@ -134,6 +139,7 @@ export interface AgentOptions {
     files?: FilesConfig
     attachments?: AttachmentsConfig
     compaction?: CompactionOptions
+    taskContext?: TaskContextOptions
     contextSearch?: ContextSearchOptions
     memory?: MemoryOptions
 }
@@ -156,6 +162,9 @@ interface ChatInput {
 type HookType = 'pre_execution' | 'post_execution'
 
 const DEFAULT_MAX_ITERATIONS = 50
+
+// The model reads the results of its last turn in full and finds the rest in its state and in the workspace: the prompt of reasoning_engine already says so for large outputs, which are shown in full only in the cycle after they arrive.
+const DEFAULT_KEEP_RECENT_TURNS = 1
 
 const validateTrustedMcps = (mcps: TrustedMcp[] = []): TrustedMcp[] => {
     const names = new Set<string>()
@@ -221,6 +230,7 @@ export class Agent {
     private awaitingConfirmation = false
 
     private readonly compaction: CompactionSettings
+    private readonly taskContext: Required<Pick<TaskContextOptions, 'keepRecentTurns'>> & TaskContextOptions
     private readonly compactionModel?: ModelRef
     private readonly contextSearch?: ContextSearchOptions
     private readonly memoryOptions: Required<MemoryOptions>
@@ -312,6 +322,11 @@ export class Agent {
             this.compactionModel = toModelRef(compactionModel)
             if (!this.compactionModel) throw new Error('[AGENT] compaction.model needs a provider and a model')
         }
+
+        this.taskContext = { keepRecentTurns: DEFAULT_KEEP_RECENT_TURNS, ...agentOptions.taskContext }
+
+        if (!Number.isInteger(this.taskContext.keepRecentTurns) || this.taskContext.keepRecentTurns < 1) throw new Error('[AGENT] taskContext.keepRecentTurns must be a whole number greater than 0')
+        if (this.taskContext.maxPromptTokens !== undefined && !(Number.isInteger(this.taskContext.maxPromptTokens) && this.taskContext.maxPromptTokens > 0)) throw new Error('[AGENT] taskContext.maxPromptTokens must be a whole number greater than 0')
 
         this.contextSearch = agentOptions.contextSearch
         this.memoryOptions = { enabled: true, maxChars: DEFAULT_MEMORY_CHARS, ...agentOptions.memory }
@@ -690,6 +705,32 @@ export class Agent {
             this.currentChat.addTrace({ node: 'agent', kind: 'agent', reasoning: `The older messages could not be summarized: ${error?.message ?? error}` })
             await this.reportFailure(error, { stage: 'compaction' })
         }
+    }
+
+    private async promptTokenLimit (): Promise<number | undefined> {
+        if (this.taskContext.maxPromptTokens) return this.taskContext.maxPromptTokens
+
+        const limits = this.model ? await modelLimits(this.model.provider, this.model.model) : undefined
+        if (!limits) return undefined
+
+        const limit = limits.contextWindow - limits.maxTokens - Math.ceil(this.getPipeline().maxFreshOutputChars / CHARS_PER_TOKEN)
+
+        return limit > 0 ? limit : undefined
+    }
+
+    private async fitHistory (task: AgentTask): Promise<void> {
+        const used = task.lastPromptTokens
+        const limit = used ? await this.promptTokenLimit() : undefined
+        if (!used || !limit || used <= limit) return
+
+        const open = task.turns.map(record => record.turn).filter(turn => turn > (task.trimmedUpTo ?? 0))
+        const upTo = open.at(-(this.taskContext.keepRecentTurns + 1))
+        if (upTo === undefined) return
+
+        await this.getPipeline().storeOutputs(task, task.actions.filter(action => action.turn !== undefined && action.turn <= upTo))
+        task.trimUpTo(upTo)
+
+        this.currentChat.addTrace({ node: 'agent', kind: 'agent', reasoning: `The prompt had ${used} tokens, over the limit of ${limit}: the turns up to ${upTo} were reduced to one line per action`, taskId: task.id })
     }
 
     private chatFiles () {
@@ -1751,6 +1792,7 @@ export class Agent {
                 return unavailable.length ? { ...catalog, context: { ...catalog.context, unavailable_sources: unavailable } } : catalog
             },
             workspace: this.getWorkspace(),
+            fitHistory: task => this.fitHistory(task),
             runAction: (action, opts) => this.runAction(action, opts),
             requiresApproval: action => this.getPipeline().requiresApproval(action),
             requestApproval: (actions, opts) => this.requestApproval(actions, opts.resumeAt),

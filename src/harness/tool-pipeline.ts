@@ -191,6 +191,10 @@ export class ToolPipeline {
         return action
     }
 
+    get maxFreshOutputChars (): number {
+        return this.offloadThresholdChars
+    }
+
     private findTool (name?: string): Tool | undefined {
         return this.deps.tools().find(tool => tool.name === name)
     }

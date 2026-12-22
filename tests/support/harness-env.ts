@@ -1,5 +1,6 @@
 import { ObjectId } from 'nanosaas/db'
 import { Agent, AgentLoop } from '@harness/index'
+import type { TaskContextOptions } from '@harness/agent'
 import { AgiLoop } from '@loops/agi/loop'
 import { fastResponder } from '@loops/shared/skills'
 import { confirmationGate, approvalRequest, mcpChangeReview, autonomousAnswer } from '@harness/skills'
@@ -87,7 +88,7 @@ export class HarnessEnv {
         this.spies = []
     }
 
-    agent (tools: Tool[] = [], guards: Guard[] = [], options: { strictMode?: boolean, files?: FilesConfig, attachments?: AttachmentsConfig } = {}): Agent {
+    agent (tools: Tool[] = [], guards: Guard[] = [], options: { strictMode?: boolean, files?: FilesConfig, attachments?: AttachmentsConfig, taskContext?: TaskContextOptions } = {}): Agent {
         return new Agent({ loop: new AgiLoop(), tools, guards, ...options })
     }
 

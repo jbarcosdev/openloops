@@ -46,6 +46,7 @@ export interface Harness {
     searchTools: (keywords: WeightedKeyword[], opts?: { page?: number; limit?: number; server?: string }) => Promise<ScoredTool[]>
     toolCatalog: () => Promise<ToolCatalog>
     workspace: Workspace
+    fitHistory: (task: AgentTask) => Promise<void>
     runAction: (action: AgentAction, opts?: ToolPipelineRunOptions) => Promise<AgentAction>
     requiresApproval: (action: AgentAction) => boolean
     requestApproval: (actions: AgentAction[], opts: { resumeAt: string | AgentLoopNode }) => Promise<void>

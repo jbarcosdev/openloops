@@ -17,7 +17,7 @@ export interface CompactionPlan {
     upTo: string
 }
 
-const CHARS_PER_TOKEN = 4
+export const CHARS_PER_TOKEN = 4
 const MESSAGE_TOKENS = 10
 const MIN_KEPT_MESSAGES = 2
 const SUMMARIZED_TRIGGERS = 3
