@@ -2,6 +2,16 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.40.0
+
+### Added
+
+- `runLimit` in `agent.run`: [`maxCostUsd` and `deadline`](docs/agent.md#limits-of-a-run) stop a run between the iterations of the loop when what it spent, counted from its own model calls, or the time it has is over. The result carries `runLimit: { reason, spentUsd }` (`RunLimitReason`) and the chat is left `failed` with `AGENT_RUN_COST_LIMIT_REACHED` or `AGENT_RUN_DEADLINE_REACHED`. There is no default.
+
+### Changed
+
+- The spending quotas check between iterations reads the chat of the run only the first time, not on every iteration.
+
 ## 0.39.0
 
 This version removes the fixed limits of a task, which changes how long a task can run. Read [upgrading to 0.39](docs/upgrading-to-0.39.md). No data has to be migrated.
