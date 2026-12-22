@@ -24,3 +24,6 @@ export const FORK_CONTINUE_MESSAGE = 'Continue where you left off. The previous 
 
 /** Pending forks read in one pass to find one whose parent has room. */
 export const FORK_SCAN_LIMIT = 50
+
+/** Time between two passes of the worker of the forks, in milliseconds. A fork that finishes or asks wakes the worker through `nudge`, so this only sets how late the worker notices a change made by another process (a reply, a group started in another instance). It is a choice, shorter than the minute of the automations runner because a person may be waiting for the answer of a fork. */
+export const DEFAULT_FORK_TICK_MS = 5000

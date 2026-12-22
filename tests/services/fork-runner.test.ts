@@ -417,9 +417,38 @@ describe('the runner of forks', () => {
         })
     })
 
+    describe('the worker', () => {
+        const until = async (done: () => boolean) => {
+            for (let i = 0; i < 200 && !done(); i++) await new Promise(resolve => setTimeout(resolve, 10))
+        }
+
+        it('runs the forks and wakes the parent without waiting for the interval', async () => {
+            env.llm.script(say('hello'))
+            await env.send(env.agent(), 'register these invoices')
+            const parent = String(env.db.chats.all()[0]._id)
+            await launch(['a'], parent)
+            env.llm.script(say('Registered'), say('All done'))
+
+            const runner = createForkRunner({ intervalMs: 60_000, notify: false })
+
+            runner.start()
+            await until(() => Boolean(fork('a').reportedAt))
+            await runner.stop()
+
+            expect(fork('a')).toMatchObject({ status: ForkStatus.COMPLETED, result: 'Registered' })
+            expect(fork('a').reportedAt).toBeInstanceOf(Date)
+            expect(env.db.chats.all().find(chat => String(chat._id) === parent)!.messages.some((message: any) => message.source === 'fork')).toBe(true)
+        })
+
+        it('stops cleanly when it was never started', async () => {
+            await createForkRunner().stop()
+        })
+    })
+
     describe('the options', () => {
         it.each([
             [{ maxConcurrent: 0 }, 'maxConcurrent'],
+            [{ intervalMs: 0 }, 'intervalMs'],
             [{ maxAttempts: 1.5 }, 'maxAttempts'],
             [{ leaseMs: 2 }, 'leaseMs'],
             [{ maxCostUsd: 0 }, 'maxCostUsd'],

@@ -11,7 +11,7 @@ import { ForkRepository } from '../repositories'
 import { buildForkEventMessage, pickEvents } from '../utils/event-message'
 import { ForkNotification, ForkNotificationType, registerForkNotificationTypes, sendForkNotification } from '../utils/notifications'
 import { forkScope } from '../utils/runner-scope'
-import { DEFAULT_FORK_LEASE_MS, DEFAULT_MAX_CONCURRENT_FORKS, DEFAULT_MAX_FORK_ATTEMPTS, FORK_CONTINUE_MESSAGE, FORK_RESULT_CHARS, FORK_SCAN_LIMIT } from '../utils/settings'
+import { DEFAULT_FORK_LEASE_MS, DEFAULT_FORK_TICK_MS, DEFAULT_MAX_CONCURRENT_FORKS, DEFAULT_MAX_FORK_ATTEMPTS, FORK_CONTINUE_MESSAGE, FORK_RESULT_CHARS, FORK_SCAN_LIMIT } from '../utils/settings'
 
 const PAUSED_STATUSES = ['awaiting_user_confirmation', 'awaiting_user_input']
 
@@ -52,6 +52,7 @@ export interface ForkRunnerOptions {
     maxCostUsd?: number
     maxGroupCostUsd?: number
     leaseMs?: number
+    intervalMs?: number
     workerId?: string
     launch?: (claim: ForkClaim) => void | Promise<void>
     onSettled?: (event: ForkSettled) => void | Promise<void>
@@ -86,6 +87,9 @@ export class ForkRunner {
     private readonly maxConcurrent: number
     private readonly maxAttempts: number
     private readonly leaseMs: number
+    private looping = false
+    private ticking?: Promise<void>
+    private resolveSleep?: () => void
 
     constructor (private readonly options: ForkRunnerOptions = {}) {
         this.workerId = options.workerId ?? newWorkerId()
@@ -97,8 +101,53 @@ export class ForkRunner {
         if (!(Number.isInteger(this.maxConcurrent) && this.maxConcurrent >= 1)) throw new Error('[FORKS] maxConcurrent must be an integer of at least 1')
         if (!(Number.isInteger(this.maxAttempts) && this.maxAttempts >= 1)) throw new Error('[FORKS] maxAttempts must be an integer of at least 1')
         if (!(Number.isInteger(this.leaseMs) && this.leaseMs >= 3)) throw new Error('[FORKS] leaseMs must be an integer of at least 3')
+        if (options.intervalMs !== undefined && !(Number.isInteger(options.intervalMs) && options.intervalMs >= 1)) throw new Error('[FORKS] intervalMs must be an integer of at least 1')
         if (options.maxCostUsd !== undefined && !(Number.isFinite(options.maxCostUsd) && options.maxCostUsd > 0)) throw new Error('[FORKS] maxCostUsd must be a number greater than 0')
         if (options.maxGroupCostUsd !== undefined && !(Number.isFinite(options.maxGroupCostUsd) && options.maxGroupCostUsd > 0)) throw new Error('[FORKS] maxGroupCostUsd must be a number greater than 0')
+    }
+
+    start (): void {
+        if (this.looping) return
+
+        this.looping = true
+        void this.loop()
+    }
+
+    nudge (): void {
+        this.resolveSleep?.()
+    }
+
+    async stop (): Promise<void> {
+        this.looping = false
+        this.resolveSleep?.()
+
+        await this.ticking
+        await Promise.allSettled([...this.inFlight])
+    }
+
+    async tick (): Promise<void> {
+        for (const claim of await this.claim()) this.dispatch(claim)
+
+        await this.wake()
+    }
+
+    private async loop (): Promise<void> {
+        while (this.looping) {
+            this.ticking = this.tick().catch(async error => {
+                this.logger.error({ error: error?.message ?? error }, '[FORKS] The worker failed to look for forks')
+                await reportError(error, { source: 'agent', stage: 'forks_tick' })
+            })
+
+            await this.ticking
+
+            if (!this.looping) break
+
+            await new Promise<void>(resolve => {
+                const timer = setTimeout(resolve, this.options.intervalMs ?? DEFAULT_FORK_TICK_MS)
+
+                this.resolveSleep = () => { clearTimeout(timer); resolve() }
+            })
+        }
     }
 
     get running (): number {
@@ -412,6 +461,8 @@ export class ForkRunner {
     }
 
     private async notify (event: ForkSettled): Promise<void> {
+        this.nudge()
+
         if (!this.options.onSettled) return
 
         try {
