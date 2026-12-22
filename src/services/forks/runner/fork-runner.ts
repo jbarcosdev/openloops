@@ -9,6 +9,7 @@ import { Chat } from '@services/chats/entities/chat.entity'
 import { ForkError, ForkProps, ForkStatus } from '../entities'
 import { ForkRepository } from '../repositories'
 import { buildForkEventMessage, pickEvents } from '../utils/event-message'
+import { ForkNotification, ForkNotificationType, registerForkNotificationTypes, sendForkNotification } from '../utils/notifications'
 import { forkScope } from '../utils/runner-scope'
 import { DEFAULT_FORK_LEASE_MS, DEFAULT_MAX_CONCURRENT_FORKS, DEFAULT_MAX_FORK_ATTEMPTS, FORK_CONTINUE_MESSAGE, FORK_RESULT_CHARS, FORK_SCAN_LIMIT } from '../utils/settings'
 
@@ -54,6 +55,7 @@ export interface ForkRunnerOptions {
     workerId?: string
     launch?: (claim: ForkClaim) => void | Promise<void>
     onSettled?: (event: ForkSettled) => void | Promise<void>
+    notify?: false | ((notification: ForkNotification) => void | Promise<void>)
 }
 
 export interface AdvanceParams {
@@ -87,6 +89,7 @@ export class ForkRunner {
 
     constructor (private readonly options: ForkRunnerOptions = {}) {
         this.workerId = options.workerId ?? newWorkerId()
+        if (options.notify !== false) registerForkNotificationTypes()
         this.maxConcurrent = options.maxConcurrent ?? DEFAULT_MAX_CONCURRENT_FORKS
         this.maxAttempts = options.maxAttempts ?? DEFAULT_MAX_FORK_ATTEMPTS
         this.leaseMs = options.leaseMs ?? DEFAULT_FORK_LEASE_MS
@@ -284,11 +287,37 @@ export class ForkRunner {
             return 'skipped'
         }
 
+        await this.notifyOwner(first, parentChatId, result.data as Chat | undefined)
+
         const reported = [...events.listed, ...events.completed].map(fork => String(fork._id))
 
         await this.repository.markReported(reported, new Date(), forkScope)
 
         return 'woken'
+    }
+
+    private async notifyOwner (fork: ForkProps, parentChatId: string, chat?: Chat): Promise<void> {
+        if (this.options.notify === false) return
+
+        try {
+            const counts = await this.repository.countByStatus(parentChatId, forkScope)
+            const userId = String(fork.ownerId)
+            const paused = chat?.state?.status && PAUSED_STATUSES.includes(chat.state.status)
+            const stopped = !(counts[ForkStatus.PENDING] || counts[ForkStatus.RUNNING] || counts[ForkStatus.AWAITING_PARENT])
+            const failed = counts[ForkStatus.FAILED] ?? 0
+            const done = counts[ForkStatus.COMPLETED] ?? 0
+            let notification: ForkNotification | undefined
+
+            if (paused) notification = { type: ForkNotificationType.ATTENTION, userId, parentChatId, title: 'Your agent needs an answer', body: compact(chat?.lastAnswer) }
+            else if (stopped) notification = { type: ForkNotificationType.FINISHED, userId, parentChatId, title: 'The forks finished', body: `${done} completed${failed ? `, ${failed} failed` : ''}` }
+
+            if (!notification) return
+
+            await (this.options.notify ?? sendForkNotification)(notification)
+        } catch (error: any) {
+            this.logger.error({ error: error?.message ?? error }, '[FORKS] The notification failed')
+            await reportError(error, { source: 'agent', stage: 'notifyOwner', chatId: parentChatId })
+        }
     }
 
     private async releaseExpired (now: Date): Promise<void> {

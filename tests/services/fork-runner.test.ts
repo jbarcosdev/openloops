@@ -361,6 +361,60 @@ describe('the runner of forks', () => {
 
             expect(await createForkRunner().wake()).toEqual({ woken: [parent], busy: [] })
         })
+        describe('notifying the owner', () => {
+            const notifications: any[] = []
+            const runner = () => createForkRunner({ notify: notification => { notifications.push(notification) } })
+
+            beforeEach(() => { notifications.length = 0 })
+
+            it('tells the owner once when everything finished', async () => {
+                await launch(['a', 'b'], parent)
+                fork('a').status = ForkStatus.COMPLETED
+                fork('b').status = ForkStatus.FAILED
+                env.llm.script(say('Done'))
+                await runner().wake()
+
+                expect(notifications).toEqual([{ type: 'openloops_forks_finished', userId: owner.userId, parentChatId: parent, title: 'The forks finished', body: '1 completed, 1 failed' }])
+            })
+
+            it('calls the owner when the parent needs an answer', async () => {
+                await launch(['a'], parent)
+                fork('a').status = ForkStatus.AWAITING_PARENT
+                fork('a').question = 'Which account?'
+                env.llm.script({ actions: [act('ask_user', { question: 'Which account do you use?' })] })
+                await runner().wake()
+
+                expect(notifications).toMatchObject([{ type: 'openloops_attention', parentChatId: parent, title: 'Your agent needs an answer' }])
+            })
+
+            it('says nothing while other forks are still working and the parent answers by itself', async () => {
+                await launch(['a', 'b'], parent)
+                fork('a').status = ForkStatus.AWAITING_PARENT
+                fork('a').question = 'Which account?'
+                env.llm.script(say('Noted'))
+                await runner().wake()
+
+                expect(notifications).toEqual([])
+            })
+
+            it('registers the types, mandatory for attention, and keeps the ones the consumer registered', () => {
+                const { notificationTypes } = jest.requireActual('nanosaas/notifications')
+
+                createForkRunner()
+
+                expect(notificationTypes.resolve('openloops_attention')).toMatchObject({ mandatory: true })
+                expect(notificationTypes.resolve('openloops_forks_finished')).toMatchObject({ mandatory: false })
+            })
+
+            it('does not break the wake-up when the notification fails', async () => {
+                await launch(['a'], parent)
+                fork('a').status = ForkStatus.COMPLETED
+                env.llm.script(say('Done'))
+
+                expect(await createForkRunner({ notify: () => { throw new Error('push down') } }).wake()).toEqual({ woken: [parent], busy: [] })
+                expect(fork('a').reportedAt).toBeInstanceOf(Date)
+            })
+        })
     })
 
     describe('the options', () => {
