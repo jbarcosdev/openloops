@@ -49,6 +49,9 @@ function stubNote (ref: string): string {
 }
 const CLEARABLE_FIELDS = ['error', 'startedAt', 'completedAt', 'outputRef', 'outputChars', 'outputStub'] as const
 
+// How many characters of an output are kept as a preview. The same preview goes in the stub of an output stored in the workspace and in the line that remains of an older turn.
+export const PREVIEW_CHARS = 500
+
 export function truncateForPrompt (value: any, maxChars = 3000): any {
 	if (value === undefined || value === null) return value
 	const text = typeof value === 'string' ? value : JSON.stringify(value)

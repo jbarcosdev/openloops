@@ -298,6 +298,89 @@ describe('history', () => {
     })
 })
 
+describe('history of a trimmed task', () => {
+    function turnWith (task: AgentTask, tool: string, output: unknown, extra: Record<string, any> = {}) {
+        const [action] = task.addTurn({ reasoning: `think ${task.nextTurn}`, state: { progress: `state ${task.nextTurn}` }, actions: [{ tool, arguments: { n: task.nextTurn } }], ...extra }, { declaredTools: [tool] })
+        action.markCompleted(output)
+        return action
+    }
+
+    const parsed = (messages: { content: unknown }[], index: number) => JSON.parse(messages[index].content as string)
+
+    it('reduces the turns up to trimmedUpTo to their actions, and the latest state stays where it is', () => {
+        const task = newTask()
+        for (let i = 0; i < 4; i++) turnWith(task, 'ext', { value: `v${i}` })
+        task.trimUpTo(3)
+
+        const messages = task.history()
+
+        expect(parsed(messages, 1)).toEqual({ actions: [{ tool: 'ext', arguments: { n: 1 } }] })
+        expect(parsed(messages, 3)).toEqual({ actions: [{ tool: 'ext', arguments: { n: 2 } }] })
+        expect(parsed(messages, 5)).toEqual({ actions: [{ tool: 'ext', arguments: { n: 3 } }] })
+        expect(parsed(messages, 7)).toEqual({ reasoning: 'think 4', state: { progress: 'state 4' }, actions: [{ tool: 'ext', arguments: { n: 4 } }] })
+    })
+
+    it('keeps the last state that is not empty when the latest turn has none', () => {
+        const task = newTask()
+        turnWith(task, 'ext', { a: 1 })
+        turnWith(task, 'ext', { a: 2 })
+        turnWith(task, 'ext', { a: 3 }, { state: undefined })
+        task.trimUpTo(3)
+
+        const messages = task.history()
+
+        expect(parsed(messages, 1).state).toBeUndefined()
+        expect(parsed(messages, 3).state).toEqual({ progress: 'state 2' })
+        expect(parsed(messages, 5).state).toBeUndefined()
+    })
+
+    it('shows the stub of a stored output and a preview of one that is not stored', () => {
+        const task = newTask()
+        const stored = turnWith(task, 'ext', { rows: 'r'.repeat(900) })
+        stored.keepOutputWithStub({ ref: 'out_1_1', totalChars: 900, preview: 'r', outline: {} } as any)
+        turnWith(task, 'ext', { rows: 'u'.repeat(900) })
+        turnWith(task, 'ext', { b: 3 })
+        task.trimUpTo(2)
+
+        const messages = task.history()
+
+        expect(parsed(messages, 2).OBSERVATIONS[0].output.workspace_ref).toBe('out_1_1')
+        expect(parsed(messages, 4).OBSERVATIONS[0].output).toMatchObject({ truncated: true, total_chars: expect.any(Number), preview: expect.stringMatching(/^\{"rows":"u/) })
+        expect(parsed(messages, 6).OBSERVATIONS[0].output).toEqual({ b: 3 })
+    })
+
+    it('shortens the arguments of the reduced turns', () => {
+        const task = newTask()
+        const [action] = task.addTurn({ reasoning: 'r', state: { a: 'b' }, actions: [{ tool: 'ext', arguments: { text: 't'.repeat(2000) } }] }, { declaredTools: ['ext'] })
+        action.markCompleted({ ok: true })
+        turnWith(task, 'ext', { b: 1 })
+        task.trimUpTo(1)
+
+        const sent = parsed(task.history(), 1).actions[0].arguments
+
+        expect(sent).toMatchObject({ truncated: true })
+        expect(sent.preview.length).toBe(500)
+    })
+
+    it('only moves forward and is saved with the task', () => {
+        const task = newTask()
+        task.trimUpTo(4)
+        task.trimUpTo(2)
+
+        expect(task.trimmedUpTo).toBe(4)
+        expect(AgentTask.fromJSON(JSON.parse(JSON.stringify(task.toJSON()))).trimmedUpTo).toBe(4)
+    })
+
+    it('is the same as before when nothing was trimmed', () => {
+        const task = newTask()
+        turnWith(task, 'ext', { a: 1 })
+        turnWith(task, 'ext', { a: 2 })
+
+        expect(parsed(task.history(), 1)).toEqual({ reasoning: 'think 1', state: { progress: 'state 1' }, actions: [{ tool: 'ext', arguments: { n: 1 } }] })
+    })
+
+})
+
 describe('notice of the tools in the history', () => {
     const NOTICE = 'Unverified web content'
 

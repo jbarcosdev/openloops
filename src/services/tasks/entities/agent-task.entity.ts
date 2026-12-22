@@ -2,7 +2,7 @@ import { ObjectId } from 'nanosaas/db'
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 import type { LLMMessage, ThinkingEffort } from '@clients/llm/llm-types'
 import type { LLMRequestRefs } from '@services/llmcalls/utils/save-request'
-import { AgentAction, ActionDescriptor, truncateForPrompt } from './agent-action.entity'
+import { AgentAction, ActionDescriptor, truncateForPrompt, PREVIEW_CHARS } from './agent-action.entity'
 
 export enum TaskStatus {
 	PENDING = 'pending',
@@ -26,6 +26,7 @@ export interface AgentTaskProps extends BaseEntityProps {
 	loopName?: string
 	opening?: string
 	turns?: TurnRecord[]
+	trimmedUpTo?: number
 	known?: Record<string, string>
 	schemas?: Record<string, ToolSchemaSummary>
 }
@@ -326,6 +327,7 @@ export class AgentTask extends BaseEntity {
 			props.loopName,
 			props.opening,
 			props.turns ?? [],
+			props.trimmedUpTo,
 			props.known,
 			props.schemas,
 		)
@@ -350,6 +352,7 @@ export class AgentTask extends BaseEntity {
 		public loopName?: string,
 		public opening?: string,
 		public turns: TurnRecord[] = [],
+		public trimmedUpTo?: number,
 		public known?: Record<string, string>,
 		public schemas?: Record<string, ToolSchemaSummary>,
 	) {
@@ -369,6 +372,7 @@ export class AgentTask extends BaseEntity {
 			loopName: this.loopName,
 			opening: this.opening,
 			turns: this.turns.length ? this.turns : undefined,
+			trimmedUpTo: this.trimmedUpTo,
 			known: this.known && Object.keys(this.known).length ? this.known : undefined,
 			schemas: this.schemas && Object.keys(this.schemas).length ? this.schemas : undefined,
 		}
@@ -605,6 +609,10 @@ export class AgentTask extends BaseEntity {
 		})
 	}
 
+	trimUpTo (turn: number): void {
+		if (turn > (this.trimmedUpTo ?? 0)) this.trimmedUpTo = turn
+	}
+
 	history (notice?: Record<string, any>): LLMMessage[] {
 		if (!this.opening) return []
 
@@ -622,17 +630,21 @@ export class AgentTask extends BaseEntity {
 			return actions.length && actions.every(a => a.isTerminal)
 		})
 		const freshFrom = included.length - FULL_OBSERVATION_TURNS
+		const trimmedUpTo = this.trimmedUpTo ?? 0
+		const lastState = included.filter(record => record.state && Object.keys(record.state).length).at(-1)
 
 		for (const [index, record] of included.entries()) {
 			const actions = byTurn.get(record.turn) ?? []
 			const stale = index < freshFrom
+			const trimmed = record.turn <= trimmedUpTo
+			const state = trimmed && record !== lastState ? undefined : record.state
 
 			messages.push({
 				role: 'assistant',
 				content: JSON.stringify({
-					reasoning: record.reasoning,
-					...(record.state ? { state: record.state } : {}),
-					actions: actions.filter(a => a.name !== INVALID_RESPONSE).map(a => ({ tool: a.name, arguments: a.args ?? {} })),
+					...(trimmed ? {} : { reasoning: record.reasoning }),
+					...(state ? { state } : {}),
+					actions: actions.filter(a => a.name !== INVALID_RESPONSE).map(a => ({ tool: a.name, arguments: trimmed ? truncateForPrompt(a.args ?? {}, PREVIEW_CHARS) : a.args ?? {} })),
 				}),
 			})
 
@@ -648,7 +660,7 @@ export class AgentTask extends BaseEntity {
 
 						return action.status === 'failed'
 							? { ref, tool: action.name, status: 'failed', error: action.error?.message, ...note }
-							: { ref, tool: action.name, status: 'completed', output: action.observationOutput(stale, TOOL_RESULT_CHARS), ...note }
+							: { ref, tool: action.name, status: 'completed', output: action.observationOutput(stale || trimmed, trimmed ? PREVIEW_CHARS : TOOL_RESULT_CHARS), ...note }
 					}),
 				}),
 			})
