@@ -2,6 +2,20 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.42.0
+
+A chat now runs one message at a time. Read [upgrading to 0.42](docs/upgrading-to-0.42.md). No data has to be migrated.
+
+### Added
+
+- [One run per chat](docs/agent.md#one-run-per-chat): a run reserves its chat (`runLock`, renewed every third of `runLeaseMs`) and releases it at the end. `AgentOptions.runLeaseMs` (60000 by default).
+- `AGENT_CHAT_BUSY` (the chat is used by another run) and `AGENT_CHAT_LOCK_LOST` (the run lost its chat to another one and stopped without saving) in `AGENT_ERROR_CODES`.
+- `claimChatRun`, `renewChatRun` and `releaseChatRun` in `openloops/chats`.
+
+### Changed
+
+- A message to a chat that another run is using is refused and not saved, instead of starting a second run that overwrote the first. A run that died no longer leaves its chat in `processing` for ever for the next run: the chat is free after `runLeaseMs`.
+
 ## 0.41.0
 
 ### Changed
