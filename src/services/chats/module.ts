@@ -3,6 +3,7 @@ import { UpdateChatUseCase, Params as UParams, Output as UOutput } from './use-c
 import { GetChatByIdUseCase, Params as GParams, Output as GOutput } from './use-cases/get-chat-by-id.use-case'
 import { ListChatsByUserUseCase, Params as LParams, Output as LOutput } from './use-cases/list-chats-by-user.use-case'
 import { SetChatOrganizationUseCase, Params as OParams, Output as OOutput } from './use-cases/set-chat-organization.use-case'
+import { GetChatChangesUseCase, Params as HParams, Output as HOutput } from './use-cases/get-chat-changes.use-case'
 import { ClaimChatRunUseCase, Params as KParams, Output as KOutput } from './use-cases/claim-chat-run.use-case'
 import { RenewChatRunUseCase } from './use-cases/renew-chat-run.use-case'
 import { ReleaseChatRunUseCase, Params as RParams } from './use-cases/release-chat-run.use-case'
@@ -48,4 +49,8 @@ export async function renewChatRun (props: KParams): Promise<KOutput> {
 
 export async function releaseChatRun (props: RParams): Promise<void> {
     return new ReleaseChatRunUseCase().execute(props)
+}
+
+export async function getChatChanges (props: HParams): Promise<HOutput> {
+    return new GetChatChangesUseCase().execute(props)
 }
