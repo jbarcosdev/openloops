@@ -33,7 +33,7 @@ const agent = new Agent({
 | `productInfo` | no | none | Name, company and a short description of the product the agent serves, injected into every skill. |
 | `maxInputLength` | no | `100000` | Longest message accepted, in characters. Longer messages are blocked by a built-in guard. |
 | `maxIterations` | no | none | Limit of loop iterations in one run. Without it a run goes on while the loop does: `AgiLoop` stops by itself when a task makes no progress, and the spend is limited by your [quotas](quotas.md). Set it for a loop of your own, whose node could spin without calling the model. When reached, the run fails with `AGENT_MAX_ITERATIONS_REACHED`. |
-| `stopOnUsageLimit` | no | `false` for a [`usageLimit`](#usage-limit), `true` for [`spendingQuotas`](quotas.md#in-a-run) | When `true`, the spend is checked again before each loop iteration and the run stops when the limit or a quota is reached. When `false`, it is checked only before the run starts. Set it to a value to apply it to both. |
+| `stopOnUsageLimit` | no | `true` | The spend of a [`usageLimit`](#usage-limit) and of [`spendingQuotas`](quotas.md#in-a-run) is checked again before each loop iteration, and the run stops when the limit or a quota is reached. When `false`, it is checked only before the run starts. |
 | `fallbackModel` | no | none | `{ provider, model }` used when neither the run, the chat nor the user chose a model. See [configuration](configuration.md#which-model-a-chat-uses). |
 | `imageModel` | no | the model of the run | `{ provider, model }` that reads the [images](attachments.md#images) a user attaches. |
 | `files` | no | none | Where the originals of the attached files are kept, for how long, the address of your viewer and the limits of the uploads. See [files](files.md#reference). Without it they are not stored. |
@@ -127,7 +127,7 @@ result.usageLimit
 
 `errorCode` is `USAGE_LIMIT_REACHED` and `usageLimit` is `{ used, limit, period }`. This is an expected rejection, so it is not sent to the [error reporter](error-reporting.md). The message that was saved is part of the history of the chat, so when the limit is lifted the next run reads it and the user can just say `continue`.
 
-A run that starts under the limit finishes even if it goes over it, so the last run of a period can spend a little more than `maxCostUsd`. To stop a run between the iterations of the loop, create the agent with `stopOnUsageLimit: true`. The chat is then marked as `failed` with `USAGE_LIMIT_REACHED` (not retryable) in `data.state.lastError`, and the result carries the same `errorCode` and `usageLimit`. It costs one query per iteration.
+A run that starts under the limit finishes even if it goes over it, so the last run of a period can spend a little more than `maxCostUsd`. The spend is also checked before each later iteration of the loop, so a long task stops when the limit is reached in the middle of it. The chat is then marked as `failed` with `USAGE_LIMIT_REACHED` (not retryable) in `data.state.lastError`, and the result carries the same `errorCode` and `usageLimit`. That costs one query per iteration: create the agent with `stopOnUsageLimit: false` to check only before the run.
 
 A common setup is one limit per plan, chosen by your application and passed in every run:
 
