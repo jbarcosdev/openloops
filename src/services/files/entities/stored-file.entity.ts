@@ -1,0 +1,68 @@
+import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
+
+export enum StoredFileStatus {
+    PENDING = 'pending',
+    READY = 'ready',
+}
+
+export interface StoredFileTranscript {
+    text: string
+    model: string
+    version: string
+    at: Date | string
+}
+
+export interface StoredFileProps extends BaseEntityProps {
+    name?: string
+    mimeType?: string
+    size?: number
+    sha256?: string
+    storageKey?: string
+    status?: StoredFileStatus
+    expiresAt?: Date | string
+    transcript?: StoredFileTranscript
+}
+
+export class StoredFile extends BaseEntity {
+    static fromJSON (props: StoredFileProps): StoredFile {
+        return new StoredFile(
+            props,
+            BaseEntity.toText(props.name),
+            BaseEntity.toText(props.mimeType),
+            BaseEntity.toNumber(props.size),
+            BaseEntity.toText(props.sha256),
+            BaseEntity.toText(props.storageKey),
+            BaseEntity.toEnum(StoredFileStatus, props.status),
+            BaseEntity.toDate(props.expiresAt),
+            props.transcript,
+        )
+    }
+
+    constructor (
+        props: StoredFileProps,
+        public name?: string,
+        public mimeType?: string,
+        public size?: number,
+        public sha256?: string,
+        public storageKey?: string,
+        public status?: StoredFileStatus,
+        public expiresAt?: Date,
+        public transcript?: StoredFileTranscript,
+    ) {
+        super(props)
+    }
+
+    toJSON (): StoredFileProps {
+        return {
+            ...super.toJSON(),
+            name: this.name,
+            mimeType: this.mimeType,
+            size: this.size,
+            sha256: this.sha256,
+            storageKey: this.storageKey,
+            status: this.status,
+            expiresAt: this.expiresAt,
+            transcript: this.transcript,
+        }
+    }
+}
