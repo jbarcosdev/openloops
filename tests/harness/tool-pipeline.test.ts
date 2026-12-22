@@ -215,6 +215,45 @@ describe('output size handling', () => {
         expect((workspace.items.get('out_1_1')?.content as any).results).toHaveLength(3000)
     })
 
+    describe('storing outputs that were not stored', () => {
+        const small = (text: string) => makeTool({ name: 'small', handler: async () => ({ text }) })
+
+        it('stores an output under the stub threshold when it is longer than the preview', async () => {
+            const { run, pipeline, task, workspace } = build([small('s'.repeat(900))])
+            const action = await run('small')
+            expect(action.outputRef).toBeUndefined()
+
+            await pipeline.storeOutputs(task, [action])
+
+            expect(action.outputRef).toBe('out_1_1')
+            expect(action.observationOutput(true, 500).workspace_ref).toBe('out_1_1')
+            expect(action.observationOutput(false, 3000)).toEqual({ text: 's'.repeat(900) })
+            expect(workspace.items.get('out_1_1')?.content).toEqual({ text: 's'.repeat(900) })
+        })
+
+        it('leaves alone an output that is not longer than the preview', async () => {
+            const { run, pipeline, task, workspace } = build([small('s'.repeat(100))])
+            const action = await run('small')
+
+            await pipeline.storeOutputs(task, [action])
+
+            expect(action.outputRef).toBeUndefined()
+            expect(workspace.items.size).toBe(0)
+        })
+
+        it('does not store again an output that is stored, nor one that failed', async () => {
+            const { run, pipeline, task, workspace } = build([lister(300), makeTool({ name: 'broken', handler: async () => { throw new Error('Ambiguous site name') } })])
+            const stored = await run('lister')
+            const failed = await run('broken')
+            const before = workspace.items.size
+
+            await pipeline.storeOutputs(task, [stored, failed])
+
+            expect(workspace.items.size).toBe(before)
+            expect(failed.outputRef).toBeUndefined()
+        })
+    })
+
     it('honors custom thresholds', async () => {
         const { run } = build([makeTool({ name: 'mid', handler: async () => ({ text: 'x'.repeat(600) }) })], new MemoryWorkspace(), { stubThresholdChars: 100, offloadThresholdChars: 300 })
         const action = await run('mid')

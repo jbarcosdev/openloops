@@ -1,7 +1,7 @@
 import { writtenByUser } from './utils/destination'
 import { Logger, BaseEntity } from 'nanosaas/common'
 import { Tool, BaseParams } from '@tools/tool'
-import { AgentAction, truncateForPrompt } from '@services/tasks/entities/agent-action.entity'
+import { AgentAction, truncateForPrompt, PREVIEW_CHARS } from '@services/tasks/entities/agent-action.entity'
 import { AgentTask, RefSources, NATIVE_TOOL_NAMES, SEARCH_TOOLS } from '@services/tasks/entities/agent-task.entity'
 import { Workspace } from './workspace'
 import { NativeTools } from './native-tools'
@@ -19,7 +19,6 @@ const VALIDATION_NOTE = "Harness note: the arguments do not match the tool's sch
 const AMBIGUOUS_PATTERN = /ambiguous|more than one (?:match|result|entity)|multiple (?:matches|results|entities)|\b\d+ \w+ match\b/i
 const AMBIGUOUS_NOTE = "Harness note: the system matched more than one entity, and even an exact name can be ambiguous. Use the unique identifier of the candidate the user chose, from the error or from a listing, in the same argument that took the name. If the user already chose, do not ask again, and never repeat the call with the name."
 const DEFAULT_MAX_STORED_CHARS = 2_000_000
-const DEFAULT_PREVIEW_CHARS = 500
 
 export interface ToolPipelineOptions {
     offloadThresholdChars?: number
@@ -58,7 +57,7 @@ export class ToolPipeline {
         this.offloadThresholdChars = options?.offloadThresholdChars ?? DEFAULT_OFFLOAD_THRESHOLD_CHARS
         this.stubThresholdChars = options?.stubThresholdChars ?? DEFAULT_STUB_THRESHOLD_CHARS
         this.maxStoredChars = options?.maxStoredChars ?? DEFAULT_MAX_STORED_CHARS
-        this.previewChars = options?.previewChars ?? DEFAULT_PREVIEW_CHARS
+        this.previewChars = options?.previewChars ?? PREVIEW_CHARS
     }
 
     private notFoundMessage (name: string): string {
@@ -220,11 +219,17 @@ export class ToolPipeline {
         }
     }
 
-    private async offload (task: AgentTask, action: AgentAction): Promise<void> {
+    async storeOutputs (task: AgentTask, actions: AgentAction[]): Promise<void> {
+        for (const action of actions) {
+            if (action.status === 'completed' && !action.outputRef) await this.offload(task, action, this.previewChars)
+        }
+    }
+
+    private async offload (task: AgentTask, action: AgentAction, minChars = this.stubThresholdChars): Promise<void> {
         const output = action.structuredOutput
         const text = typeof output === 'string' ? output : JSON.stringify(output)
 
-        if (!text || text.length <= this.stubThresholdChars) return
+        if (!text || text.length <= minChars) return
 
         const name = `out_${String(action.stepId ?? action.id).replace(/[^\w-]/g, '_')}`
         const oversized = text.length > this.maxStoredChars
