@@ -4,7 +4,7 @@ import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
 
 type Roles = 'user' | 'assistant'
 
-export type MessageSource = 'user' | 'model' | 'harness'
+export type MessageSource = 'user' | 'model' | 'harness' | 'fork'
 
 export enum ImageFormat {
 	IMAGE = 'image',

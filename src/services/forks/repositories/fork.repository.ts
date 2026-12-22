@@ -75,6 +75,22 @@ export class ForkRepository {
 		})
 	}
 
+	public async findUnreported (parentChatId: string | undefined, limit: number, scope: Scope): Promise<ForkProps[]> {
+		return await this._.findMany({
+			scope,
+			where: { status: { $in: [ForkStatus.AWAITING_PARENT, ForkStatus.FAILED, ForkStatus.COMPLETED] }, reportedAt: { $exists: false }, ...(parentChatId ? { parentChatId: new ObjectId(parentChatId) } : {}) } as any,
+			options: { limit, sortBy: { finishedAt: 1, _id: 1 } },
+		})
+	}
+
+	public async markReported (ids: string[], now: Date, scope: Scope): Promise<number> {
+		return await this._.updateMany({
+			scope,
+			where: { _id: { $in: ids.map(id => new ObjectId(id)) }, reportedAt: { $exists: false } } as any,
+			payload: { reportedAt: now } as any,
+		})
+	}
+
 	public async claim (id: string, params: { holder: string, now: Date, leaseMs: number, slots: number }): Promise<{ fork?: ForkProps, full?: boolean }> {
 		const { holder, now, leaseMs, slots } = params
 		const collection = await this._.raw()
@@ -174,7 +190,7 @@ export class ForkRepository {
 			scope,
 			where: { _id: this._.parseId(id), parentChatId: new ObjectId(parentChatId), status: ForkStatus.AWAITING_PARENT } as any,
 			set: { status: ForkStatus.PENDING, reply } as any,
-			unset: { question: '' } as any,
+			unset: { question: '', reportedAt: '' } as any,
 		})
 
 		return Boolean(answered)

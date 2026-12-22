@@ -38,6 +38,7 @@ export interface ForkProps extends BaseEntityProps {
     reply?: string
     startedAt?: Date
     finishedAt?: Date
+    reportedAt?: Date
 }
 
 export class Fork extends BaseEntity {
@@ -64,6 +65,7 @@ export class Fork extends BaseEntity {
             props.reply,
             props.startedAt,
             props.finishedAt,
+            props.reportedAt,
         )
     }
 
@@ -89,6 +91,7 @@ export class Fork extends BaseEntity {
         public reply?: string,
         public startedAt?: Date,
         public finishedAt?: Date,
+        public reportedAt?: Date,
     ) {
         super(props)
     }
@@ -116,6 +119,7 @@ export class Fork extends BaseEntity {
             reply: this.reply,
             startedAt: this.startedAt,
             finishedAt: this.finishedAt,
+            reportedAt: this.reportedAt,
         }
     }
 }

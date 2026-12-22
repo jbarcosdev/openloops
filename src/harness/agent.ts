@@ -184,6 +184,7 @@ interface ChatInput {
     chatId?: string
     messageId?: string
     attachments?: AttachmentUpload[]
+    source?: 'user' | 'fork'
 }
 
 type HookType = 'pre_execution' | 'post_execution'
@@ -275,6 +276,7 @@ export class Agent {
     private actor?: ActorLike
     private requestContext?: RequestContext
     private currentMessage: string = ''
+    private messageSource: 'user' | 'fork' = 'user'
     private uploads: AttachmentUpload[] = []
     private attachments?: AttachmentView[]
     private images?: LLMImage[]
@@ -498,6 +500,7 @@ export class Agent {
             this.actor = await withProfile(actor)
             this.requestContext = requestContext
             this.currentMessage = message
+            this.messageSource = input.source === 'fork' ? 'fork' : 'user'
             this.attachments = undefined
             this.images = undefined
             this.pendingAttachments = undefined
@@ -646,7 +649,7 @@ export class Agent {
         const userMessage = this.currentChat.pushMessage({
             role: 'user',
             content: this.currentMessage,
-            source: 'user',
+            source: this.messageSource,
         })
         this.userMessageId = userMessage._id?.toString()
 

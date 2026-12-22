@@ -2,12 +2,13 @@ import { randomBytes } from 'node:crypto'
 import { hostname } from 'node:os'
 import { Logger, reportError, Actor, ActorLike, RequestContext } from 'nanosaas/common'
 import { profileOf } from 'nanosaas/users'
-import { Agent, AgentOptions, McpRunOptions, RunLimit, RunLimitReason } from '@harness/agent'
+import { AGENT_ERROR_CODES, Agent, AgentOptions, McpRunOptions, RunLimit, RunLimitReason } from '@harness/agent'
 import { AgiLoop } from '@loops/agi/loop'
-import { createChat } from '@services/chats'
+import { createChat, getChatById } from '@services/chats'
 import { Chat } from '@services/chats/entities/chat.entity'
 import { ForkError, ForkProps, ForkStatus } from '../entities'
 import { ForkRepository } from '../repositories'
+import { buildForkEventMessage, pickEvents } from '../utils/event-message'
 import { forkScope } from '../utils/runner-scope'
 import { DEFAULT_FORK_LEASE_MS, DEFAULT_MAX_CONCURRENT_FORKS, DEFAULT_MAX_FORK_ATTEMPTS, FORK_CONTINUE_MESSAGE, FORK_RESULT_CHARS, FORK_SCAN_LIMIT } from '../utils/settings'
 
@@ -18,6 +19,9 @@ const EXPIRED_LEASE: ForkError = { code: 'FORK_LEASE_EXPIRED', message: 'The wor
 const GROUP_COST_LIMIT: ForkError = { code: 'FORK_GROUP_COST_LIMIT', message: 'The forks of this conversation reached their cost limit' }
 
 const EXPIRED_SCAN_LIMIT = 100
+
+/** Forks with news read in one pass of `wake`. Each parent is woken once per pass with at most 20 of them listed, so this bounds the work of one tick, and the rest are read on the next. */
+const WAKE_SCAN_LIMIT = 500
 
 export interface ForkContext {
     fork: ForkProps
@@ -224,6 +228,69 @@ export class ForkRunner {
         return await this.repository.totalCost(parentChatId, forkScope) >= this.options.maxGroupCostUsd
     }
 
+    async wake (params: { parentChatId?: string } = {}): Promise<{ woken: string[], busy: string[] }> {
+        const unreported = await this.repository.findUnreported(params.parentChatId, WAKE_SCAN_LIMIT, forkScope)
+        const byParent = new Map<string, ForkProps[]>()
+        const woken: string[] = []
+        const busy: string[] = []
+
+        for (const fork of unreported) byParent.set(String(fork.parentChatId), [...byParent.get(String(fork.parentChatId)) ?? [], fork])
+
+        for (const [parentChatId, forks] of byParent) {
+            const counts = await this.repository.countByStatus(parentChatId, forkScope)
+            const working = (counts[ForkStatus.PENDING] ?? 0) + (counts[ForkStatus.RUNNING] ?? 0)
+
+            if (working > 0 && !forks.some(fork => fork.status === ForkStatus.AWAITING_PARENT)) continue
+
+            const outcome = await this.wakeParent(parentChatId, forks, counts)
+
+            if (outcome === 'woken') woken.push(parentChatId)
+            if (outcome === 'busy') busy.push(parentChatId)
+        }
+
+        return { woken, busy }
+    }
+
+    private async wakeParent (parentChatId: string, forks: ForkProps[], counts: Partial<Record<ForkStatus, number>>): Promise<'woken' | 'busy' | 'skipped'> {
+        const [first] = forks
+        const owner = Actor.fromClaims({ userId: String(first.ownerId) })
+        const profile = await profileOf(owner).catch(() => undefined)
+
+        if (!profile || profile.disabledAt) return 'skipped'
+
+        const actor = owner.withProfile(profile)
+        const chat = await getChatById({ id: parentChatId, actor }).catch(() => undefined)
+
+        if (!chat?._id) return 'skipped'
+        if (chat.state?.status && PAUSED_STATUSES.includes(chat.state.status)) return 'busy'
+
+        const events = pickEvents(forks)
+        const configured = typeof this.options.agent === 'function' ? await this.options.agent({ fork: first, actor }) : this.options.agent ?? {}
+        const agent = new Agent({ ...configured, loop: configured.loop ?? new AgiLoop() })
+        const runOptions = await this.options.run?.({ fork: first, actor }) ?? {}
+
+        const result = await agent.run({
+            input: { message: buildForkEventMessage(events, counts), chatId: parentChatId, source: 'fork' },
+            actor,
+            ...runOptions,
+            organizationId: runOptions.organizationId ?? (first.organizationId ? String(first.organizationId) : undefined),
+            requestContext: RequestContext.fromJSON({ situation: { timezone: profile.preferences?.timezone?.ianaIdentifier } }),
+        })
+
+        if (result.errorCode === AGENT_ERROR_CODES.CHAT_BUSY) return 'busy'
+
+        if (result.error) {
+            await reportError(new Error(result.error), { source: 'agent', stage: 'wakeParent', chatId: parentChatId })
+            return 'skipped'
+        }
+
+        const reported = [...events.listed, ...events.completed].map(fork => String(fork._id))
+
+        await this.repository.markReported(reported, new Date(), forkScope)
+
+        return 'woken'
+    }
+
     private async releaseExpired (now: Date): Promise<void> {
         for (const fork of await this.repository.findExpired(now, EXPIRED_SCAN_LIMIT, forkScope)) {
             const exhausted = (fork.attempts ?? 0) + 1 >= this.maxAttempts
@@ -307,7 +374,7 @@ export class ForkRunner {
                 ...(outcome.question ? { question: outcome.question } : {}),
                 ...(failed && outcome.error ? { error: outcome.error } : {}),
             },
-            unset: { ...(status === ForkStatus.COMPLETED ? { error: '' as const, question: '' as const } : {}) },
+            unset: { ...(status === ForkStatus.COMPLETED ? { error: '' as const, question: '' as const } : {}), ...(status === ForkStatus.AWAITING_PARENT ? { reportedAt: '' as const } : {}) },
             costUsd: outcome.costUsd,
             failedAttempt: failed,
         }, forkScope)
