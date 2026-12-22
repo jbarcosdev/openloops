@@ -6,6 +6,7 @@ import { WorkspaceItemRepository } from '@services/workspaces/repositories'
 import { AgentTraceRepository } from '@services/traces/repositories'
 import { LLMSnapshotRepository } from '@services/llmcalls/repositories/llm-snapshot.repository'
 import { MemoryRepository } from '@services/memories/repositories'
+import { StoredFileRepository } from '@services/files/repositories'
 
 type Doc = Record<string, any>
 
@@ -186,6 +187,7 @@ export class MemoryDb {
     readonly traces = new MemoryCollection()
     readonly snapshots = new MemoryCollection()
     readonly memories = new MemoryCollection()
+    readonly files = new MemoryCollection()
 
     reset (): void {
         this.chats.clear()
@@ -195,6 +197,7 @@ export class MemoryDb {
         this.traces.clear()
         this.snapshots.clear()
         this.memories.clear()
+        this.files.clear()
     }
 
     install (): this {
@@ -295,6 +298,39 @@ export class MemoryDb {
             },
             async deleteById (id: string) {
                 return db.memories.remove(id)
+            },
+        })
+
+        provide(StoredFileRepository, {
+            async create (file: any, scope: any) {
+                file._id = db.files.insert(stampCreate(file.toJSON(), scope))
+                return file
+            },
+            async update (file: any, scope: any) {
+                return db.files.patch(file._id, stampUpdate(file.toJSON(), scope))
+            },
+            async findById (id: string, scope: any, select?: Doc) {
+                const doc = db.files.findById(id)
+                const owner = actorOf(scope)
+                if (!doc || doc.deletedAt || (owner && String(doc.ownerId) !== String(owner))) return null
+                return project(doc, select)
+            },
+            async countPending (ownerId: string) {
+                return db.files.all().filter(doc => !doc.deletedAt && doc.status === 'pending' && String(doc.ownerId) === String(ownerId)).length
+            },
+            async setOrganization (id: string, organizationId: string) {
+                db.files.patch(id, { organizationId })
+            },
+            async findPurgeable (now: Date, pendingBefore: Date, limit: number) {
+                return db.files.all()
+                    .filter(doc => !doc.deletedAt && ((doc.expiresAt && new Date(doc.expiresAt) <= now) || (doc.status === 'pending' && new Date(doc.createdAt) <= pendingBefore)))
+                    .slice(0, limit)
+            },
+            async setTranscript (id: string, transcript: any) {
+                return db.files.patch(id, { transcript })
+            },
+            async softDeleteById (id: string) {
+                return db.files.patch(id, { deletedAt: new Date() }, ['transcript'])
             },
         })
 
