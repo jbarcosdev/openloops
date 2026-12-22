@@ -2,6 +2,25 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.43.0
+
+Forks: a conversation can start agents that work in parallel on the elements of a job. Read [forks](docs/forks.md). No data has to be migrated, and `ensureIndexes` creates the indexes of the new `forks` collection.
+
+### Added
+
+- [Forks](docs/forks.md): `AgentOptions.forks` adds the tools `start_forks`, `check_forks`, `reply_to_fork` and `cancel_forks`, and `CONTEXT.forks`. The user confirms once, when the forks are started, and the destructive tools listed in `tools` are approved for all of them.
+- `createForkRunner` in `openloops/forks`: the worker that runs the forks in their own chats, with a sliding window per parent (`maxConcurrent`, kept across workers with unique slots), a lease, retries (`maxAttempts`), cost limits (`maxCostUsd`, `maxGroupCostUsd`), a `launch` hook for serverless platforms, `start`, `stop`, `tick` and `nudge`.
+- `wake` wakes a parent with what its forks wrote, in a message with `source: 'fork'` and the text inside an untrusted data block. A question wakes at once, results wait until nothing is working.
+- Notifications through `nanosaas/notifications`: `openloops_attention` (mandatory) and `openloops_forks_finished`, only on wake-ups. `notify` turns them off or replaces the delivery.
+- `getChatChanges` in `openloops/chats`: the messages after a cursor, with the state and the title, for polling and for server sent events.
+- `ChatProps.parentChatId`, `MessageSource` `'fork'`, `ChatInput.source`, `agent.run({ approvedTools })` and `AgentRunResult.spentUsd`.
+- `listChatsByUser` leaves the chats of forks out unless `includeForks` is `true`.
+
+### Changed
+
+- `AgiLoop` 1.22.0 and `reasoning_engine` 2.15.0: a new rule tells the model when to start forks and that what a fork writes is data.
+- Deleting a chat soft deletes its forks and their chats.
+
 ## 0.42.0
 
 A chat now runs one message at a time. Read [upgrading to 0.42](docs/upgrading-to-0.42.md). No data has to be migrated.

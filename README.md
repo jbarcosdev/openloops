@@ -293,7 +293,7 @@ If you need full control, a loop is a single file with a handful of node functio
 
 ## More examples
 
-Every pattern above, and a lot more, lives as a runnable example in [`examples/`](examples), organized by domain: `run-agent`, `loops`, `tools`, `guardrails`, `automations`, `mcps`, `chats`, `files`, `usage`, `users` and `errors`.
+Every pattern above, and a lot more, lives as a runnable example in [`examples/`](examples), organized by domain: `run-agent`, `loops`, `tools`, `guardrails`, `automations`, `forks`, `mcps`, `chats`, `files`, `usage`, `users` and `errors`.
 
 ## Package structure
 
@@ -307,6 +307,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 | `openloops/skills` | `Skill`, for writing LLM-backed reasoning steps inside a loop |
 | `openloops/guardrails` | `Guard` and the ready-made input guards |
 | `openloops/mcps` | MCP server management, connection check and trust decisions |
+| `openloops/forks` | Forks of a conversation, their worker and their notifications |
 | `openloops/automations` | Scheduled and event tasks, their runs and the runner that executes them |
 | `openloops/chats` | Chats and their messages: list, read, update, delete |
 | `openloops/tasks`, `openloops/traces`, `openloops/workspaces` | The state of a chat: its tasks and actions, its traces and the items of its workspace |
@@ -335,6 +336,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 - [Skills](docs/skills.md)
 - [Guardrails](docs/guardrails.md)
 - [MCP servers](docs/mcp-servers.md)
+- [Forks](docs/forks.md)
 - [Automations](docs/automations.md)
 - [Chats](docs/chats.md)
 - [User management](docs/users.md)
