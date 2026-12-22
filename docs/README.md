@@ -33,6 +33,7 @@ Start with the [README](../README.md) for what `openloops` is and how to run it.
 | [Guardrails](guardrails.md) | Blocking input before the model sees it, ready-made guards and writing your own. |
 | [The harness](harness.md) | The tool pipeline, native tools, the workspace, discovery, approvals, language and limits. |
 | [Attachments](attachments.md) | Sending files and images with a message: what is read, what is stored and what the model sees. |
+| [Files](files.md) | Keeping the originals of the attached files: storages (a folder, S3, R2), direct uploads from the browser, retention, who can reach a file, how the agent reads them again and how to show them to the user. |
 | [Memory](memory.md) | Preferences, facts and reminders of each user: how they are saved, turning it off and managing them. |
 
 ## Connect to the outside world

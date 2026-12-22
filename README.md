@@ -261,7 +261,7 @@ await agent.run({
 | Text, Markdown, CSV, JSON, HTML, docx, pptx, xlsx or PDF with a text layer | Turns it into text, keeps it in the chat and searches it when it is long |
 | A PNG, JPEG, GIF or WebP image | Writes down its content and keeps that text. A question about what the image shows is answered directly from the image |
 
-Up to 10 files per message. The original files are not stored, and their content is treated as data, never as instructions. See [attachments](docs/attachments.md) for limits and behavior, and the examples with [documents](examples/run-agent/run-agent-with-attachments.ts) and [images](examples/run-agent/run-agent-with-images.ts).
+Up to 10 files per message by default ([configurable](docs/attachments.md#limits)). The original files are not stored unless you give the agent a [file storage](docs/files.md) (a folder, S3 or R2), and their content is treated as data, never as instructions. See [attachments](docs/attachments.md) for limits and behavior, and the examples with [documents](examples/run-agent/run-agent-with-attachments.ts) and [images](examples/run-agent/run-agent-with-images.ts).
 
 ## The AGI loop, and your own if you need it
 
@@ -300,6 +300,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 - [How the harness works](docs/harness.md)
 - [Tools](docs/tools.md)
 - [Attachments and images](docs/attachments.md)
+- [Files](docs/files.md)
 - [Memory](docs/memory.md)
 - [Skills](docs/skills.md)
 - [Guardrails](docs/guardrails.md)

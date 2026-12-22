@@ -78,8 +78,9 @@ const { data, error } = await agent.run({
 
 Your endpoint receives the upload and passes the bytes in `input.attachments` as `{ name, data }`. A message is always required.
 
-- Limit the size and the number of files in your HTTP layer, before reading them: `openloops` takes up to 10 files, 20 MB per document and 5 MB per image.
-- The originals are not stored. To show a thumbnail or a download, keep the file in your own storage.
+- Limit the size and the number of files in your HTTP layer, before reading them: `openloops` takes by default up to 10 files, 20 MB per document and 3.75 MB per image, and you can change those with the [`attachments` option](attachments.md#limits).
+- The originals are not stored unless the agent has a [file storage](files.md). With one, the message links each file with a `fileId`, and your endpoint can offer the download. Without one, keep the file in your own storage.
+- Behind a Lambda, the file cannot go through your function when it is larger than the payload limit. Use a [direct upload](files.md#direct-upload-from-the-browser) and pass `{ fileId }` in the attachments.
 - After the run, each user message keeps `attachments` with the `name`, the `format` and, when a file could not be read, the `error`. Show that error to the user.
 - Phones often send HEIC photos, which are not read. Convert them to JPEG, and resize large photos, before the run.
 

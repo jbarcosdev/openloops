@@ -121,7 +121,7 @@ console.log(await ensureIndexes(await client.db(getDatabaseName())))
 await client.close()
 ```
 
-It covers `llm_calls`, `chats`, `agent_tasks`, `agent_actions`, `agent_traces`, `workspace_items`, `mcp_servers`, `automations` and `automation_runs`. It is safe to run again: an index that already exists is left as it is. Collections of your own application are not included.
+It covers `llm_calls`, `chats`, `agent_tasks`, `agent_actions`, `agent_traces`, `workspace_items`, `mcp_servers`, `automations`, `automation_runs` and `files`. It is safe to run again: an index that already exists is left as it is. Collections of your own application are not included.
 
 ## Reporting errors
 
