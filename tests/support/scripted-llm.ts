@@ -40,6 +40,7 @@ function clone<T> (value: T): T {
 
 export class ScriptedLLM {
     calls: RecordedCall[] = []
+    promptTokens?: (params: LLMChatParams) => number
     private steps: ScriptStep[] = []
     private spy?: jest.SpyInstance
 
@@ -55,6 +56,7 @@ export class ScriptedLLM {
 
     reset (): void {
         this.calls = []
+        this.promptTokens = undefined
         this.steps = []
     }
 
@@ -96,7 +98,7 @@ export class ScriptedLLM {
             text: turn.raw ?? JSON.stringify(body),
             toolCalls: [],
             stopReason: 'stop',
-            usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, costInUsd: 0 },
+            usage: { input: this.promptTokens?.(params) ?? 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, costInUsd: 0 },
         } as any
     }
 

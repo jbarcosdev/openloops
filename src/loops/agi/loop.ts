@@ -34,7 +34,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.19.0'
+        return '1.20.0'
     }
 
     get imageNodes () {
@@ -134,6 +134,8 @@ export class AgiLoop extends AgentLoop {
             ...(task.schemas ? { schemas: task.schemas } : {}),
             ...(stopReason ? { stop_reason: stopReason } : {}),
         }
+        await harness.fitHistory(task)
+
         const history = task.history(notice)
         const startedAt = new Date()
 
