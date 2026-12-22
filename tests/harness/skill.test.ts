@@ -20,6 +20,22 @@ const base = { sessionId: 's', answerId: 'a' }
 describe('Skill.run', () => {
     afterEach(() => jest.restoreAllMocks())
 
+    describe('the size of the prompt', () => {
+        it('adds what the provider counted as input, cache read and cache write', async () => {
+            respondWith('{"reasoning":"r"}', { usage: { input: 4, output: 9, cacheRead: 16000, cacheWrite: 300, totalTokens: 16313, costInUsd: 0 } })
+            const result = await new Skill({ name: 'counted', systemInstructions: {} }).run({ ...base, userMessage: 'hi' })
+
+            expect(result.callInfo.promptTokens).toBe(16304)
+        })
+
+        it('leaves it out when the provider counted nothing', async () => {
+            respondWith('{"reasoning":"r"}')
+            const result = await new Skill({ name: 'uncounted', systemInstructions: {} }).run({ ...base, userMessage: 'hi' })
+
+            expect(result.callInfo).not.toHaveProperty('promptTokens')
+        })
+    })
+
     describe('without the system role', () => {
         it('sends one user message with instructions, context and input', async () => {
             const chat = respondWith('{"reasoning":"r","x":1}')

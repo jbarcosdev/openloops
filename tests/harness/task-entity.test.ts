@@ -96,6 +96,18 @@ describe('addTurn', () => {
     })
 })
 
+describe('prompt tokens', () => {
+    it('reports the size of the prompt of the last call that told it', () => {
+        const task = newTask()
+        expect(task.lastPromptTokens).toBeUndefined()
+
+        task.addTurn({ reasoning: 'r', actions: [{ tool: 'ext', arguments: {} }] }, { declaredTools: ['ext'], meta: { promptTokens: 120 } })
+        task.addTurn({ reasoning: 'r', actions: [{ tool: 'ext', arguments: {} }] }, { declaredTools: ['ext'] })
+
+        expect(task.lastPromptTokens).toBe(120)
+    })
+})
+
 describe('known facts', () => {
     it('keeps learned facts and replaces a key regardless of case', () => {
         const task = newTask()

@@ -46,6 +46,7 @@ export interface TurnMeta {
 	costInUsd?: number
 	blocks?: number
 	rawResponse?: string
+	promptTokens?: number
 	answerId?: string
 	startedAt?: Date
 	durationMs?: number
@@ -466,6 +467,10 @@ export class AgentTask extends BaseEntity {
 
 	get toolCallCount (): number {
 		return this.actions.filter(a => a.turn !== undefined && a.isTerminal && a.name !== ASK_USER && a.name !== RESPOND).length
+	}
+
+	get lastPromptTokens (): number | undefined {
+		return this.turns.filter(record => record.promptTokens).at(-1)?.promptTokens
 	}
 
 	get automaticAnswers (): number {

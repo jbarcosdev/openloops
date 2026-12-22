@@ -65,6 +65,7 @@ export interface SkillCallInfo {
     model?: string
     provider?: string
     blocks: number
+    promptTokens?: number
     rawText?: string
     temperature?: number
     thinking?: ThinkingEffort
@@ -158,12 +159,14 @@ export class Skill<TResponse = Record<string, any>> {
             const parsed = this.parseJsonResponse<TResponse>(reading.text)
             const rawText = Object.keys(parsed as object).length === 0 && reading.text.trim() ? reading.text.trim().slice(0, RAW_RESPONSE_CHARS) : undefined
 
+            const promptTokens = (response.usage?.input ?? 0) + (response.usage?.cacheRead ?? 0) + (response.usage?.cacheWrite ?? 0)
+
             const result = {
                 ...parsed,
                 responseId: response.responseId ?? '',
                 costInUsd: response.usage.costInUsd,
                 ...(opening ? { opening } : {}),
-                callInfo: { skill: this.name, skillVersion: this.version, mode, model: response.model, provider: response.provider ?? provider, blocks: reading.blocks, temperature: this.temperature ?? 0.7, thinking, ...(request ? { request } : {}), ...(rawText ? { rawText } : {}) },
+                callInfo: { skill: this.name, skillVersion: this.version, mode, model: response.model, provider: response.provider ?? provider, blocks: reading.blocks, ...(promptTokens ? { promptTokens } : {}), temperature: this.temperature ?? 0.7, thinking, ...(request ? { request } : {}), ...(rawText ? { rawText } : {}) },
             }
 
             const reasoning = (result as any)?.reasoning
