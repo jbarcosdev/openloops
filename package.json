@@ -99,6 +99,14 @@
       "types": "./dist/services/memories/index.d.ts",
       "default": "./dist/services/memories/index.js"
     },
+    "./files": {
+      "types": "./dist/services/files/index.d.ts",
+      "default": "./dist/services/files/index.js"
+    },
+    "./files/s3": {
+      "types": "./dist/services/files/s3/index.d.ts",
+      "default": "./dist/services/files/s3/index.js"
+    },
     "./db": {
       "types": "./dist/db/index.d.ts",
       "default": "./dist/db/index.js"
@@ -141,6 +149,8 @@
     "croner": "^11.0.1"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/s3-request-presigner": "^3.1195.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.11",
     "dotenv": "^18.0.10",
@@ -153,6 +163,8 @@
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
+    "@aws-sdk/client-s3": ">=3.0.0",
+    "@aws-sdk/s3-request-presigner": ">=3.0.0",
     "nanosaas": ">=0.22.1"
   },
   "engines": {
@@ -181,5 +193,13 @@
     "mongodb",
     "langchain-alternative",
     "langgraph-alternative"
-  ]
+  ],
+  "peerDependenciesMeta": {
+    "@aws-sdk/client-s3": {
+      "optional": true
+    },
+    "@aws-sdk/s3-request-presigner": {
+      "optional": true
+    }
+  }
 }
