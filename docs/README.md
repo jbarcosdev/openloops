@@ -2,6 +2,8 @@
 
 Start with the [README](../README.md) for what `openloops` is and how to run it. These pages go deeper, grouped by what you are trying to do.
 
+> **Updating to 0.42?** A chat runs one message at a time. Read [upgrading to 0.42](upgrading-to-0.42.md).
+
 > **Updating to 0.39?** The fixed limits of turns and tool calls are gone. Read [upgrading to 0.39](upgrading-to-0.39.md).
 
 > **Updating from 0.31?** Read [upgrading to 0.33](upgrading-to-0.33.md): memory, context search and compaction are on by default.

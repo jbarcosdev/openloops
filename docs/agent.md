@@ -33,6 +33,7 @@ const agent = new Agent({
 | `productInfo` | no | none | Name, company and a short description of the product the agent serves, injected into every skill. |
 | `maxInputLength` | no | `100000` | Longest message accepted, in characters. Longer messages are blocked by a built-in guard. |
 | `maxIterations` | no | none | Limit of loop iterations in one run. Without it a run goes on while the loop does: `AgiLoop` stops by itself when a task makes no progress, and the spend is limited by your [quotas](quotas.md). Set it for a loop of your own, whose node could spin without calling the model. When reached, the run fails with `AGENT_MAX_ITERATIONS_REACHED`. |
+| `runLeaseMs` | no | 60000 | How long a chat stays reserved for a run that stops renewing it, in milliseconds (see [one run per chat](#one-run-per-chat)). A run renews it every third of this time. It is a choice, not a measurement: short, so that a person who retries after a crash waits a minute at most, and long enough to bridge a slow write to the database. An integer of at least 3. |
 | `stopOnUsageLimit` | no | `true` | The spend of a [`usageLimit`](#usage-limit) and of [`spendingQuotas`](quotas.md#in-a-run) is checked again before each loop iteration, and the run stops when the limit or a quota is reached. When `false`, it is checked only before the run starts. |
 | `fallbackModel` | no | none | `{ provider, model }` used when neither the run, the chat nor the user chose a model. See [configuration](configuration.md#which-model-a-chat-uses). |
 | `imageModel` | no | the model of the run | `{ provider, model }` that reads the [images](attachments.md#images) a user attaches. |
@@ -42,6 +43,10 @@ const agent = new Agent({
 | `strictMode` | no | `false` | When `true`, the user is always asked before the agent uses an MCP server whose tools changed after being approved. See [MCP servers](mcp-servers.md#how-the-agent-uses-the-servers). |
 
 An `Agent` instance holds the state of the run it is executing, so run one conversation at a time per instance and create another instance for concurrent runs.
+
+### One run per chat
+
+A chat has one run at a time, whatever the instance or the process. A run reserves its chat when it starts, renews the reservation while it goes on (every third of `runLeaseMs`) and releases it when it ends, fails or is blocked. A message sent to a chat that another run is using does not start a run and is not saved: the result is `{ error, errorCode: 'AGENT_CHAT_BUSY' }` with no `data`, so show it to the person and let them send it again when the chat is free (`data.state.status` of the chat tells it, see the [integration guide](integration-guide.md)). A run that dies leaves the chat reserved only until its lease ends, so a chat does not stay in `processing` for ever for the other runs: the next message after `runLeaseMs` takes it. If a run stops renewing for longer than the lease (a process that was frozen) and another run takes the chat, the first one stops at its next step without saving anything and returns `errorCode: 'AGENT_CHAT_LOCK_LOST'`. The reservation is the `runLock` field of the stored chat, which is not part of `Chat`: do not send it to your client.
 
 ## Running a turn
 

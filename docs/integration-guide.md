@@ -70,6 +70,7 @@ const { data, error } = await agent.run({
 
 - **Create an `Agent` for every run.** An instance keeps the state of the run it executes, so do not share one between requests that can overlap. Tools and guards are stateless and can be shared.
 - **Choose the loop yourself.** There is no default. Use `AgiLoop`.
+- **A chat runs one message at a time.** A message to a chat that is still running is refused with `errorCode` `AGENT_CHAT_BUSY` and not saved: keep it in the composer and let the person send it when the status stops being `processing`. See [one run per chat](agent.md#one-run-per-chat).
 - **A run does not stream.** `agent.run` returns when the turn ends, which can take from seconds to minutes. Either give the request a long timeout, or start the run without waiting for it and let the client poll `getChatById` with `select: { state: 1 }` until the status stops being `processing`.
 - **It does not throw for failures inside the run.** Read `error` and `data.state.status`. See [agent](agent.md#the-result).
 - **Send the chat to your client with `data.toJSON()`**, after you have removed what the client must not see.
@@ -148,6 +149,7 @@ runner.start()
 ## Common mistakes
 
 - Sharing one `Agent` between concurrent requests.
+- Sending the stored `runLock` of a chat to the client.
 - Waiting for `agent.run` inside a request with a short timeout.
 - Passing `chatId`, `automationId` or `mcpServerId` from the client without checking the owner.
 - Treating `error` as an exception that is thrown. It is returned.
