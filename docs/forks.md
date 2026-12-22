@@ -9,7 +9,7 @@ The parent conversation calls one tool, `start_forks`, with an instruction and t
 ```ts
 const agent = new Agent({
     loop: new AgiLoop(),
-    forks: { maxPerGroup: 1000, maxDepth: 1, onStarted: () => runner.nudge() },
+    forks: { maxPerGroup: 1000, maxPerParent: 5000, maxDepth: 1, onStarted: () => runner.nudge() },
 })
 ```
 
@@ -26,6 +26,7 @@ const agent = new Agent({
 
 - `key` is the identity of the element (a file id, an invoice number). Starting the same key again in the same conversation does nothing, so a retry never does the work twice. Keys are at most 200 characters.
 - `maxPerGroup` (1000 by default) stops a model that sends a list without end.
+- `maxPerParent` (5000 by default) is the most forks one conversation can have in all its groups together. Without it a model could start groups without end.
 - `maxDepth` (1 by default) is how many levels of forks are allowed: with 1 a fork cannot start forks. A fork is a chat with `parentChatId`, and the lists of chats leave them out unless you pass `includeForks`.
 - `onStarted({ parentChatId, groupId, count })` is called after the forks are saved. Use it to wake your worker or to launch a function. If it fails, the forks stay saved and the worker finds them on its next pass.
 
@@ -56,6 +57,15 @@ runner.start()
 | `notify` | nanosaas notifications | `false` turns the notifications off, a function replaces the delivery. |
 
 `maxConcurrent`, `maxAttempts` and `leaseMs` are choices, not measurements: the real ceiling is set by the rate limits of your model provider and of the system the forks call.
+
+## Limits and security
+
+- **No fork bombs.** A fork cannot start forks (`maxDepth`), a group has at most `maxPerGroup` forks, a conversation at most `maxPerParent`, and the messages of one group together at most 10 million characters, because the instruction is copied into every fork. A fork that asks the parent more than 5 times (it gets 5 answers) is failed with `FORK_TOO_MANY_QUESTIONS`, so two models cannot talk for ever. A parent whose wake-up run fails is not woken again for the same news.
+- **Money.** Nothing caps the spend of the forks by default: set `maxCostUsd` and `maxGroupCostUsd` in the runner, and pass `spendingQuotas` or `usageLimit` from `run` so the forks count against the plan of the owner.
+- **One confirmation, with the tools in it.** `start_forks` is destructive, so the user sees its arguments, `tools` included, and only the destructive tools named there are approved for the forks. Any other destructive tool pauses the fork (`awaiting_parent`) and the parent has to ask. MCP servers keep their own approval flow. In an autonomous parent the confirmation pauses the run until the user answers.
+- **Data is not instructions.** What a fork writes (its question, its result, its error) reaches the parent inside `<fork_events>`, in one line per fork, marked as untrusted.
+- **Who can do what.** Every use case checks the owner with the `actor`: `createForks` refuses a parent chat that is not the actor's, and `answerForks` and `cancelForks` only reach the forks of that parent. `approvedTools` of `agent.run` and `source: 'fork'` of the input are for your worker: never copy them from a request of a user.
+- **Fairness.** A parent with a long queue and a full window does not hide the forks of other parents, and the parents are examined in random order, questions first, so one that is not ready does not hide the rest.
 
 ## States
 

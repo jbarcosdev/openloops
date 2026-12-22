@@ -1,14 +1,17 @@
 import { ForkProps, ForkStatus } from '../entities'
 
-/** Forks listed by name in one wake-up of the parent. Each line has the key and up to 500 characters (`FORK_RESULT_CHARS`), so the message stays near 10000 characters, well below what a chat message carries. The rest wait for the next wake-up. */
+/** Forks listed by name in one wake-up of the parent. Each line has the key and up to 500 characters (`FORK_RESULT_CHARS`), so the message stays near 10000 characters, a tenth of the default `maxInputLength` of the agent (100000). The rest wait for the next wake-up. */
 export const MAX_FORKS_IN_EVENT = 20
 
 const escapeTag = (text: string): string => text.replace(/<\/fork_events/gi, '<\\/fork_events')
 
-const line = (fork: ForkProps): string => {
-    const detail = fork.status === ForkStatus.AWAITING_PARENT ? fork.question : fork.error?.message ?? fork.result
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
-    return `- fork_id ${String(fork._id)}, key ${fork.key}, ${fork.status}${detail ? `: ${detail}` : ''}`
+const line = (fork: ForkProps): string => {
+    const text = fork.status === ForkStatus.AWAITING_PARENT ? fork.question : fork.error?.message ?? fork.result
+    const detail = text ? oneLine(text) : undefined
+
+    return `- fork_id ${String(fork._id)}, key ${oneLine(fork.key ?? '')}, ${fork.status}${detail ? `: ${detail}` : ''}`
 }
 
 export function pickEvents (forks: ForkProps[]): { listed: ForkProps[], completed: ForkProps[] } {

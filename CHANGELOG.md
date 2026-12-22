@@ -2,6 +2,23 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.43.2
+
+Review of the forks. Nothing has to be migrated: the forks saved by 0.43.0 and 0.43.1 keep working.
+
+### Added
+
+- `forks.maxPerParent` (5000 by default): the most forks one conversation can have, so groups cannot be started without end.
+- `answerForks` gives each fork 5 answers. The next question fails the fork with `FORK_TOO_MANY_QUESTIONS`, and `answerForks` returns it in `failed`.
+
+### Changed
+
+- `createForks` checks that the parent chat exists and belongs to the actor (404 otherwise), and refuses a message longer than 100000 characters (the default `maxInputLength`) and groups whose messages add up to more than 10 million.
+- A parent whose wake-up run fails is marked as told, so it is not woken, and charged to the model, on every pass.
+- A parent with a long queue and a full window no longer keeps the forks of other parents from starting, and `wake` examines the parents in random order, questions first, instead of reading the oldest 500 forks.
+- What a fork writes goes in one line of the message of the parent, so it cannot forge the line of another fork. `check_forks` accepts only the known states.
+- The [security notes](docs/forks.md#limits-and-security) of the forks.
+
 ## 0.43.1
 
 ### Changed

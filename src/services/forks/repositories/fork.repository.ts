@@ -1,6 +1,7 @@
 import { ObjectId, MongoRepository, QueryOptions, Scope } from 'nanosaas/db'
 import { entityPatch, getDatabaseName } from 'nanosaas/common'
 import { Fork, ForkProps, ForkStatus } from '../entities'
+import { MAX_FORK_ANSWERS } from '../utils/settings'
 
 /** Error code of MongoDB when a write breaks a unique index. A fork that takes a slot another one already holds raises it, and that is how the window is kept. */
 const DUPLICATE_KEY = 11000
@@ -67,10 +68,10 @@ export class ForkRepository {
 		return Object.fromEntries(rows.map(row => [String(row._id), row.count]))
 	}
 
-	public async findPending (parentChatId: string | undefined, limit: number, scope: Scope): Promise<ForkProps[]> {
+	public async findPending (parentChatId: string | undefined, limit: number, scope: Scope, excludeParents: string[] = []): Promise<ForkProps[]> {
 		return await this._.findMany({
 			scope,
-			where: { status: ForkStatus.PENDING, ...(parentChatId ? { parentChatId: new ObjectId(parentChatId) } : {}) } as any,
+			where: { status: ForkStatus.PENDING, ...(parentChatId ? { parentChatId: new ObjectId(parentChatId) } : excludeParents.length ? { parentChatId: { $nin: excludeParents.map(id => new ObjectId(id)) } } : {}) } as any,
 			options: { limit, sortBy: { createdAt: 1, _id: 1 } },
 		})
 	}
@@ -81,6 +82,17 @@ export class ForkRepository {
 			where: { status: { $in: [ForkStatus.AWAITING_PARENT, ForkStatus.FAILED, ForkStatus.COMPLETED] }, reportedAt: { $exists: false }, ...(parentChatId ? { parentChatId: new ObjectId(parentChatId) } : {}) } as any,
 			options: { limit, sortBy: { finishedAt: 1, _id: 1 } },
 		})
+	}
+
+	public async parentsWithNews (): Promise<{ questions: string[], finished: string[] }> {
+		const collection = await this._.raw()
+		const open = { deletedAt: { $exists: false }, reportedAt: { $exists: false } }
+		const [questions, finished] = await Promise.all([
+			collection.distinct('parentChatId', { ...open, status: ForkStatus.AWAITING_PARENT }),
+			collection.distinct('parentChatId', { ...open, status: { $in: [ForkStatus.COMPLETED, ForkStatus.FAILED] } }),
+		])
+
+		return { questions: questions.map(String), finished: finished.map(String) }
 	}
 
 	public async markReported (ids: string[], now: Date, scope: Scope): Promise<number> {
@@ -185,15 +197,27 @@ export class ForkRepository {
 		return result.modifiedCount
 	}
 
-	public async answer (id: string, parentChatId: string, reply: string, scope: Scope): Promise<boolean> {
+	public async answer (id: string, parentChatId: string, reply: string, scope: Scope): Promise<'answered' | 'failed' | 'skipped'> {
+		const where = { _id: this._.parseId(id), parentChatId: new ObjectId(parentChatId), status: ForkStatus.AWAITING_PARENT } as any
+
 		const answered = await this._.patchOne({
 			scope,
-			where: { _id: this._.parseId(id), parentChatId: new ObjectId(parentChatId), status: ForkStatus.AWAITING_PARENT } as any,
+			where: { ...where, $or: [{ answers: { $exists: false } }, { answers: { $lt: MAX_FORK_ANSWERS } }] },
 			set: { status: ForkStatus.PENDING, reply } as any,
 			unset: { question: '', reportedAt: '' } as any,
+			inc: { answers: 1 } as any,
 		})
 
-		return Boolean(answered)
+		if (answered) return 'answered'
+
+		const exhausted = await this._.patchOne({
+			scope,
+			where: { ...where, answers: { $gte: MAX_FORK_ANSWERS } },
+			set: { status: ForkStatus.FAILED, finishedAt: new Date(), error: { code: 'FORK_TOO_MANY_QUESTIONS', message: `The fork asked more than ${MAX_FORK_ANSWERS} times` } } as any,
+			unset: { question: '' } as any,
+		})
+
+		return exhausted ? 'failed' : 'skipped'
 	}
 
 	public async cancel (parentChatId: string, filter: { ids?: string[], groupId?: string }, now: Date, scope: Scope): Promise<number> {

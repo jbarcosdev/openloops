@@ -28,6 +28,7 @@ export interface ForkProps extends BaseEntityProps {
     depth?: number
     status?: ForkStatus
     attempts?: number
+    answers?: number
     slot?: number
     lockedBy?: string
     lockedUntil?: Date
@@ -55,6 +56,7 @@ export class Fork extends BaseEntity {
             props.depth ?? 1,
             props.status ?? ForkStatus.PENDING,
             props.attempts ?? 0,
+            props.answers ?? 0,
             props.slot,
             props.lockedBy,
             props.lockedUntil,
@@ -81,6 +83,7 @@ export class Fork extends BaseEntity {
         public depth: number = 1,
         public status: ForkStatus = ForkStatus.PENDING,
         public attempts: number = 0,
+        public answers: number = 0,
         public slot?: number,
         public lockedBy?: string,
         public lockedUntil?: Date,
@@ -109,6 +112,7 @@ export class Fork extends BaseEntity {
             depth: this.depth,
             status: this.status,
             attempts: this.attempts,
+            answers: this.answers,
             slot: this.slot,
             lockedBy: this.lockedBy,
             lockedUntil: this.lockedUntil,

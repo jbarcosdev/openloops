@@ -11,7 +11,7 @@ import { ForkRepository } from '../repositories'
 import { buildForkEventMessage, pickEvents } from '../utils/event-message'
 import { ForkNotification, ForkNotificationType, registerForkNotificationTypes, sendForkNotification } from '../utils/notifications'
 import { forkScope } from '../utils/runner-scope'
-import { DEFAULT_FORK_LEASE_MS, DEFAULT_FORK_TICK_MS, DEFAULT_MAX_CONCURRENT_FORKS, DEFAULT_MAX_FORK_ATTEMPTS, FORK_CONTINUE_MESSAGE, FORK_RESULT_CHARS, FORK_SCAN_LIMIT } from '../utils/settings'
+import { DEFAULT_FORK_LEASE_MS, DEFAULT_FORK_TICK_MS, DEFAULT_MAX_CONCURRENT_FORKS, DEFAULT_MAX_FORK_ATTEMPTS, FORK_CONTINUE_MESSAGE, FORK_RESULT_CHARS, FORK_SCAN_LIMIT, WAKE_PARENTS_PER_PASS } from '../utils/settings'
 
 const PAUSED_STATUSES = ['awaiting_user_confirmation', 'awaiting_user_input']
 
@@ -23,6 +23,8 @@ const EXPIRED_SCAN_LIMIT = 100
 
 /** Forks with news read in one pass of `wake`. Each parent is woken once per pass with at most 20 of them listed, so this bounds the work of one tick, and the rest are read on the next. */
 const WAKE_SCAN_LIMIT = 500
+
+const shuffle = <T>(items: T[]): T[] => items.map(item => ({ item, order: Math.random() })).sort((a, b) => a.order - b.order).map(({ item }) => item)
 
 export interface ForkContext {
     fork: ForkProps
@@ -240,7 +242,7 @@ export class ForkRunner {
         const full = await this.fullParents(now)
         const stopped = new Set<string>()
 
-        for (const candidate of await this.repository.findPending(parentChatId, FORK_SCAN_LIMIT, forkScope)) {
+        for (const candidate of await this.repository.findPending(parentChatId, FORK_SCAN_LIMIT, forkScope, [...full])) {
             const parent = String(candidate.parentChatId)
 
             if (full.has(parent) || stopped.has(parent)) continue
@@ -281,14 +283,18 @@ export class ForkRunner {
     }
 
     async wake (params: { parentChatId?: string } = {}): Promise<{ woken: string[], busy: string[] }> {
-        const unreported = await this.repository.findUnreported(params.parentChatId, WAKE_SCAN_LIMIT, forkScope)
-        const byParent = new Map<string, ForkProps[]>()
+        const news = await this.repository.parentsWithNews()
+        const inOrder = (parents: string[]) => shuffle(params.parentChatId ? parents.filter(parent => parent === params.parentChatId) : parents)
+        const questions = inOrder(news.questions)
+        const candidates = [...questions, ...inOrder(news.finished.filter(parent => !questions.includes(parent)))].slice(0, WAKE_PARENTS_PER_PASS)
         const woken: string[] = []
         const busy: string[] = []
 
-        for (const fork of unreported) byParent.set(String(fork.parentChatId), [...byParent.get(String(fork.parentChatId)) ?? [], fork])
+        for (const parentChatId of candidates) {
+            const forks = await this.repository.findUnreported(parentChatId, WAKE_SCAN_LIMIT, forkScope)
 
-        for (const [parentChatId, forks] of byParent) {
+            if (!forks.length) continue
+
             const counts = await this.repository.countByStatus(parentChatId, forkScope)
             const working = (counts[ForkStatus.PENDING] ?? 0) + (counts[ForkStatus.RUNNING] ?? 0)
 
@@ -331,16 +337,16 @@ export class ForkRunner {
 
         if (result.errorCode === AGENT_ERROR_CODES.CHAT_BUSY) return 'busy'
 
+        const reported = [...events.listed, ...events.completed].map(fork => String(fork._id))
+
+        await this.repository.markReported(reported, new Date(), forkScope)
+
         if (result.error) {
             await reportError(new Error(result.error), { source: 'agent', stage: 'wakeParent', chatId: parentChatId })
             return 'skipped'
         }
 
         await this.notifyOwner(first, parentChatId, result.data as Chat | undefined)
-
-        const reported = [...events.listed, ...events.completed].map(fork => String(fork._id))
-
-        await this.repository.markReported(reported, new Date(), forkScope)
 
         return 'woken'
     }

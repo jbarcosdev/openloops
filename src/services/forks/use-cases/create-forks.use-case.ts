@@ -2,7 +2,8 @@ import { BaseUseCase, BaseUseCaseParams, BaseEntity } from 'nanosaas/common'
 import { ObjectId, Scope } from 'nanosaas/db'
 import { Fork, ForkProps } from '../entities'
 import { ForkRepository } from '../repositories'
-import { DEFAULT_MAX_FORKS_PER_GROUP, MAX_FORK_KEY_CHARS } from '../utils/settings'
+import { ChatRepository } from '@services/chats/repositories'
+import { DEFAULT_MAX_FORKS_PER_GROUP, DEFAULT_MAX_FORKS_PER_PARENT, MAX_FORK_KEY_CHARS, MAX_FORK_MESSAGE_CHARS, MAX_GROUP_MESSAGE_CHARS } from '../utils/settings'
 
 export interface ForkItem {
     key: string
@@ -17,6 +18,7 @@ export interface Params extends BaseUseCaseParams {
     depth?: number
     approvedTools?: string[]
     maxPerGroup?: number
+    maxPerParent?: number
 }
 
 export interface Output {
@@ -26,7 +28,7 @@ export interface Output {
 }
 
 export class CreateForksUseCase extends BaseUseCase<Params, Output> {
-    constructor (private readonly forkRepository = new ForkRepository()) {
+    constructor (private readonly forkRepository = new ForkRepository(), private readonly chatRepository = new ChatRepository()) {
         super()
     }
 
@@ -40,21 +42,33 @@ export class CreateForksUseCase extends BaseUseCase<Params, Output> {
         if (items.length > maxPerGroup) throw new Error(`A group can have up to ${maxPerGroup} forks`)
 
         const keys = new Set<string>()
+        let totalChars = 0
 
         for (const item of items) {
             const key = typeof item?.key === 'string' ? item.key.trim() : ''
 
             if (!key || key.length > MAX_FORK_KEY_CHARS) throw new Error(`Every element needs a key of up to ${MAX_FORK_KEY_CHARS} characters`)
             if (typeof item.message !== 'string' || !item.message.trim()) throw new Error(`The element "${key}" needs a message`)
+            if (item.message.length > MAX_FORK_MESSAGE_CHARS) throw new Error(`The message of the element "${key}" is longer than ${MAX_FORK_MESSAGE_CHARS} characters`)
             if (keys.has(key)) throw new Error(`The key "${key}" is repeated in the list`)
 
             keys.add(key)
+            totalChars += item.message.length
         }
 
+        if (totalChars > MAX_GROUP_MESSAGE_CHARS) throw new Error(`The messages of a group can have up to ${MAX_GROUP_MESSAGE_CHARS} characters in total: shorten the instruction or start fewer forks`)
+
         const scope = params.scope ?? Scope.canEdit(actor)
+
+        if (!await this.chatRepository.findById(parentChatId, params.scope ?? Scope.canEdit(actor), { _id: 1 } as any)) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
+
         const existing = new Set(await this.forkRepository.findKeys(parentChatId, [...keys], scope))
         const groupId = new ObjectId()
         const fresh = items.filter(item => !existing.has(item.key.trim()))
+        const maxPerParent = params.maxPerParent ?? DEFAULT_MAX_FORKS_PER_PARENT
+        const current = Object.values(await this.forkRepository.countByStatus(parentChatId, scope)).reduce((sum, count) => sum + count, 0)
+
+        if (current + fresh.length > maxPerParent) throw new Error(`A conversation can have up to ${maxPerParent} forks and this one has ${current}`)
 
         await this.forkRepository.createMany(fresh.map(item => Fork.fromJSON({
             parentChatId,

@@ -37,6 +37,7 @@ function matchesValue (actual: any, wanted: any): boolean {
                 case '$gte': return present && comparable(actual) >= comparable(expected)
                 case '$gt': return present && comparable(actual) > comparable(expected)
                 case '$elemMatch': return Array.isArray(actual) && actual.some(item => matches(item, expected as Doc))
+                case '$nin': return !(expected as any[]).some(item => (Array.isArray(actual) ? actual : [actual]).some(value => String(comparable(item)) === String(comparable(value))))
                 case '$in': return (expected as any[]).some(item => (Array.isArray(actual) ? actual : [actual]).some(value => String(comparable(item)) === String(comparable(value))))
                 default: throw new Error(`The fake mongo client does not support ${operator}`)
             }
@@ -178,6 +179,18 @@ class FakeCollection {
         }
 
         return { toArray: async () => rows }
+    }
+
+    async distinct (field: string, filter: Doc = {}) {
+        const seen = new Map<string, any>()
+
+        for (const doc of this.docs.filter(candidate => matches(candidate, filter))) {
+            const value = getPath(doc, field)
+
+            if (value !== undefined) seen.set(String(comparable(value)), value)
+        }
+
+        return [...seen.values()]
     }
 
     async countDocuments (filter: Doc) {

@@ -15,9 +15,14 @@ describe('the runner of forks', () => {
     let owner: ActorLike
     let parentChatId: string
 
+    const children = () => env.db.chats.all().filter(chat => chat.parentChatId)
     const forks = () => fakeMongo.collection('forks').docs
     const fork = (key: string) => forks().find(doc => doc.key === key)!
-    const launch = (keys: string[], parent = parentChatId) => createForks({ parentChatId: parent, items: keys.map(key => ({ key, message: `Register the invoice ${key}` })), actor: owner })
+    const launch = (keys: string[], parent = parentChatId) => {
+        if (!env.db.chats.findById(parent)) env.db.chats.insert({ _id: new ObjectId(parent), ownerId: owner.userId })
+
+        return createForks({ parentChatId: parent, items: keys.map(key => ({ key, message: `Register the invoice ${key}` })), actor: owner })
+    }
     const looping = (spend = 0) => makeLoop({ initialNode: 'a', nodes: { a: async (_ctx, harness) => { addRunSpend(spend); harness.setNextNode('a') } } })
     const failing = (code?: string) => makeLoop({ initialNode: 'a', nodes: { a: async () => { throw Object.assign(new Error('provider down'), code ? { code } : {}) } } })
 
@@ -40,7 +45,7 @@ describe('the runner of forks', () => {
 
             await runner.advance()
 
-            const [chat] = env.db.chats.all()
+            const [chat] = children()
 
             expect(fork('stripe-2026-11')).toMatchObject({ status: ForkStatus.COMPLETED, result: 'Registered with the id INV-1042 in Stripe', attempts: 0 })
             expect(fork('stripe-2026-11').lockedBy).toBeUndefined()
@@ -99,7 +104,7 @@ describe('the runner of forks', () => {
 
             expect(fork('notion-2026-11')).toMatchObject({ status: ForkStatus.COMPLETED, result: 'Registered' })
             expect(fork('notion-2026-11').reply).toBeUndefined()
-            expect(env.db.chats.all()).toHaveLength(1)
+            expect(children()).toHaveLength(1)
             expect(JSON.stringify(env.llm.lastMessage(1))).toContain('Yes, Notion Labs is the payee')
         })
     })
@@ -110,7 +115,7 @@ describe('the runner of forks', () => {
             await createForkRunner({ agent: { loop: failing() }, maxAttempts: 2 }).advance()
 
             expect(fork('a')).toMatchObject({ status: ForkStatus.FAILED, attempts: 2, error: { code: 'AGENT_RUN_FAILED' } })
-            expect(env.db.chats.all()).toHaveLength(1)
+            expect(children()).toHaveLength(1)
         })
 
         it('does not try again when it has one attempt only', async () => {
@@ -272,7 +277,7 @@ describe('the runner of forks', () => {
             expect(await runner.advance()).toEqual({ claimed: 2 })
             expect(launched).toEqual(['a', 'b'])
             expect(forks().map(doc => doc.status)).toEqual([ForkStatus.RUNNING, ForkStatus.RUNNING])
-            expect(env.db.chats.all()).toHaveLength(0)
+            expect(children()).toHaveLength(0)
         })
 
         it('runs a fork that another worker claimed', async () => {
@@ -414,6 +419,59 @@ describe('the runner of forks', () => {
                 expect(await createForkRunner({ notify: () => { throw new Error('push down') } }).wake()).toEqual({ woken: [parent], busy: [] })
                 expect(fork('a').reportedAt).toBeInstanceOf(Date)
             })
+        })
+    })
+
+    describe('fairness', () => {
+        it('starts the forks of other parents when the first one has a window full and a long queue', async () => {
+            const busy = new ObjectId().toString()
+            const other = new ObjectId().toString()
+
+            await launch(Array.from({ length: 60 }, (_, index) => `busy-${index}`), busy)
+            await launch(['other-0'], other)
+
+            const runner = createForkRunner({ maxConcurrent: 1, launch: () => undefined })
+            const claims = await runner.claim()
+
+            expect(claims.map(claim => String(claim.fork.parentChatId)).sort()).toEqual([busy, other].sort())
+        })
+
+        it('wakes a parent with a question even when many other parents wait for their forks to finish', async () => {
+            const waiting = Array.from({ length: 150 }, () => new ObjectId().toString())
+
+            for (const parent of waiting) {
+                await launch([`done-${parent}`, `running-${parent}`], parent)
+                fork(`done-${parent}`).status = ForkStatus.COMPLETED
+            }
+
+            const asking = new ObjectId().toString()
+
+            await launch(['q'], asking)
+            fork('q').status = ForkStatus.AWAITING_PARENT
+            fork('q').question = 'Which account?'
+            env.llm.script(say('Answering'))
+
+            const result = await createForkRunner({ notify: false }).wake()
+
+            expect(result.woken).toEqual([asking])
+        })
+
+        it('does not wake a parent again and again when its run fails', async () => {
+            env.llm.script(say('hello'))
+            await env.send(env.agent(), 'hi')
+            const parent = String(env.db.chats.all()[0]._id)
+            await launch(['a'], parent)
+            fork('a').status = ForkStatus.COMPLETED
+            env.llm.script({ throws: new Error('provider down') })
+
+            const runner = createForkRunner({ notify: false })
+
+            await runner.wake()
+            const calls = env.llm.calls.length
+            await runner.wake()
+
+            expect(fork('a').reportedAt).toBeInstanceOf(Date)
+            expect(env.llm.calls.length).toBe(calls)
         })
     })
 
