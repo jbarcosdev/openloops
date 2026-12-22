@@ -14,13 +14,32 @@ await agent.run({
 })
 ```
 
-Each attachment has a `name` and either `data` (the bytes, with an optional `mimeType`) or `text` (when your app already extracted it). A message carries at most 10.
+Each attachment has a `name` and either `data` (the bytes, with an optional `mimeType`) or `text` (when your app already extracted it). A message carries at most 10 by default (see [limits](#limits)). With a [file storage](files.md) an attachment can also be `{ fileId }`, a file that was uploaded before.
 
 Runnable examples: [documents](../examples/run-agent/run-agent-with-attachments.ts) and [images](../examples/run-agent/run-agent-with-images.ts).
 
+## Limits
+
+They apply to every message, with or without a [file storage](files.md). Change them with the `attachments` option of the `Agent`:
+
+```ts
+new Agent({ loop, attachments: { maxAttachments: 20, maxImageBytes: 3_000_000 } })
+```
+
+| Field | Default | What it limits and why that value |
+| --- | --- | --- |
+| `maxAttachments` | 10 | Attachments in one message, more raises an error before the run starts. A run has 40 tool calls and opening an attachment can take one, so ten leave most of them for the work itself. |
+| `maxDocumentBytes` | 20,000,000 | Size of a document. It is the default of the extractor, `agent-attachments`. |
+| `maxImageBytes` | 3,750,000 | Size of an image. The Anthropic API accepts up to 5 MB counted in base64, which weighs 4/3 of the file (5,000,000 x 3/4), so a larger image would fail at the provider. Other providers accept more: raise it only if all your models do. |
+| `maxTextChars` | 2,000,000 | Characters kept of a file or of the reading of an image, the rest is cut and the reference says `truncated`. It is the default of the extractor, about 500,000 tokens at 4 characters each, and it only stops a runaway file. |
+
+The numbers are whole numbers greater than 0. With a [`files` storage](files.md#reference), `maxImageBytes` cannot be greater than `files.maxFileBytes`.
+
+Two numbers are not options. The model receives up to 20,000 characters of content per message, about 5,000 tokens, and the rest of each file goes as a preview of 1,000 characters (about 250 tokens) that the model opens with `read_context`.
+
 ## What is read
 
-Text, Markdown, CSV, JSON, HTML, docx, pptx, xlsx, PDF with a text layer and [images](#images). Scanned PDFs, old Office formats (doc, xls, ppt) and password protected files are not supported. The limits of the library apply to each file (20 MB, 500 pages, 2,000,000 characters).
+Text, Markdown, CSV, JSON, HTML, docx, pptx, xlsx, PDF with a text layer and [images](#images). Scanned PDFs, old Office formats (doc, xls, ppt) and password protected files are not supported. The extractor of the library has its own limits for each file: 20 MB and 2,000,000 characters, which you can change with the [`attachments` option](#limits), and 500 pages.
 
 PDF files are read in a worker thread with limits of memory and time. The other formats are read on the thread of the run, and a small file can need a lot of memory, so read [Memory and time](https://github.com/jbarcosdev/agent-attachments/blob/main/docs/integration-guide.md#memory-and-time) before taking files from people you do not trust. If you bundle your app, keep `agent-attachments` external.
 
@@ -30,7 +49,7 @@ Hidden text that can be detected is left out, and the reference of the file and 
 
 ## Images
 
-PNG, JPEG, GIF and WebP files of up to 5 MB, recognized by their bytes and not by their name. Send them like any other file:
+PNG, JPEG, GIF and WebP files of up to 3.75 MB (see [limits](#limits)), recognized by their bytes and not by their name. Send them like any other file:
 
 ```ts
 await agent.run({
@@ -70,8 +89,8 @@ A transcription can have mistakes, more so with tilted, blurred or handwritten p
 
 ## What is stored
 
-- The original file is not stored. Keep it in your own storage if you need it.
-- The extracted content is a workspace item of kind `file` with chat scope. A repeated name gets a number, as in `budget (2).xlsx`.
+- The original file is not stored, unless the agent has the [`files` option](files.md). With one, the original is kept for the days you choose, the message links to it with a `fileId`, and a document is read from it again when it is needed instead of saving its text.
+- The extracted content is a workspace item of kind `file` with chat scope. A repeated name gets a number, as in `budget (2).xlsx`. With a [file storage](files.md) the item holds no text, only a link to the file.
 - The user message keeps `attachments: [{ name, format, chars, bytes, truncated, warnings, error }]`, so your app can show them. `format` of an image is `ImageFormat.IMAGE` and `chars` is the length of its text. `bytes` is the size of the file the user sent. `content` of the message is only what the user wrote.
 
 ## What the model sees

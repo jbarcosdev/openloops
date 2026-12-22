@@ -37,6 +37,8 @@ const agent = new Agent({
 | `stopOnUsageLimit` | no | `false` | When `true` and the run has a [`usageLimit`](#usage-limit), the spend is checked again before each loop iteration and the run stops when the limit is reached. When `false`, the limit is checked only before the run starts. |
 | `fallbackModel` | no | none | `{ provider, model }` used when neither the run, the chat nor the user chose a model. See [configuration](configuration.md#which-model-a-chat-uses). |
 | `imageModel` | no | the model of the run | `{ provider, model }` that reads the [images](attachments.md#images) a user attaches. |
+| `files` | no | none | Where the originals of the attached files are kept, for how long, the address of your viewer and the limits of the uploads. See [files](files.md#reference). Without it they are not stored. |
+| `attachments` | no | see [attachments](attachments.md#limits) | Limits of what a message can carry: number of attachments, size of a document and of an image, and characters of text. |
 | `strictMode` | no | `false` | When `true`, the user is always asked before the agent uses an MCP server whose tools changed after being approved. See [MCP servers](mcp-servers.md#how-the-agent-uses-the-servers). |
 
 An `Agent` instance holds the state of the run it is executing, so run one conversation at a time per instance and create another instance for concurrent runs.
@@ -72,7 +74,7 @@ Omit `chatId` to start a brand-new chat. Pass an existing `chatId` to continue a
 | `notifyOnCompletion` | Exposed as `agent.notifyOnCompletion` so a post execution hook can notify the user. |
 | `isPrivateSession` | Stored in the chat settings for your application to use. |
 
-`input.attachments` is optional. It carries up to 10 files or images of the message, each with a `name` and its `data` or `text`. See [attachments](attachments.md).
+`input.attachments` is optional. It carries up to `attachments.maxAttachments` (10 by default) files or images of the message, each with a `name` and its `data` or `text`, or the `fileId` of a [stored file](files.md). See [attachments](attachments.md).
 
 `requestContext` is optional. It carries device, location and locale, which skills use to answer in the right time zone and language.
 
