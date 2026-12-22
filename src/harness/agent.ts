@@ -57,6 +57,7 @@ import { checkSpendingQuotas } from '@services/quotas/module'
 import { QUOTA_CHECK_FAILED, SPENDING_QUOTA_REACHED, SpendingQuotaError } from '@services/quotas/spending-quota-error'
 import { SpendingQuotaStatus } from '@services/quotas/spending-quota-status'
 import { runWithSpendOrganization } from '@services/llmcalls/utils/spend-attribution'
+import { runWithRunSpend, runSpend } from '@services/llmcalls/utils/run-spend'
 import { isSelectableThinkingEffort, SELECTABLE_THINKING_EFFORTS, SelectableThinkingEffort, LLMImage } from '@clients/llm/llm-types'
 import { ModelRef, modelLimits, resolveModel, supportsImages, toModelRef } from '@clients/llm/model-resolution'
 
@@ -115,7 +116,19 @@ export const AGENT_ERROR_CODES = {
     USAGE_LIMIT_REACHED,
     SPENDING_QUOTA_REACHED,
     QUOTA_CHECK_FAILED,
+    RUN_COST_LIMIT_REACHED: 'AGENT_RUN_COST_LIMIT_REACHED',
+    RUN_DEADLINE_REACHED: 'AGENT_RUN_DEADLINE_REACHED',
 } as const
+
+export enum RunLimitReason {
+    COST = 'cost',
+    DEADLINE = 'deadline',
+}
+
+export interface RunLimit {
+    maxCostUsd?: number
+    deadline?: Date
+}
 
 export type { CompactionOptions, ContextSearchOptions, MemoryOptions }
 
@@ -150,6 +163,7 @@ export interface AgentRunResult {
     errorCode?: string
     usageLimit?: { used: number, limit: number, period: UsageLimit['period'] }
     spendingQuota?: SpendingQuotaStatus
+    runLimit?: { reason: RunLimitReason, spentUsd: number }
 }
 
 interface ChatInput {
@@ -204,6 +218,8 @@ export class Agent {
     private readonly stopOnUsageLimit?: boolean
     private usageLimit?: UsageLimit
     private spendingQuotas?: McpRunOptions['spendingQuotas']
+    private runLimit?: RunLimit
+    private runLimitReached?: AgentRunResult['runLimit']
     private readonly fallbackModel?: ModelRef
     private readonly imageModel?: ModelRef
     private readonly filesConfig?: ResolvedFilesConfig
@@ -357,13 +373,13 @@ export class Agent {
         return this.currentChat.lastAnswer
     }
 
-    async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; usageLimit?: UsageLimit } & McpRunOptions): Promise<AgentRunResult> {
-        return runWithSpendOrganization(() => this.currentChat?.organizationId?.toString(), () => this.execute(props))
+    async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; usageLimit?: UsageLimit; runLimit?: RunLimit } & McpRunOptions): Promise<AgentRunResult> {
+        return runWithRunSpend(() => runWithSpendOrganization(() => this.currentChat?.organizationId?.toString(), () => this.execute(props)))
     }
 
     private async execute (props: Parameters<Agent['run']>[0]): Promise<AgentRunResult> {
         try {
-            const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit, spendingQuotas } = props || {}
+            const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit, spendingQuotas, runLimit } = props || {}
             const { chatId, message } = input || {}
 
             this.logger.debug({ chatId, message, attachments: input?.attachments?.map(attachment => attachment?.name) }, '[AGENT] Agent started')
@@ -373,6 +389,8 @@ export class Agent {
             if (!actor) throw new Error('[AGENT] actor is required')
 
             this.stopLoop = false
+            this.runLimit = validateRunLimit(runLimit)
+            this.runLimitReached = undefined
             this.stopRequested = false
             this.pendingNextNode = undefined
             this.replyCount = 0
@@ -447,7 +465,7 @@ export class Agent {
                 await this.finishBlocked()
             }
 
-            return { data: this.currentChat }
+            return { data: this.currentChat, ...(this.runLimitReached ? { runLimit: this.runLimitReached } : {}) }
         } catch (error: any) {
             const message = error?.message ?? String(error)
 
@@ -932,8 +950,34 @@ export class Agent {
         return { data, error: error.userMessage, errorCode: error.code, spendingQuota: error.status }
     }
 
+    private stopForRunLimit (): boolean {
+        const spentUsd = runSpend()
+        const reason = this.runLimit?.deadline && Date.now() >= this.runLimit.deadline.getTime()
+            ? RunLimitReason.DEADLINE
+            : this.runLimit?.maxCostUsd !== undefined && spentUsd >= this.runLimit.maxCostUsd ? RunLimitReason.COST : undefined
+
+        if (!reason) return false
+
+        const deadline = reason === RunLimitReason.DEADLINE
+
+        this.logger.warn({ reason, spentUsd }, '[AGENT] Run limit reached')
+        this.currentChat.state?.setStatus(AgentStatus.FAILED)
+        this.currentChat.state?.setLastError({
+            code: deadline ? AGENT_ERROR_CODES.RUN_DEADLINE_REACHED : AGENT_ERROR_CODES.RUN_COST_LIMIT_REACHED,
+            message: deadline ? 'The run reached its deadline' : `The run reached its cost limit of ${this.runLimit!.maxCostUsd} USD`,
+            isRetryable: false,
+            timestamp: new Date(),
+        })
+        this.currentChat.addTrace({ node: 'agent', kind: 'agent', reasoning: deadline ? 'Run deadline reached' : 'Run cost limit reached' })
+        this.currentChat.failTask()
+        this.runLimitReached = { reason, spentUsd }
+        this.stopLoop = true
+
+        return true
+    }
+
     private async checkSpending (chatId?: string): Promise<void> {
-        const stored = chatId ? (await getChatById({ id: chatId, actor: this.actor }))?.organizationId : undefined
+        const stored = chatId && !this.organizationLookup ? (await getChatById({ id: chatId, actor: this.actor }))?.organizationId : undefined
 
         if (stored && !this.organizationId) this.organizationId = String(stored)
 
@@ -1538,6 +1582,8 @@ export class Agent {
                 break
             }
 
+            if (iterations > 0 && this.stopForRunLimit()) break
+
             if (iterations > 0 && this.stopOnUsageLimit === true && this.usageLimit) await checkUsageLimit(this.usageLimit, this.actor!)
             if (iterations > 0 && this.stopOnUsageLimit !== false && this.spendingQuotas) await this.checkSpending(this.currentChat._id?.toString())
 
@@ -1803,4 +1849,12 @@ export class Agent {
             },
         }
     }
+}
+
+function validateRunLimit (limit?: RunLimit): RunLimit | undefined {
+    if (!limit) return undefined
+    if (limit.maxCostUsd !== undefined && !(Number.isFinite(limit.maxCostUsd) && limit.maxCostUsd > 0)) throw new Error('[AGENT] runLimit.maxCostUsd must be a number greater than 0')
+    if (limit.deadline !== undefined && !(limit.deadline instanceof Date && Number.isFinite(limit.deadline.getTime()))) throw new Error('[AGENT] runLimit.deadline must be a valid Date')
+
+    return limit
 }
