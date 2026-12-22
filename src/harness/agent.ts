@@ -171,6 +171,7 @@ export interface AgentRunResult {
     usageLimit?: { used: number, limit: number, period: UsageLimit['period'] }
     spendingQuota?: SpendingQuotaStatus
     runLimit?: { reason: RunLimitReason, spentUsd: number }
+    spentUsd?: number
 }
 
 interface ChatInput {
@@ -389,7 +390,7 @@ export class Agent {
 
     async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; usageLimit?: UsageLimit; runLimit?: RunLimit } & McpRunOptions): Promise<AgentRunResult> {
         try {
-            const result = await runWithRunSpend(() => runWithSpendOrganization(() => this.currentChat?.organizationId?.toString(), () => this.execute(props)))
+            const result = await runWithRunSpend(async () => ({ ...await runWithSpendOrganization(() => this.currentChat?.organizationId?.toString(), () => this.execute(props)), spentUsd: runSpend() }))
 
             return this.lockLost ? { error: CHAT_LOCK_LOST_MESSAGE, errorCode: AGENT_ERROR_CODES.CHAT_LOCK_LOST } : result
         } finally {
