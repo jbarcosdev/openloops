@@ -1584,7 +1584,7 @@ export class Agent {
 
             if (iterations > 0 && this.stopForRunLimit()) break
 
-            if (iterations > 0 && this.stopOnUsageLimit === true && this.usageLimit) await checkUsageLimit(this.usageLimit, this.actor!)
+            if (iterations > 0 && this.stopOnUsageLimit !== false && this.usageLimit) await checkUsageLimit(this.usageLimit, this.actor!)
             if (iterations > 0 && this.stopOnUsageLimit !== false && this.spendingQuotas) await this.checkSpending(this.currentChat._id?.toString())
 
             iterations++

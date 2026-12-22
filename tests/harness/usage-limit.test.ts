@@ -123,10 +123,10 @@ describe('Usage limit', () => {
         expect((await agent.run({ input: { message: 'x' }, actor: env.user, usageLimit: { maxCostUsd: 1, period: 'year' as any } })).error).toContain('period')
     })
 
-    it('lets the run finish when it passes the limit and stopOnUsageLimit is off', async () => {
+    it('lets the run finish when it passes the limit and stopOnUsageLimit is false', async () => {
         getStats.mockResolvedValueOnce(stats(0)).mockResolvedValue(stats(5))
         let turns = 0
-        const agent = new Agent({ loop: makeLoop({ initialNode: 'a', nodes: { a: async (ctx, harness) => { turns++; if (turns < 3) harness.setNextNode('a'); else ctx.chat.state.setStatus(AgentStatus.IDLE) } } }) })
+        const agent = new Agent({ stopOnUsageLimit: false, loop: makeLoop({ initialNode: 'a', nodes: { a: async (ctx, harness) => { turns++; if (turns < 3) harness.setNextNode('a'); else ctx.chat.state.setStatus(AgentStatus.IDLE) } } }) })
         const result = await agent.run({ input: { message: 'x' }, actor: env.user, usageLimit: limit })
 
         expect(turns).toBe(3)
@@ -134,10 +134,10 @@ describe('Usage limit', () => {
         expect(getStats).toHaveBeenCalledTimes(1)
     })
 
-    it('stops between iterations when stopOnUsageLimit is on and the spend passes the limit', async () => {
+    it('stops between iterations by default when the spend passes the limit', async () => {
         getStats.mockResolvedValueOnce(stats(0)).mockResolvedValue(stats(1.5))
         let turns = 0
-        const agent = new Agent({ stopOnUsageLimit: true, loop: makeLoop({ initialNode: 'a', nodes: { a: async (_ctx, harness) => { turns++; harness.setNextNode('a') } } }) })
+        const agent = new Agent({ loop: makeLoop({ initialNode: 'a', nodes: { a: async (_ctx, harness) => { turns++; harness.setNextNode('a') } } }) })
         const result = await agent.run({ input: { message: 'x' }, actor: env.user, usageLimit: limit })
 
         expect(turns).toBe(1)
