@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.41.0
+
+### Changed
+
+- `stopOnUsageLimit` is `true` by default also for a `usageLimit`, as it already was for `spendingQuotas`: a run with a `usageLimit` checks the spend before each iteration of the loop, at the cost of one query per iteration, and stops when the limit is reached in the middle of it. Pass `stopOnUsageLimit: false` to check it only before the run, as before.
+
 ## 0.40.0
 
 ### Added
