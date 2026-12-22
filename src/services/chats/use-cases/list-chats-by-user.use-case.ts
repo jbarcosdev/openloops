@@ -7,6 +7,7 @@ import { ChatProps, ExecutionMode } from '../entities'
 export interface Params extends BaseUseCaseParams {
 	filters?: Partial<ChatProps>
 	executionMode?: ExecutionMode
+	includeForks?: boolean
 	search?: string
 	select?: QueryParams<ChatProps>['select']
 	options?: QueryOptions
@@ -23,7 +24,7 @@ export class ListChatsByUserUseCase extends BaseUseCase<Params, Output> {
 	}
 
 	async execute (params: Params): Promise<Output> {
-		const { options, executionMode, search, select, actor } = params
+		const { options, executionMode, includeForks, search, select, actor } = params
 		const { page = 1, limit: pageSize = 10 } = options || {}
 
 		const term = escapeRegex(search?.trim())
@@ -32,6 +33,7 @@ export class ListChatsByUserUseCase extends BaseUseCase<Params, Output> {
 			scope: params.scope ?? Scope.canView(actor),
 			where: { 
 				ownerId: new ObjectId(actor?.userId),
+				...(includeForks ? {} : { parentChatId: null as any }),
 				...(executionMode === 'autonomous' ? { 'settings.executionMode': 'autonomous' } : {}),
 				...(executionMode === 'interactive' ? { 'settings.executionMode': { $ne: 'autonomous' } } : {}),
 				...(term ? { $or: [{ title: { $regex: term, $options: 'i' } }, { 'messages.content': { $regex: term, $options: 'i' } }] } : {}),

@@ -230,7 +230,7 @@ describe('autonomous mode', () => {
         }
 
         it('does not filter by mode when none is given', async () => {
-            expect(Object.keys(await list())).toEqual(['ownerId'])
+            expect(Object.keys(await list())).toEqual(['ownerId', 'parentChatId'])
         })
 
         it('keeps only the autonomous chats', async () => {

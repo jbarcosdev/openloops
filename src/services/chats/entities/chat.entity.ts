@@ -1,4 +1,5 @@
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
+import { ObjectId } from 'nanosaas/db'
 import { AgentStateProps, AgentState } from '@harness/agent-state'
 import { AgentTask, TaskStatus } from '@services/tasks/entities/agent-task.entity'
 import { ChatMessage, ChatMessageProps } from './chat-message.entity'
@@ -12,6 +13,7 @@ export interface ChatSummary {
 }
 
 export interface ChatProps extends BaseEntityProps {
+	parentChatId?: ObjectId | string
 	title?: string
 	state?: AgentStateProps
 	settings?: ChatSettingsProps
@@ -30,7 +32,7 @@ export interface AgentTrace {
 }
 
 export class Chat extends BaseEntity {
-	static withDefaults (loopName?: string, organizationId?: string): Chat {
+	static withDefaults (loopName?: string, organizationId?: string, parentChatId?: string): Chat {
 		const agentState = new AgentState()
 		agentState.cleanContext()
 
@@ -38,6 +40,7 @@ export class Chat extends BaseEntity {
 			state: agentState.toJSON(),
 			settings: { loopName },
 			...(organizationId ? { organizationId } : {}),
+			...(parentChatId ? { parentChatId } : {}),
 		})
 	}
 
@@ -50,6 +53,7 @@ export class Chat extends BaseEntity {
 		)
 	}
 
+	public parentChatId?: ObjectId
 	public title?: string
 	public summary?: ChatSummary
 	public tasks: AgentTask[] = []
@@ -63,6 +67,7 @@ export class Chat extends BaseEntity {
 		public messages?: ChatMessage[],
 	) {
 		super(props)
+		this.parentChatId = BaseEntity.toObjectId(props.parentChatId)
 		this.title = BaseEntity.toText(props.title)
 		this.summary = props.summary
 	}
@@ -79,6 +84,7 @@ export class Chat extends BaseEntity {
 	public toJSON (): ChatProps {
 		return {
 			...super.toJSON(),
+			parentChatId: this.parentChatId,
 			title: this.title,
 			state: this.state?.toJSON(),
 			settings: this.settings?.toJSON(),

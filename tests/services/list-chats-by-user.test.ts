@@ -12,6 +12,15 @@ describe('listChatsByUser', () => {
 
     const lastCall = () => (findManyPaginated.mock.calls[0] as any[])[0]
 
+    it('leaves out the chats of forks unless they are asked for', async () => {
+        await useCase.execute({ actor: user })
+        expect(lastCall().where.parentChatId).toBeNull()
+
+        findManyPaginated.mockClear()
+        await useCase.execute({ includeForks: true, actor: user })
+        expect(lastCall().where).not.toHaveProperty('parentChatId')
+    })
+
     it('sends no projection when select is not given, so the chats come complete', async () => {
         await useCase.execute({ actor: user })
 
