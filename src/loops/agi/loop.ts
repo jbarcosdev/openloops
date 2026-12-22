@@ -1,22 +1,38 @@
 import { AgentLoop, AgentStatus, Harness, RunContext } from '@harness/index'
 import { findInvoker } from '@services/tasks/entities/agent-task.entity'
 import { fastResponder } from '../shared/skills'
-import { ungroundedIdentifiers, UNGROUNDED_PHRASE } from '@harness/utils/grounding'
+import { opaqueIdentifiers, ungroundedIdentifiers, UNGROUNDED_PHRASE } from '@harness/utils/grounding'
+import { idleTurns } from '@harness/progress'
 import { reasoningEngine } from './skills/reasoning-engine'
 import { cleanActivity } from '@harness/utils/activity'
 import { attachmentRefs, withAttachmentNames } from '@harness/attachments'
 import { OPENLOOPS_VERSION } from '@common/constants/version'
 
-const MAX_TURNS = 20
-const MAX_TOOL_CALLS = 40
-const WARN_SAME_TOOL = 3
-const MAX_SAME_TOOL = 6
-const MAX_ANSWER_REJECTIONS = 1
-const WARN_WORKSPACE_TURNS = 3
-const MAX_WORKSPACE_TURNS = 7
+// Longest run of turns without anything new seen in 259 tasks that ended well (sofiapp, 22 Dec 2026) and before three models gave up on a dead end
+const WARN_AFTER_IDLE_TURNS = 3
+// Twice the warning, so a model that still explores is not cut and a loop costs at most six turns (provisional, see docs/loops.md)
+const STOP_AFTER_IDLE_TURNS = 6
 const BLOCK_DUPLICATES = false
 
+export interface AgiLoopOptions {
+    warnAfterIdleTurns?: number
+    stopAfterIdleTurns?: number
+}
+
 export class AgiLoop extends AgentLoop {
+    private readonly warnAfterIdleTurns: number
+    private readonly stopAfterIdleTurns: number
+
+    constructor (options: AgiLoopOptions = {}) {
+        super()
+
+        this.warnAfterIdleTurns = options.warnAfterIdleTurns ?? WARN_AFTER_IDLE_TURNS
+        this.stopAfterIdleTurns = options.stopAfterIdleTurns ?? STOP_AFTER_IDLE_TURNS
+
+        if (!Number.isInteger(this.warnAfterIdleTurns) || this.warnAfterIdleTurns < 1) throw new Error('[AGI LOOP] warnAfterIdleTurns must be a whole number greater than 0')
+        if (!Number.isInteger(this.stopAfterIdleTurns) || this.stopAfterIdleTurns <= this.warnAfterIdleTurns) throw new Error('[AGI LOOP] stopAfterIdleTurns must be a whole number greater than warnAfterIdleTurns')
+    }
+
     get initialNode () {
         return this.nodes.fast_responder
     }
@@ -34,7 +50,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.20.0'
+        return '1.21.0'
     }
 
     get imageNodes () {
@@ -113,22 +129,17 @@ export class AgiLoop extends AgentLoop {
         const task = ctx.task ?? ctx.chat.createTask(ctx.currentMessage)
         task.answerQuestion(withAttachmentNames(ctx.currentMessage, ctx.attachments))
 
-        const streak = task.sameToolStreak
-        const exhausted = task.turnCount >= MAX_TURNS || task.toolCallCount >= MAX_TOOL_CALLS
-        const workspaceTurns = task.workspaceStreak
-        const stuck = streak.count >= MAX_SAME_TOOL
-        const lost = workspaceTurns >= MAX_WORKSPACE_TURNS
-        const warning = streak.count >= WARN_SAME_TOOL
-            ? `You ran ${streak.name} ${streak.count} turns in a row. Do not repeat it with small rewordings: follow what its results suggest, change approach, or tell the user what is missing.`
-            : workspaceTurns >= WARN_WORKSPACE_TURNS && !lost
-                ? `You spent ${workspaceTurns} turns in a row only reading and saving notes. Stop handling data by hand: locate what you need with read_context using 'find', then act with a tool, or tell the user what is missing.`
-                : undefined
-        const stopReason = exhausted ? 'The task reached its limit of turns or tool calls' : stuck ? `The same tool (${streak.name}) was called ${streak.count} turns in a row without getting anywhere` : lost ? `${workspaceTurns} turns in a row went into reading and saving notes without running any tool` : undefined
+        const idle = idleTurns(task)
+        const stalled = idle.turns >= this.stopAfterIdleTurns
+        const cause = idle.failed === idle.turns ? 'every call failed' : idle.failed ? 'the calls failed or repeated calls that had already given the same result' : 'every call repeated one that had already given the same result'
+        const warning = idle.turns >= this.warnAfterIdleTurns && !stalled
+            ? `You made no progress in your last ${idle.turns} turns: ${cause}. Do not repeat what already gave the same result: use what it returned, change the approach, or tell the user what is missing.`
+            : undefined
+        const stopReason = stalled ? `The last ${idle.turns} turns brought nothing new: ${cause}` : undefined
         const lastCompletedTask = ctx.chat.lastCompletedTask()
         const catalog = await harness.toolCatalog()
 
         const notice = {
-            budget: { turns_left: MAX_TURNS - task.turnCount, tool_calls_left: MAX_TOOL_CALLS - task.toolCallCount },
             ...(warning ? { warning } : {}),
             ...(task.known ? { known: task.known } : {}),
             ...(task.schemas ? { schemas: task.schemas } : {}),
@@ -225,7 +236,8 @@ export class AgiLoop extends AgentLoop {
         const answer = task.pendingAnswer
 
         if (answer !== undefined) {
-            const invented = task.rejectedAnswers < MAX_ANSWER_REJECTIONS ? await ungroundedIdentifiers(task, harness.workspace, [answer]) : []
+            const warned = new Set(opaqueIdentifiers(task.rejectedAnswerTexts).map(id => id.toLowerCase()))
+            const invented = (await ungroundedIdentifiers(task, harness.workspace, [answer])).filter(id => !warned.has(id.toLowerCase()))
 
             if (invented.length) {
                 task.rejectAnswer(`Your answer cites the identifier${invented.length > 1 ? 's' : ''} ${invented.map(id => `"${id}"`).join(', ')}, which ${invented.length > 1 ? 'were' : 'was'} ${UNGROUNDED_PHRASE}. Do not state values you did not get from a result or from the user: remove ${invented.length > 1 ? 'them' : 'it'}, or obtain ${invented.length > 1 ? 'them' : 'it'} with a tool, and answer again.`)

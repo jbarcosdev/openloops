@@ -91,7 +91,8 @@ export interface CollectedRefs {
 export const ASK_USER = 'ask_user'
 export const SEARCH_TOOLS = 'search_tools'
 export const RESPOND = 'respond'
-export const NATIVE_TOOL_NAMES = [SEARCH_TOOLS, 'read_context', 'search_in_context', 'save_context', ASK_USER, RESPOND]
+export const SAVE_CONTEXT = 'save_context'
+export const NATIVE_TOOL_NAMES = [SEARCH_TOOLS, 'read_context', 'search_in_context', SAVE_CONTEXT, ASK_USER, RESPOND]
 export const AUTOMATIC_ANSWER = 'automatic'
 const AUTOMATIC_ANSWER_NOTE = 'The user is not available. This answer was written by an automatic evaluator from the context of the task, not by the user. Use your judgment and do not take it as certain.'
 
@@ -465,14 +466,6 @@ export class AgentTask extends BaseEntity {
 		return this.turns.reduce((max, t) => Math.max(max, t.turn), 0) + 1
 	}
 
-	get turnCount (): number {
-		return this.turns.length
-	}
-
-	get toolCallCount (): number {
-		return this.actions.filter(a => a.turn !== undefined && a.isTerminal && a.name !== ASK_USER && a.name !== RESPOND).length
-	}
-
 	get lastPromptTokens (): number | undefined {
 		return this.turns.filter(record => record.promptTokens).at(-1)?.promptTokens
 	}
@@ -504,8 +497,8 @@ export class AgentTask extends BaseEntity {
 		return respond ? String(respond.args?.answer ?? '') : undefined
 	}
 
-	get rejectedAnswers (): number {
-		return this.actions.filter(a => a.name === RESPOND && a.status === 'failed').length
+	get rejectedAnswerTexts (): string[] {
+		return this.actions.filter(a => a.name === RESPOND && a.status === 'failed').map(a => String(a.args?.answer ?? ''))
 	}
 
 	rejectAnswer (message: string): void {
@@ -676,48 +669,6 @@ export class AgentTask extends BaseEntity {
 		}
 
 		return messages
-	}
-
-	get workspaceStreak (): number {
-		const turns = new Map<number, string[]>()
-
-		for (const action of this.actions) {
-			if (action.turn === undefined || !action.name) continue
-			turns.set(action.turn, [...(turns.get(action.turn) ?? []), action.name])
-		}
-
-		let count = 0
-
-		for (const turn of Array.from(turns.keys()).sort((a, b) => b - a)) {
-			if (!turns.get(turn)!.every(name => name === 'read_context' || name === 'search_in_context' || name === 'save_context')) break
-			count++
-		}
-
-		return count
-	}
-
-	get sameToolStreak (): { name?: string; count: number } {
-		const turns = new Map<number, Set<string>>()
-
-		for (const action of this.actions) {
-			if (action.turn === undefined || !action.name) continue
-			turns.set(action.turn, (turns.get(action.turn) ?? new Set()).add(action.name))
-		}
-
-		let name: string | undefined
-		let count = 0
-
-		for (const turn of Array.from(turns.keys()).sort((a, b) => b - a)) {
-			const names = turns.get(turn)!
-			const only = names.size === 1 ? Array.from(names)[0] : undefined
-
-			if (!only || (name && only !== name)) break
-
-			name = only
-			count++
-		}
-
-		return { name, count }
 	}
 
 	get discoveredToolNames (): string[] {

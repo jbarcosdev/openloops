@@ -1,5 +1,7 @@
 import { ObjectId } from 'nanosaas/db'
+import { Agent } from '@harness/agent'
 import { AgentStatus } from '@harness/agent-state'
+import { AgiLoop } from '@loops/agi/loop'
 import { LLMError } from '@clients/llm/llm-error'
 import { NATIVE_TOOL_NAMES } from '@services/tasks/entities/agent-task.entity'
 import { useHarness, warehouseTools, makeTool, structured, bigListing, act, say, type ScriptedTurn } from '../support'
@@ -43,7 +45,7 @@ describe('AgiLoop', () => {
             const [task] = env.tasks()
 
             expect(task.turns).toHaveLength(3)
-            expect(task.turns.every(turn => turn.mode === 'plain_chat' && turn.loopVersion === '1.20.0' && turn.skill === 'reasoning_engine' && turn.skillVersion === '2.13.0' && turn.costInUsd === 0)).toBe(true)
+            expect(task.turns.every(turn => turn.mode === 'plain_chat' && turn.loopVersion === '1.21.0' && turn.skill === 'reasoning_engine' && turn.skillVersion === '2.14.0' && turn.costInUsd === 0)).toBe(true)
         })
 
         it('uses the reasoning engine as the only skill that talks to the model', () => {
@@ -94,8 +96,8 @@ describe('AgiLoop', () => {
             }
         })
 
-        it('adds the budget notice to the observations', () => {
-            expect(llm.harness(1).budget.turns_left).toBe(19)
+        it('sends no budget in the notice, only what the task knows', () => {
+            expect(llm.harness(1).budget).toBeUndefined()
         })
 
         it('offloads the large output and shows a stub with its reference', () => {
@@ -302,43 +304,83 @@ describe('AgiLoop', () => {
         })
     })
 
-    describe('limits', () => {
+    describe('stopping a task that makes no progress', () => {
         const forcedAnswer = (text: string): ScriptedTurn => say(text)
+        const idle = (index: number) => llm.harness(index).warning
 
-        it('forces a final answer when the turn budget is exhausted and ignores the other actions', async () => {
-            llm.repeat(30, (params, i) => lastHarness(params).stop_reason
-                ? say('giving up politely', { actions: [act('t_get', { id: 'z' }), act('respond', { answer: 'giving up politely' })] })
-                : { actions: [i % 2 ? act('search_tools', { keywords: [{ keyword: `x${i}`, weight: 1 }] }) : act('t_get', { id: `x${i}` })] })
-            const result = await env.send(env.agent(w.tools), 'loop forever')
+        it('never stops a long task that keeps getting something new', async () => {
+            llm.script(...Array.from({ length: 30 }, (_, i): ScriptedTurn => ({ actions: [act('t_get', { id: `item${i}` })] })), say('all thirty done'))
+            const result = await env.send(env.agent(w.tools), 'get thirty items')
 
             expect(result.error).toBeUndefined()
-            expect(llm.calls).toHaveLength(21)
-            expect(llm.harness(20).stop_reason).toBeDefined()
+            expect(llm.calls).toHaveLength(31)
+            expect(env.task().status).toBe('completed')
+            expect(result.data.lastAnswer).toBe('all thirty done')
+            expect(llm.calls.some((_, i) => idle(i) || llm.harness(i).stop_reason)).toBe(false)
+        })
+
+        it('warns after three turns without anything new and stops after six, with the model writing the explanation', async () => {
+            llm.repeat(20, (params) => lastHarness(params).stop_reason ? forcedAnswer('Nothing new came out of it, stopping.') : { reasoning: 'again', actions: [act('t_get', { id: 'same' })] })
+            const result = await env.send(env.agent(w.tools), 'loop forever')
+
+            expect(llm.calls.findIndex((_, i) => idle(i))).toBe(4)
+            expect(idle(4)).toContain('3 turns')
+            expect(idle(4)).toContain('already given the same result')
+            expect(llm.calls).toHaveLength(8)
+            expect(llm.harness(7).stop_reason).toContain('6 turns')
             expect(env.task().status).toBe('failed')
-            expect(result.data.lastAnswer).toBe('giving up politely')
+            expect(result.data.lastAnswer).toContain('stopping')
+        })
+
+        it('ignores the other actions of the turn that was told to stop', async () => {
+            llm.repeat(20, (params) => lastHarness(params).stop_reason
+                ? say('giving up politely', { actions: [act('t_get', { id: 'z' }), act('respond', { answer: 'giving up politely' })] })
+                : { actions: [act('t_get', { id: 'same' })] })
+            await env.send(env.agent(w.tools), 'loop forever')
+
             expect(w.gets).not.toContain('z')
         })
 
-        it('warns after three turns on the same tool and stops at six', async () => {
-            llm.repeat(12, (params, i) => lastHarness(params).stop_reason ? forcedAnswer('I could not find it, stopping.') : { reasoning: 'again', actions: [act('t_get', { id: `q${i}` })] })
-            const result = await env.send(env.agent(w.tools), 'loop forever')
+        it('stops a task whose calls only fail, even when the arguments change', async () => {
+            const broken = makeTool({ name: 't_broken', required: ['n'], properties: { n: { type: 'number' } }, handler: async () => { throw new Error('Ambiguous site name') } })
+            llm.repeat(20, (params, i) => lastHarness(params).stop_reason ? forcedAnswer('It keeps failing, stopping.') : { actions: [act('t_broken', { n: i })] })
+            const result = await env.send(env.agent([broken]), 'try again and again')
 
-            expect(llm.calls.findIndex((_, i) => llm.harness(i).warning)).toBe(3)
-            expect(llm.calls).toHaveLength(7)
-            expect(llm.harness(6).stop_reason).toContain('t_get')
-            expect(env.task().status).toBe('failed')
+            expect(idle(llm.calls.findIndex((_, i) => idle(i)))).toContain('every call failed')
+            expect(llm.harness(llm.calls.length - 1).stop_reason).toContain('every call failed')
             expect(result.data.lastAnswer).toContain('stopping')
         })
 
-        it('warns and stops a run that only reads and saves workspace notes', async () => {
+        it('stops a task that only reads notes that are not there and saves its own', async () => {
             const rotate = (i: number) => (i % 2 ? act('save_context', { name: `n${i}`, content: 'x' }) : act('read_context', { name: `missing${i}` }))
-            llm.repeat(12, (params, i) => lastHarness(params).stop_reason ? forcedAnswer('no progress, stopping') : { actions: [rotate(i)] })
+            llm.repeat(20, (params, i) => lastHarness(params).stop_reason ? forcedAnswer('no progress, stopping') : { actions: [rotate(i)] })
             const result = await env.send(env.agent(w.tools), 'go around in circles')
 
-            expect(llm.calls.some((_, i) => String(llm.harness(i).warning ?? '').length)).toBe(true)
-            expect(llm.calls.length).toBeLessThanOrEqual(9)
+            expect(llm.calls.some((_, i) => idle(i))).toBe(true)
             expect(llm.harness(llm.calls.length - 1).stop_reason).toBeDefined()
             expect(result.data.lastAnswer).toContain('stopping')
+        })
+
+        it('stops a task that goes back and forth between two calls', async () => {
+            llm.repeat(20, (params, i) => lastHarness(params).stop_reason ? forcedAnswer('going in circles, stopping') : { actions: [act('t_get', { id: i % 2 ? 'a' : 'b' })] })
+            const result = await env.send(env.agent(w.tools), 'back and forth')
+
+            expect(llm.harness(llm.calls.length - 1).stop_reason).toBeDefined()
+            expect(result.data.lastAnswer).toContain('stopping')
+        })
+
+        it('takes the thresholds from the options of the loop', async () => {
+            llm.repeat(20, (params) => lastHarness(params).stop_reason ? forcedAnswer('stopping') : { actions: [act('t_get', { id: 'same' })] })
+            await env.send(new Agent({ loop: new AgiLoop({ warnAfterIdleTurns: 1, stopAfterIdleTurns: 2 }), tools: w.tools }), 'loop forever')
+
+            expect(llm.calls).toHaveLength(4)
+            expect(llm.harness(3).stop_reason).toContain('2 turns')
+        })
+
+        it('refuses thresholds that are not whole numbers or that leave no room to warn', () => {
+            expect(() => new AgiLoop({ warnAfterIdleTurns: 0 })).toThrow('warnAfterIdleTurns')
+            expect(() => new AgiLoop({ warnAfterIdleTurns: 3, stopAfterIdleTurns: 3 })).toThrow('stopAfterIdleTurns')
+            expect(() => new AgiLoop({ stopAfterIdleTurns: 1.5 })).toThrow('stopAfterIdleTurns')
         })
 
         it('allows identical calls (the loop does not block duplicates)', async () => {
@@ -360,6 +402,17 @@ describe('AgiLoop', () => {
             expect(llm.observations(1)[0].status).toBe('failed')
             expect(llm.observations(1)[0].error).toContain(INVENTED)
             expect(result.data.lastAnswer).toBe('No encontré el sitio.')
+        })
+
+        it('rejects again an answer that cites a different identifier that was not found, and delivers one that repeats the one it was told about', async () => {
+            const OTHER = '9a1b2c3d4e5f60718293a4b5c6d7e8f9'
+            llm.script(say(`El sitio es ${INVENTED}`), say(`Entonces es ${OTHER}`), say(`Sigo pensando que es ${OTHER}`))
+            const result = await env.send(env.agent(w.tools), 'cual es el sitio')
+
+            expect(llm.calls).toHaveLength(3)
+            expect(llm.observations(1)[0].error).toContain(INVENTED)
+            expect(llm.observations(2)[0].error).toContain(OTHER)
+            expect(result.data.lastAnswer).toBe(`Sigo pensando que es ${OTHER}`)
         })
 
         it('lets through an answer that cites an identifier from a result', async () => {

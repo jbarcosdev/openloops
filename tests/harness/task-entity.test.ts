@@ -40,7 +40,7 @@ describe('addTurn', () => {
 
         expect(first.map(a => a.stepId)).toEqual(['1_1', '1_2'])
         expect(second[0].stepId).toBe('2_1')
-        expect(task.turnCount).toBe(2)
+        expect(task.turns).toHaveLength(2)
     })
 
     it('turns an empty action list into an error observation', () => {
@@ -166,37 +166,6 @@ describe('schemas', () => {
     })
 })
 
-describe('streaks', () => {
-    it('counts consecutive workspace-only turns and resets on an external tool', () => {
-        const task = newTask()
-        turn(task, ['read_context'])
-        turn(task, ['save_context', 'read_context'])
-        turn(task, ['read_context'])
-        expect(task.workspaceStreak).toBe(3)
-
-        turn(task, ['ext'])
-        expect(task.workspaceStreak).toBe(0)
-    })
-
-    it('counts consecutive turns on the same single tool', () => {
-        const task = newTask()
-        turn(task, ['ext'])
-        turn(task, ['ext'])
-        turn(task, ['ext'])
-        expect(task.sameToolStreak).toEqual({ name: 'ext', count: 3 })
-
-        turn(task, ['other_ext'])
-        expect(task.sameToolStreak).toEqual({ name: 'other_ext', count: 1 })
-    })
-
-    it('does not count turns that mix tools', () => {
-        const task = newTask()
-        turn(task, ['ext'])
-        turn(task, ['ext', 'other_ext'])
-        expect(task.sameToolStreak.count).toBe(0)
-    })
-})
-
 describe('questions and answers', () => {
     it('stores the answer to ask_user as a known fact with its question', () => {
         const task = newTask()
@@ -218,7 +187,7 @@ describe('questions and answers', () => {
         expect(task.pendingAnswer).toBe('done')
 
         task.rejectAnswer('no')
-        expect(task.rejectedAnswers).toBe(1)
+        expect(task.rejectedAnswerTexts).toEqual(['done'])
         expect(task.pendingAnswer).toBeUndefined()
     })
 
