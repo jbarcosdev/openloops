@@ -7,6 +7,7 @@ import { AgentTraceRepository } from '@services/traces/repositories'
 import { LLMSnapshotRepository } from '@services/llmcalls/repositories/llm-snapshot.repository'
 import { MemoryRepository } from '@services/memories/repositories'
 import { StoredFileRepository } from '@services/files/repositories'
+import { ForkRepository } from '@services/forks/repositories'
 
 type Doc = Record<string, any>
 
@@ -194,6 +195,7 @@ export class MemoryDb {
     readonly snapshots = new MemoryCollection()
     readonly memories = new MemoryCollection()
     readonly files = new MemoryCollection()
+    readonly forks = new MemoryCollection()
 
     reset (): void {
         this.chats.clear()
@@ -204,6 +206,7 @@ export class MemoryDb {
         this.snapshots.clear()
         this.memories.clear()
         this.files.clear()
+        this.forks.clear()
     }
 
     install (): this {
@@ -331,6 +334,32 @@ export class MemoryDb {
             },
             async deleteById (id: string) {
                 return db.memories.remove(id)
+            },
+        })
+
+        provide(ForkRepository, {
+            async createMany (forks: any[], scope: any) {
+                forks.forEach(fork => { fork._id = db.forks.insert(stampCreate(fork.toJSON(), scope)) })
+                return forks.length
+            },
+            async update (fork: any, scope: any) {
+                return db.forks.patch(fork._id, stampUpdate(fork.toJSON(), scope), Object.keys(entityPatch(fork).unset))
+            },
+            async findById (id: string) {
+                return db.forks.findById(id)
+            },
+            async findByParent (parentChatId: string, filters: any) {
+                return db.forks.all()
+                    .filter(doc => !doc.deletedAt && String(doc.parentChatId) === String(parentChatId) && (!filters.status || filters.status.includes(doc.status)) && (!filters.groupId || String(doc.groupId) === String(filters.groupId)))
+                    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || String(a._id).localeCompare(String(b._id)))
+            },
+            async findKeys (parentChatId: string, keys: string[]) {
+                return db.forks.all().filter(doc => !doc.deletedAt && String(doc.parentChatId) === String(parentChatId) && keys.includes(doc.key)).map(doc => doc.key)
+            },
+            async countByStatus (parentChatId: string) {
+                const counts: Doc = {}
+                db.forks.all().filter(doc => !doc.deletedAt && String(doc.parentChatId) === String(parentChatId)).forEach(doc => { counts[doc.status] = (counts[doc.status] ?? 0) + 1 })
+                return counts
             },
         })
 

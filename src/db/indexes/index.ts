@@ -15,6 +15,7 @@ import { spendingQuotas } from './spending-quotas'
 import { quotaWindows } from './quota-windows'
 import { memories } from './memories'
 import { files } from './files'
+import { forks } from './forks'
 
 export const indexes: Record<string, IndexDescription[]> = {
 	llm_calls: llmCalls,
@@ -33,6 +34,7 @@ export const indexes: Record<string, IndexDescription[]> = {
 	quota_windows: quotaWindows,
 	memories,
 	files,
+	forks,
 }
 
 export async function ensureIndexes (db: Db): Promise<Record<string, string[]>> {

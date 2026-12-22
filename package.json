@@ -95,6 +95,10 @@
       "types": "./dist/services/exchange-rates/index.d.ts",
       "default": "./dist/services/exchange-rates/index.js"
     },
+    "./forks": {
+      "types": "./dist/services/forks/index.d.ts",
+      "default": "./dist/services/forks/index.js"
+    },
     "./memories": {
       "types": "./dist/services/memories/index.d.ts",
       "default": "./dist/services/memories/index.js"
