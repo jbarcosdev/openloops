@@ -29,6 +29,38 @@ export class ChatRepository {
 		return await this._.patchOne({ scope, where: { _id: chat._id }, ...entityPatch(chat) })
 	}
 
+	public async claimRun (params: { id: string, holder: string, now: Date, leaseMs: number }, scope: Scope): Promise<boolean> {
+		const { id, holder, now, leaseMs } = params
+
+		const claimed = await this._.patchOne({
+			scope,
+			where: { _id: this._.parseId(id), $or: [{ runLock: { $exists: false } }, { runLock: null }, { 'runLock.until': { $lte: now } }, { 'runLock.holder': holder }] } as any,
+			set: { runLock: { holder, until: new Date(now.getTime() + leaseMs) } } as any,
+		})
+
+		return Boolean(claimed)
+	}
+
+	public async renewRun (params: { id: string, holder: string, now: Date, leaseMs: number }, scope: Scope): Promise<boolean> {
+		const { id, holder, now, leaseMs } = params
+
+		const renewed = await this._.patchOne({
+			scope,
+			where: { _id: this._.parseId(id), 'runLock.holder': holder } as any,
+			set: { 'runLock.until': new Date(now.getTime() + leaseMs) } as any,
+		})
+
+		return Boolean(renewed)
+	}
+
+	public async releaseRun (params: { id: string, holder: string }, scope: Scope): Promise<void> {
+		await this._.patchOne({
+			scope,
+			where: { _id: this._.parseId(params.id), 'runLock.holder': params.holder } as any,
+			unset: { runLock: '' } as any,
+		})
+	}
+
 	public async findById (id: string, scope: Scope, select?: QueryParams<ChatProps>['select']): Promise<ChatProps | null> {
 		return await this._.findOne({ scope, where: { _id: this._.parseId(id) }, select })
 	}

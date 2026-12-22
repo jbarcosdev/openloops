@@ -152,6 +152,12 @@ export class MemoryCollection {
         return clone(current)
     }
 
+    mutateQuietly (id: ObjectId | string | undefined, change: (doc: Doc) => boolean): boolean {
+        const current = id ? this.docs.get(String(id)) : undefined
+
+        return current ? change(current) : false
+    }
+
     findById (id: string | ObjectId | undefined, select?: Doc): Doc | null {
         const hit = id ? this.docs.get(String(id)) : undefined
         return hit ? project(hit, select) : null
@@ -211,6 +217,33 @@ export class MemoryDb {
             async update (chat: any, scope: any) {
                 const json = stampUpdate(chat.toJSON(), scope)
                 return db.chats.patch(chat._id, json, Object.keys(entityPatch(chat).unset), { merge: true })
+            },
+            async claimRun ({ id, holder, now, leaseMs }: any) {
+                return db.chats.mutateQuietly(id, doc => {
+                    const lock = doc.runLock
+
+                    if (lock && lock.holder !== holder && new Date(lock.until).getTime() > now.getTime()) return false
+
+                    doc.runLock = { holder, until: new Date(now.getTime() + leaseMs) }
+
+                    return true
+                })
+            },
+            async renewRun ({ id, holder, now, leaseMs }: any) {
+                return db.chats.mutateQuietly(id, doc => {
+                    if (doc.runLock?.holder !== holder) return false
+
+                    doc.runLock.until = new Date(now.getTime() + leaseMs)
+
+                    return true
+                })
+            },
+            async releaseRun ({ id, holder }: any) {
+                db.chats.mutateQuietly(id, doc => {
+                    if (doc.runLock?.holder === holder) delete doc.runLock
+
+                    return true
+                })
             },
             async findById (id: string, _scope: any, select?: Doc) {
                 return db.chats.findById(id, select)

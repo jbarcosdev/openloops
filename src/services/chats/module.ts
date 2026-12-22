@@ -3,6 +3,9 @@ import { UpdateChatUseCase, Params as UParams, Output as UOutput } from './use-c
 import { GetChatByIdUseCase, Params as GParams, Output as GOutput } from './use-cases/get-chat-by-id.use-case'
 import { ListChatsByUserUseCase, Params as LParams, Output as LOutput } from './use-cases/list-chats-by-user.use-case'
 import { SetChatOrganizationUseCase, Params as OParams, Output as OOutput } from './use-cases/set-chat-organization.use-case'
+import { ClaimChatRunUseCase, Params as KParams, Output as KOutput } from './use-cases/claim-chat-run.use-case'
+import { RenewChatRunUseCase } from './use-cases/renew-chat-run.use-case'
+import { ReleaseChatRunUseCase, Params as RParams } from './use-cases/release-chat-run.use-case'
 import { DeleteChatUseCase, Params as DParams, Output as DOutput } from './use-cases/delete-chat.use-case'
 
 export async function createChat (props: CParams): Promise<COutput> {
@@ -33,4 +36,16 @@ export async function deleteChat (props: DParams): Promise<DOutput> {
 export async function setChatOrganization (props: OParams): Promise<OOutput> {
     const setChatOrganizationUseCase = new SetChatOrganizationUseCase()
     return setChatOrganizationUseCase.execute(props)
+}
+
+export async function claimChatRun (props: KParams): Promise<KOutput> {
+    return new ClaimChatRunUseCase().execute(props)
+}
+
+export async function renewChatRun (props: KParams): Promise<KOutput> {
+    return new RenewChatRunUseCase().execute(props)
+}
+
+export async function releaseChatRun (props: RParams): Promise<void> {
+    return new ReleaseChatRunUseCase().execute(props)
 }
