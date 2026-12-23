@@ -231,7 +231,9 @@ await deleteFile({ id, files, actor })
 
 `listFiles` answers the `ready` files of the user in the organization (the `organizationId` you pass, or the active one of the `actor`), the newest first, without the ones that expired or were deleted. Each item has `name`, `mimeType`, `size`, `status`, `expiresAt` and `createdAt`, and never `storageKey`, `sha256` or the transcript. `options.limit` is 20 by default and up to 100 (a page of 100 is a few tens of kilobytes), and `hasMore` tells you whether there is another page.
 
-The agent has the same list as the tool `list_files` when you give it the `files` option. The tool answers 20 files per page with their `file_id`, name, type, size, date and `link` (when `viewerUrl` is set), and it does not read their content. The `file_id` is what `start_forks` takes as `file_id`.
+The agent has the same list as the tool `list_files` when you give it the `files` option. The tool answers 20 files per page with their `file_id`, name, type, size, date and `link` (when `viewerUrl` is set), and it does not read their content. The `file_id` is what `start_forks` takes as `file_id` and what `read_file` reads.
+
+The tool `read_file` reads a stored file by its `file_id`, the same way `read_context` reads an attachment. Without other arguments it returns the start of the file with `total_chars` and `has_more`: a short file comes whole, up to 20000 characters. A longer file never comes whole: the model asks for the passages that mention some words with `find` (best matches first, in pages) or goes on with `offset`. The text is the extracted one, read again from the storage once per run, and an image gives its saved transcription. A result that big stays in the workspace and the model sees it in full in the next cycle, as with any large tool output. The `file_id` has to come from `list_files` or from the user, and a file of another user or organization is a 404.
 
 The records have `storageKey` and `sha256`, which are internal. Do not send the whole record to the browser: answer with `name`, `mimeType`, `size` and `status`.
 

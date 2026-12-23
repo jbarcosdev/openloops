@@ -8,6 +8,11 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 - `listFiles` (`openloops/files`): the ready files of the user in an organization, newest first, in pages (20 by default, up to 100), without the internal fields. A screen of files can list, see (`getFile`, `downloadFile`, `createFileDownloadUrl`) and delete (`deleteFile`) them with the use cases of the package.
 - The agent tool `list_files`, available when the agent has the `files` option. It lists the stored files with their `file_id`, name, type, size, date and link. It does not read their content.
+- The agent tool `read_file`, available with the same option. It reads a stored file by its `file_id` with the same arguments as `read_context` (`find` and `page`, `offset` and `max_chars`): a short file comes whole, up to 20000 characters, and a long one only in passages.
+
+### Changed
+
+- `AgiLoop` 1.23.0 and `reasoning_engine` 2.16.0: the rule about links also covers the results of `list_files` and `read_file`.
 
 ## 0.43.3
 
