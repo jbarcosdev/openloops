@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.43.3
+
+### Changed
+
+- `deleteMemory` is now a soft delete: the entries get `deletedAt` and `deletedBy` instead of being removed from the collection. They are no longer listed or used by the agent, and the key can be saved again.
+
 ## 0.43.2
 
 Review of the forks. Nothing has to be migrated: the forks saved by 0.43.0 and 0.43.1 keep working.

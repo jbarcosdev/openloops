@@ -27,6 +27,7 @@ export class MemoryRepository {
     }
 
     public async deleteById (id: string, scope: Scope): Promise<number> {
-        return await this._.deleteOne({ scope, where: { _id: this._.parseId(id) } })
+        const deleted = await this._.softDelete({ scope, where: { _id: this._.parseId(id) } })
+        return deleted ? 1 : 0
     }
 }
