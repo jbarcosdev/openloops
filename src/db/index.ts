@@ -1,4 +1,5 @@
 export * from './indexes'
 export * from './migrations/automations'
 export * from './migrations/chat-titles'
+export * from './migrations/harness-tool-names'
 export * from './migrations/mcp-headers'
