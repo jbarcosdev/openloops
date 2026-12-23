@@ -217,19 +217,25 @@ The organization is the `organizationId` that you pass to the use case, or the a
 
 Sharing a file with other users is not supported yet: the repositories of `openloops` do not read `sharedWith` ([authorization](authorization.md)).
 
-## Downloading and deleting
+## Listing, downloading and deleting
 
 ```ts
-import { downloadFile, deleteFile, getFile } from 'openloops/files'
+import { listFiles, downloadFile, deleteFile, getFile } from 'openloops/files'
+
+const { items, hasMore } = await listFiles({ actor, options: { page: 1, limit: 20 } })
 
 const { file, data } = await downloadFile({ id, files, actor })
 
 await deleteFile({ id, files, actor })
 ```
 
+`listFiles` answers the `ready` files of the user in the organization (the `organizationId` you pass, or the active one of the `actor`), the newest first, without the ones that expired or were deleted. Each item has `name`, `mimeType`, `size`, `status`, `expiresAt` and `createdAt`, and never `storageKey`, `sha256` or the transcript. `options.limit` is 20 by default and up to 100 (a page of 100 is a few tens of kilobytes), and `hasMore` tells you whether there is another page.
+
+The agent has the same list as the tool `list_files` when you give it the `files` option. The tool answers 20 files per page with their `file_id`, name, type, size, date and `link` (when `viewerUrl` is set), and it does not read their content. The `file_id` is what `start_forks` takes as `file_id`.
+
 The records have `storageKey` and `sha256`, which are internal. Do not send the whole record to the browser: answer with `name`, `mimeType`, `size` and `status`.
 
-`getFile` answers with the record only. `downloadFile` also reads the bytes, and your endpoint sends them with the `name` and `mimeType` of the record. `deleteFile` removes the object and then marks the record as deleted, and removes the `transcript` of the record too, which can hold the text of the file. If the storage fails, the record is kept and you can retry.
+`getFile` answers with the record only. `downloadFile` also reads the bytes, and your endpoint sends them with the `name` and `mimeType` of the record. `deleteFile` removes the object from the storage for good and then marks the record as deleted (`deletedAt` and `deletedBy`), so the database keeps the proof that the file existed and the bytes are gone. It removes the `transcript` of the record too, which can hold the text of the file. If the storage fails, the record is kept and you can retry.
 
 ## Showing a file to the user
 
@@ -305,10 +311,11 @@ Keep in mind:
 | `uploadFile({ payload: { name, mimeType?, data }, files, organizationId?, actor })` | Stores the bytes and makes the record, `ready`. |
 | `createFileUpload({ payload: { name, mimeType?, size }, files, organizationId?, actor })` | Makes a `pending` record and answers `{ file, upload }`. |
 | `completeFileUpload({ id, files, organizationId?, actor })` | Checks the object and makes the file `ready`. |
+| `listFiles({ organizationId?, options?: { page?, limit? }, actor })` | `{ items, hasMore }`: the ready files of the user, newest first. |
 | `getFile({ id, organizationId?, actor })` | The record. |
 | `downloadFile({ id, files, organizationId?, actor })` | `{ file, data }`. |
 | `createFileDownloadUrl({ id, files, disposition?, expiresInSeconds?, organizationId?, actor })` | A temporary url to see or download the file: `{ file, url, expiresAt }`. |
-| `deleteFile({ id, files, organizationId?, actor })` | Removes the object and the record. |
+| `deleteFile({ id, files, organizationId?, actor })` | Removes the object from the storage and marks the record as deleted. |
 | `purgeExpiredFiles({ files, limit? })` | Removes what expired. Runs without a user. |
 
 | Field of `files` | Default | What it does and why that value |

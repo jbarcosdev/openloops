@@ -2,6 +2,13 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.44.0
+
+### Added
+
+- `listFiles` (`openloops/files`): the ready files of the user in an organization, newest first, in pages (20 by default, up to 100), without the internal fields. A screen of files can list, see (`getFile`, `downloadFile`, `createFileDownloadUrl`) and delete (`deleteFile`) them with the use cases of the package.
+- The agent tool `list_files`, available when the agent has the `files` option. It lists the stored files with their `file_id`, name, type, size, date and link. It does not read their content.
+
 ## 0.43.3
 
 ### Changed
