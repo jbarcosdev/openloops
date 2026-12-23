@@ -32,7 +32,7 @@ await saveMemory({ actor, organizationId, payload: { key: 'tax', rememberAt: '20
 await deleteMemory({ actor, organizationId, key: 'tax' })
 ```
 
-A user keeps up to 200 memories in each organization, finished reminders apart. `deleteMemory` forgets every entry of the key, history included. It is a soft delete (`deletedAt`): the entries stop being read and the key can be saved again, and the collection keeps only the key and the dates as the trace, never what the memory said. Run `ensureIndexes` after updating: it adds the index of the `memories` collection.
+A user keeps up to 200 memories in each organization, finished reminders apart. `deleteMemory` forgets every entry of the key, history included. It is a soft delete (`deletedAt`): the entries stop being read and the key can be saved again, and the collection keeps the record, `content` included, marked with who deleted it and when. Run `ensureIndexes` after updating: it adds the index of the `memories` collection.
 
 ## Turning it off
 
@@ -55,4 +55,4 @@ new Agent({ loop, memory: { enabled: false } })
 new Agent({ loop, memory: { maxChars: 4000 } })
 ```
 
-`maxChars` (6000 by default) limits what goes to the model. What does not fit is still found by `search_in_context`, which also lists the whole memory with `source: 'memory'`.
+`maxChars` (6000 by default) limits what goes to the model. What does not fit is still found by `harness_search_in_context`, which also lists the whole memory with `source: 'memory'`.
