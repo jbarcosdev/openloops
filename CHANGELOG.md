@@ -12,7 +12,8 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 ### Changed
 
-- `AgiLoop` 1.23.0 and `reasoning_engine` 2.16.0: the rule about links also covers the results of `list_files` and `read_file`.
+- `AgiLoop` 1.24.0 and `reasoning_engine` 2.17.0: the rule about links also covers the results of `list_files` and `read_file`, and a new part of the rule about sources tells the model to say where a passage is (page and paragraph) and to quote it.
+- The passages found by `read_context`, `read_file` and `search_in_context` in text carry `paragraph`: the number of the paragraph that holds the words inside its `section`, counted by blank lines from the start of the section. For a PDF the section is `Page 21`, for a presentation `Slide 4` and for a spreadsheet the name of the sheet. A Word document has no pages in its file, so its sections are its headings.
 
 ## 0.43.3
 
