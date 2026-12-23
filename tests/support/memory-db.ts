@@ -351,6 +351,13 @@ export class MemoryDb {
                 if (!doc || doc.deletedAt || (owner && String(doc.ownerId) !== String(owner))) return null
                 return project(doc, select)
             },
+            async findReadyPage (ownerId: string, organizationId: any, now: Date, options: Doc) {
+                const rows = db.files.all()
+                    .filter(doc => !doc.deletedAt && doc.status === 'ready' && String(doc.ownerId) === String(ownerId) && String(doc.organizationId ?? '') === String(organizationId ?? '') && (!doc.expiresAt || new Date(doc.expiresAt) > now))
+                    .sort((a, b) => String(b._id).localeCompare(String(a._id)))
+                const start = (options.page - 1) * options.limit
+                return { items: rows.slice(start, start + options.limit), hasMore: rows.length > start + options.limit }
+            },
             async countPending (ownerId: string) {
                 return db.files.all().filter(doc => !doc.deletedAt && doc.status === 'pending' && String(doc.ownerId) === String(ownerId)).length
             },

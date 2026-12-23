@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { ObjectId } from 'nanosaas/db'
 import type { ActorLike } from 'nanosaas/common'
-import { FileDisposition, completeFileUpload, createFileDownloadUrl, createFileUpload, deleteFile, downloadFile, getFile, purgeExpiredFiles, uploadFile, StoredFileStatus } from '@services/files'
+import { FileDisposition, completeFileUpload, createFileDownloadUrl, createFileUpload, deleteFile, downloadFile, getFile, listFiles, purgeExpiredFiles, uploadFile, StoredFileStatus } from '@services/files'
 import type { FileStorage } from '@services/files'
 import { MemoryDb, MemoryFileStorage } from '../support'
 
@@ -280,6 +280,53 @@ describe('files', () => {
             const local: FileStorage = { put: storage.put.bind(storage), get: storage.get.bind(storage), delete: storage.delete.bind(storage), stat: storage.stat.bind(storage) }
 
             await expect(createFileDownloadUrl({ id: String(file._id), files: { storage: local }, actor })).rejects.toMatchObject({ statusCode: 400 })
+        })
+    })
+
+    describe('listFiles', () => {
+        const upload = (name: string, owner = actor, organizationId?: string) => uploadFile({ payload: { name, data }, files, actor: owner, organizationId })
+
+        it('lists the ready files of the user, the newest first, without the internal fields', async () => {
+            await upload('first.txt')
+            await upload('second.txt')
+            await createFileUpload({ payload: { name: 'pending.txt', size: 10 }, files, actor })
+
+            const { items, hasMore } = await listFiles({ actor })
+
+            expect(items.map(file => file.name)).toEqual(['second.txt', 'first.txt'])
+            expect(hasMore).toBe(false)
+        })
+
+        it('leaves out the files of other users, other organizations, the expired and the deleted', async () => {
+            const organizationId = new ObjectId().toString()
+            await upload('mine.txt')
+            await upload('theirs.txt', person())
+            await upload('in-organization.txt', actor, organizationId)
+            const old = await upload('old.txt')
+            const gone = await upload('gone.txt')
+            expire(old._id)
+            await deleteFile({ id: String(gone._id), files, actor })
+
+            expect((await listFiles({ actor })).items.map(file => file.name)).toEqual(['mine.txt'])
+            expect((await listFiles({ actor, organizationId })).items.map(file => file.name)).toEqual(['in-organization.txt'])
+        })
+
+        it('pages the list', async () => {
+            await upload('a.txt')
+            await upload('b.txt')
+            await upload('c.txt')
+
+            const first = await listFiles({ actor, options: { page: 1, limit: 2 } })
+            const second = await listFiles({ actor, options: { page: 2, limit: 2 } })
+
+            expect(first.items.map(file => file.name)).toEqual(['c.txt', 'b.txt'])
+            expect(first.hasMore).toBe(true)
+            expect(second.items.map(file => file.name)).toEqual(['a.txt'])
+            expect(second.hasMore).toBe(false)
+        })
+
+        it('needs an actor', async () => {
+            await expect(listFiles({} as any)).rejects.toMatchObject({ statusCode: 403 })
         })
     })
 

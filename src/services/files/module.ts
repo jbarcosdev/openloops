@@ -1,6 +1,7 @@
 import { CreateFileUploadUseCase, Params as CParams, Output as COutput } from './use-cases/create-file-upload.use-case'
 import { CompleteFileUploadUseCase, Params as KParams, Output as KOutput } from './use-cases/complete-file-upload.use-case'
 import { UploadFileUseCase, Params as UParams, Output as UOutput } from './use-cases/upload-file.use-case'
+import { ListFilesUseCase, Params as ListParams, Output as ListOutput } from './use-cases/list-files.use-case'
 import { GetFileUseCase, Params as GParams, Output as GOutput } from './use-cases/get-file.use-case'
 import { DownloadFileUseCase, Params as DParams, Output as DOutput } from './use-cases/download-file.use-case'
 import { CreateFileDownloadUrlUseCase, Params as LParams, Output as LOutput } from './use-cases/create-file-download-url.use-case'
@@ -20,6 +21,11 @@ export async function completeFileUpload (props: KParams): Promise<KOutput> {
 export async function uploadFile (props: UParams): Promise<UOutput> {
     const uploadFileUseCase = new UploadFileUseCase()
     return uploadFileUseCase.execute(props)
+}
+
+export async function listFiles (props: ListParams): Promise<ListOutput> {
+    const listFilesUseCase = new ListFilesUseCase()
+    return listFilesUseCase.execute(props)
 }
 
 export async function getFile (props: GParams): Promise<GOutput> {

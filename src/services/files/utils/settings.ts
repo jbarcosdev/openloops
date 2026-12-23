@@ -30,6 +30,10 @@ export const DEFAULT_FILES_CONFIG = {
     maxDownloadUrlSeconds: 60 * 60,
 }
 
+// A page of the list of files. 100 records of eight small fields are a few tens of kilobytes, which an endpoint answers and a screen draws without paging inside the page. It is only the ceiling: the consumer asks for fewer with options.limit
+export const DEFAULT_LIST_LIMIT = 20
+export const MAX_LIST_LIMIT = 100
+
 // 100 years: practically forever, and far from the date that JavaScript cannot represent
 export const MAX_RETENTION_DAYS = 36_500
 

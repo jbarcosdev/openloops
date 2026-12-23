@@ -1,4 +1,4 @@
-import { MongoRepository, QueryParams, Scope } from 'nanosaas/db'
+import { MongoRepository, QueryOptions, QueryParams, Scope } from 'nanosaas/db'
 import { entityPatch, getDatabaseName } from 'nanosaas/common'
 import { StoredFile, StoredFileProps, StoredFileStatus } from '../entities'
 
@@ -34,6 +34,22 @@ export class StoredFileRepository {
     public async findById (id: string, scope: Scope, select?: QueryParams<StoredFileProps>['select']): Promise<StoredFileProps | null> {
         if (!isObjectId(id)) return null
         return await this._.findOne({ scope, where: { _id: this._.parseId(id) }, select })
+    }
+
+    public async findReadyPage (ownerId: string, organizationId: string | null, now: Date, options: QueryOptions, scope: Scope): Promise<{ items: StoredFileProps[], hasMore: boolean }> {
+        const result = await this._.findManyPaginated({
+            scope,
+            where: {
+                ownerId: this._.parseId(ownerId),
+                organizationId: organizationId ? this._.parseId(organizationId) : null,
+                status: StoredFileStatus.READY,
+                $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+            } as any,
+            select: { name: 1, mimeType: 1, size: 1, status: 1, expiresAt: 1, organizationId: 1, createdAt: 1, ownerId: 1 } as any,
+            options: { ...options, sortBy: { _id: -1 } },
+        })
+
+        return { items: result?.items ?? [], hasMore: result?.hasMore ?? false }
     }
 
     public async countPending (ownerId: string, scope: Scope): Promise<number> {
