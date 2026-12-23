@@ -12,7 +12,7 @@ import { LocalFileStorage, deleteFile, getFile, listFiles } from 'openloops/file
  *
  * All of them only reach the files of the user in their organization: another user gets a 404. The list never has `storageKey` or `sha256`,
  * but `getFile` answers the whole record, so this example sends only what a screen needs. Nothing here depends on the agent: it is
- * the same list that the tool `list_files` gives it.
+ * the same list that the tool `harness_list_files` gives it.
  */
 const files = { storage: new LocalFileStorage({ root: './openloops-files' }) }
 

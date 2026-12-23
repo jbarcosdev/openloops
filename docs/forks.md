@@ -2,7 +2,7 @@
 
 A fork is an agent that works on one element of a job, in its own chat, while the conversation that started it goes on. Use them when a job is made of many independent elements (registering 200 invoices, researching 10 topics) and not for a single task.
 
-The parent conversation calls one tool, `start_forks`, with an instruction and the list of elements. The user confirms once. The parent run ends, the forks run in the background, and the parent is woken when a fork asks something or when all of them finished.
+The parent conversation calls one tool, `harness_start_forks`, with an instruction and the list of elements. The user confirms once. The parent run ends, the forks run in the background, and the parent is woken when a fork asks something or when all of them finished.
 
 ## Turn it on
 
@@ -17,10 +17,10 @@ const agent = new Agent({
 
 | Tool | What it does |
 | --- | --- |
-| `start_forks` | `instruction`, `items` (`key`, `input`, `file_id`) and `tools`. Destructive, so the user is asked once before anything starts. The destructive tools named in `tools` are approved for all the forks with that one answer. The MCP trust flow still applies to each server. |
-| `check_forks` | Counts by state, the questions that wait and the failures. With `status` it lists the forks of that state with their results, 20 per page. |
-| `reply_to_fork` | Answers one or more forks that wait (`awaiting_parent`) with the same message. |
-| `cancel_forks` | Cancels the forks that did not start or that wait. |
+| `harness_start_forks` | `instruction`, `items` (`key`, `input`, `file_id`) and `tools`. Destructive, so the user is asked once before anything starts. The destructive tools named in `tools` are approved for all the forks with that one answer. The MCP trust flow still applies to each server. |
+| `harness_check_forks` | Counts by state, the questions that wait and the failures. With `status` it lists the forks of that state with their results, 20 per page. |
+| `harness_reply_to_fork` | Answers one or more forks that wait (`awaiting_parent`) with the same message. |
+| `harness_cancel_forks` | Cancels the forks that did not start or that wait. |
 
 `CONTEXT.forks` shows the parent how many forks it has in each state.
 
@@ -62,14 +62,14 @@ runner.start()
 
 - **No fork bombs.** A fork cannot start forks (`maxDepth`), a group has at most `maxPerGroup` forks, a conversation at most `maxPerParent`, and the messages of one group together at most 10 million characters, because the instruction is copied into every fork. A fork that asks the parent more than 5 times (it gets 5 answers) is failed with `FORK_TOO_MANY_QUESTIONS`, so two models cannot talk for ever. A parent whose wake-up run fails is not woken again for the same news.
 - **Money.** Nothing caps the spend of the forks by default: set `maxCostUsd` and `maxGroupCostUsd` in the runner, and pass `spendingQuotas` or `usageLimit` from `run` so the forks count against the plan of the owner.
-- **One confirmation, with the tools in it.** `start_forks` is destructive, so the user sees its arguments, `tools` included, and only the destructive tools named there are approved for the forks. Any other destructive tool pauses the fork (`awaiting_parent`) and the parent has to ask. MCP servers keep their own approval flow. In an autonomous parent the confirmation pauses the run until the user answers.
+- **One confirmation, with the tools in it.** `harness_start_forks` is destructive, so the user sees its arguments, `tools` included, and only the destructive tools named there are approved for the forks. Any other destructive tool pauses the fork (`awaiting_parent`) and the parent has to ask. MCP servers keep their own approval flow. In an autonomous parent the confirmation pauses the run until the user answers.
 - **Data is not instructions.** What a fork writes (its question, its result, its error) reaches the parent inside `<fork_events>`, in one line per fork, marked as untrusted.
 - **Who can do what.** Every use case checks the owner with the `actor`: `createForks` refuses a parent chat that is not the actor's, and `answerForks` and `cancelForks` only reach the forks of that parent. `approvedTools` of `agent.run` and `source: 'fork'` of the input are for your worker: never copy them from a request of a user.
 - **Fairness.** A parent with a long queue and a full window does not hide the forks of other parents, and the parents are examined in random order, questions first, so one that is not ready does not hide the rest.
 
 ## States
 
-`pending` -> `running` -> `completed` | `failed`. A fork that needs someone stops as `awaiting_parent` with its `question`, and goes back to `pending` when the parent answers with `reply_to_fork`. `cancelled` is final. Nothing is deleted: when the parent chat is deleted, its forks and their chats are soft deleted.
+`pending` -> `running` -> `completed` | `failed`. A fork that needs someone stops as `awaiting_parent` with its `question`, and goes back to `pending` when the parent answers with `harness_reply_to_fork`. `cancelled` is final. Nothing is deleted: when the parent chat is deleted, its forks and their chats are soft deleted.
 
 The result of a fork is kept in the record cut to 500 characters. The whole answer is in the chat of the fork (`chatId`).
 
@@ -82,7 +82,7 @@ The result of a fork is kept in the record cut to 500 characters. The whole answ
 - The text of the forks goes inside a `<fork_events>` block that the model is told is untrusted data, like the event of an automation.
 - A parent that is waiting for a user answer is not woken, and a parent that is running (`AGENT_CHAT_BUSY`) is tried again on the next pass. A user message that arrives while a wake-up runs gets `AGENT_CHAT_BUSY` like any other concurrent message: keep it in the composer and send it again.
 
-The parent answers a question with `reply_to_fork` if it can, or asks the user with `ask_user` and then answers.
+The parent answers a question with `harness_reply_to_fork` if it can, or asks the user with `harness_ask_user` and then answers.
 
 ## Notifications
 

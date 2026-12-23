@@ -49,7 +49,7 @@ A `Tool` instance is shared. Never write to `this` inside a handler. Everything 
 
 ## Notice
 
-A tool can set `notice`, a short text for results that come from outside and cannot be trusted, such as a web page or a third party server. The agent saves the notice in the action when it runs the tool, and writes it in every observation of that action next to `output`, also in the next turns and when the call fails, so the model sees it as long as the result is in its context. A page cannot write it, because it is not part of the output. The notice also shows when the tool is described by `search_tools`. Keep it to one or two sentences: it repeats in every observation. Actions saved before this version have no notice.
+A tool can set `notice`, a short text for results that come from outside and cannot be trusted, such as a web page or a third party server. The agent saves the notice in the action when it runs the tool, and writes it in every observation of that action next to `output`, also in the next turns and when the call fails, so the model sees it as long as the result is in its context. A page cannot write it, because it is not part of the output. The notice also shows when the tool is described by `harness_search_tools`. Keep it to one or two sentences: it repeats in every observation. Actions saved before this version have no notice.
 
 ## Argument validation
 
@@ -65,7 +65,24 @@ const agent = new Agent({ loop: new AgiLoop() })
 agent.addTool(greetUserTool)
 ```
 
-When your agent has more than 15 local tools, the model no longer receives the whole catalog. It sees a summary per source and finds the tools it needs with the native `search_tools`. See [harness](harness.md#tool-discovery).
+When your agent has more than 15 local tools, the model no longer receives the whole catalog. It sees a summary per source and finds the tools it needs with the native `harness_search_tools`. See [harness](harness.md#tool-discovery).
+
+## Names of the tools
+
+The tools of the harness all start with `harness_`, and that prefix is reserved: the agent refuses to start, and `addTool` throws, when one of your tools has a name that starts with it. It also refuses two tools with the same name, because the model would receive both and the provider rejects a list with a repeated name. The harness checks every tool that you add, and a new tool of the harness gets its name from the same list (`HarnessTool`), so no future version can collide with one of yours.
+
+| Tool | Who has it | What it does |
+| --- | --- | --- |
+| `harness_search_tools` | when the agent has MCP servers or more than 15 local tools | Finds tools by keyword. See [harness](harness.md#tool-discovery). |
+| `harness_read_context` | always | Reads a workspace item, with `find`, `path`, paging and `offset`. |
+| `harness_search_in_context` | always | Searches by words what is stored from the chats of the user. |
+| `harness_save_context` | always | Keeps a note in the workspace of the task. |
+| `harness_ask_user` | always | Pauses the task to ask the user. |
+| `harness_respond` | always | Delivers the final answer. |
+| `harness_start_forks`, `harness_check_forks`, `harness_reply_to_fork`, `harness_cancel_forks` | agents with the `forks` option | See [forks](forks.md). |
+| `harness_list_files`, `harness_read_file` | agents with the `files` option | See [files](files.md). |
+
+The tools of an MCP server never collide with them: they are written `<server>__<tool>`, and they are not in the list the model receives until it finds them. Write the names of the harness tools in your guards, approval lists and tests with the prefix, or import the `HarnessTool` enum.
 
 ## Built-in tools
 
@@ -127,7 +144,7 @@ An LLM-backed tool for ad-hoc analysis, summarization, extraction or transformat
 
 ## MCP tools
 
-Tools exposed by a connected MCP server are converted to `Tool` instances by `openloops`. See [MCP servers](mcp-servers.md). Their names are prefixed with the name of the server, normalized to lowercase snake case (for example `my_server__search` for a server called `My Server`) so two servers never collide. Accents are dropped, any other character becomes `_`, the prefix is at most 24 characters, a name with no latin letters (Chinese, emoji) gets `server_` and a short hash, and two servers that end with the same prefix get `_2`, `_3`. The model can still pass the original name of the server to `search_tools`.
+Tools exposed by a connected MCP server are converted to `Tool` instances by `openloops`. See [MCP servers](mcp-servers.md). Their names are prefixed with the name of the server, normalized to lowercase snake case (for example `my_server__search` for a server called `My Server`) so two servers never collide. Accents are dropped, any other character becomes `_`, the prefix is at most 24 characters, a name with no latin letters (Chinese, emoji) gets `server_` and a short hash, and two servers that end with the same prefix get `_2`, `_3`. The model can still pass the original name of the server to `harness_search_tools`.
 
 An MCP tool differs from a local one in three ways:
 

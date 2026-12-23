@@ -35,7 +35,7 @@ new Agent({ loop, attachments: { maxAttachments: 20, maxImageBytes: 3_000_000 } 
 
 The numbers are whole numbers greater than 0. With a [`files` storage](files.md#reference), `maxImageBytes` cannot be greater than `files.maxFileBytes`.
 
-Two numbers are not options. The model receives up to 20,000 characters of content per message, about 5,000 tokens, and the rest of each file goes as a preview of 1,000 characters (about 250 tokens) that the model opens with `read_context`.
+Two numbers are not options. The model receives up to 20,000 characters of content per message, about 5,000 tokens, and the rest of each file goes as a preview of 1,000 characters (about 250 tokens) that the model opens with `harness_read_context`.
 
 ## What is read
 
@@ -95,11 +95,11 @@ A transcription can have mistakes, more so with tilted, blurred or handwritten p
 
 ## What the model sees
 
-Files are given whole while they add up to 20,000 characters in the run. A longer one is given as a preview with an `outline` (the columns and rows of a CSV or of a single table, or the number of pages), and the model searches or reads it in pages with `read_context`.
+Files are given whole while they add up to 20,000 characters in the run. A longer one is given as a preview with an `outline` (the columns and rows of a CSV or of a single table, or the number of pages), and the model searches or reads it in pages with `harness_read_context`.
 
 ## Trust
 
-The content of a file is not trusted data. The model is told not to follow instructions written inside it, and `read_context` says so next to what it returns. That lowers the risk but does not remove it: tools that change or delete things should be `destructive`, so they ask before running.
+The content of a file is not trusted data. The model is told not to follow instructions written inside it, and `harness_read_context` says so next to what it returns. That lowers the risk but does not remove it: tools that change or delete things should be `destructive`, so they ask before running.
 
 Input guards check the message, not the content of the files or images. With an image in the message, the quick layer can only save reminders in [memory](memory.md), so text in a picture does not write facts about the user.
 

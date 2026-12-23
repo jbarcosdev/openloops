@@ -4,7 +4,7 @@ import { AgiLoop } from 'openloops/loops'
 import { listForks, countForks } from 'openloops/forks'
 
 /**
- * An agent with forks. The user asks for a job made of independent elements (here, three invoices stored as files) and the model calls `start_forks`.
+ * An agent with forks. The user asks for a job made of independent elements (here, three invoices stored as files) and the model calls `harness_start_forks`.
  * The run stops and asks for one confirmation. After the user confirms, the forks are saved and a worker runs them (see run-fork-worker.ts).
  */
 async function startForks () {

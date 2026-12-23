@@ -133,7 +133,7 @@ await decideMcpServerTrust({ id: mcpServerId, decision: 'block', actor })
 ## How the agent uses the servers
 
 1. At the start of a turn the model sees an index of the user's servers: `name`, an optional `description` (the server's instructions, truncated) and a `state`: `approved`, `not_approved` or `blocked`. Nothing is connected yet.
-2. When the model needs a capability, it lists the tools of a server with `search_tools` (with the `server` argument) or searches across all of them. Listing needs no approval. A blocked server cannot be listed.
+2. When the model needs a capability, it lists the tools of a server with `harness_search_tools` (with the `server` argument) or searches across all of them. Listing needs no approval. A blocked server cannot be listed.
 3. The agent connects to a server the first time it is needed in a run. It compares the manifest the server shows now with the approved one and stores it if it is new.
 4. Approval is asked when a tool is about to run, never before:
    - First use of a server: always asks.

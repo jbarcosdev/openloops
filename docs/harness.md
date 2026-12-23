@@ -35,18 +35,18 @@ The model always has these tools, next to the ones you register:
 
 | Tool | What it does |
 | --- | --- |
-| `search_tools` | Finds tools by keyword. With `server` it lists the tools of one MCP server. |
-| `search_in_context` | Searches by words everything stored from the chats of the user (see below). |
-| `read_context` | Reads a workspace item. Supports a `path` into structured content, paging and `find` to search a large result or file without reading all of it (see below). |
-| `save_context` | Keeps a note in the task workspace. It can be referenced later as `{{context.<name>}}`. |
-| `ask_user` | Pauses the task to ask the user a question. The answer comes back as the result of the action. |
-| `respond` | Delivers the final answer and ends the task. |
+| `harness_search_tools` | Finds tools by keyword. With `server` it lists the tools of one MCP server. |
+| `harness_search_in_context` | Searches by words everything stored from the chats of the user (see below). |
+| `harness_read_context` | Reads a workspace item. Supports a `path` into structured content, paging and `find` to search a large result or file without reading all of it (see below). |
+| `harness_save_context` | Keeps a note in the task workspace. It can be referenced later as `{{context.<name>}}`. |
+| `harness_ask_user` | Pauses the task to ask the user a question. The answer comes back as the result of the action. |
+| `harness_respond` | Delivers the final answer and ends the task. |
 
-When the agent has the `files` option it also has two local tools, `list_files` and `read_file`, to list the stored files of the user and to read one by its `file_id` (see [files](files.md)). They are not native: the harness keeps their large results in the workspace like any other tool.
+When the agent has the `files` option it also has two local tools, `harness_list_files` and `harness_read_file`, to list the stored files of the user and to read one by its `file_id` (see [files](files.md)). They are not native: the harness keeps their large results in the workspace like any other tool.
 
 ## Workspace
 
-Tool outputs can be huge. When an output is longer than a few thousand characters it is saved in the workspace of the task. In the next cycle the model sees only a stub with its name, an outline of its shape and a preview, and loads what it needs with `read_context`. Outputs beyond a larger limit are never placed in the prompt at all. Notes the model saves with `save_context` live in the same place.
+Tool outputs can be huge. When an output is longer than a few thousand characters it is saved in the workspace of the task. In the next cycle the model sees only a stub with its name, an outline of its shape and a preview, and loads what it needs with `harness_read_context`. Outputs beyond a larger limit are never placed in the prompt at all. Notes the model saves with `harness_save_context` live in the same place.
 
 Workspace items belong to a chat and a task, so they survive between runs of the same conversation.
 
@@ -76,7 +76,7 @@ A custom loop reads `ctx.history`, `ctx.summary` and `ctx.files`.
 
 ### The turns of a task
 
-A task that runs for a long time sends the model every turn it has had so far, so its prompt grows with each cycle. The harness reads how many tokens the provider counted for the last call (`promptTokens` in each turn of the task) and, when that number goes over the limit, it reduces all the turns older than the last `keepRecentTurns` to one line per action: the tool, its arguments (shortened to 500 characters), its status and a stub of its result. The reasoning and the states of those turns are dropped, except the latest state that is not empty, because every state is a complete rewrite of the one before. The full result stays in the workspace under the `workspace_ref` of the stub, even a small one, and the model loads it with `read_context`. The turn where the cut was made (`trimmedUpTo`) is saved with the task, so the older part of the prompt does not change between calls until the next cut, and the prompt cache keeps working. It costs no model call, so there is no activity to show.
+A task that runs for a long time sends the model every turn it has had so far, so its prompt grows with each cycle. The harness reads how many tokens the provider counted for the last call (`promptTokens` in each turn of the task) and, when that number goes over the limit, it reduces all the turns older than the last `keepRecentTurns` to one line per action: the tool, its arguments (shortened to 500 characters), its status and a stub of its result. The reasoning and the states of those turns are dropped, except the latest state that is not empty, because every state is a complete rewrite of the one before. The full result stays in the workspace under the `workspace_ref` of the stub, even a small one, and the model loads it with `harness_read_context`. The turn where the cut was made (`trimmedUpTo`) is saved with the task, so the older part of the prompt does not change between calls until the next cut, and the prompt cache keeps working. It costs no model call, so there is no activity to show.
 
 ```ts
 new Agent({
@@ -95,7 +95,7 @@ Tokens are the ones the provider counts in the last call, so the system prompt a
 
 ### Searching the context
 
-`search_in_context` searches the messages, attached files and saved notes of the chats of the user in the organization of the current chat, and the [memory](memory.md) of the user. It never searches the chats of another user or organization, deleted chats, messages left out of the context or what tools returned. It uses the same word search as `find`, and recent entries weigh a bit more. `read_context` opens a file or note of another chat when given its `chat`.
+`harness_search_in_context` searches the messages, attached files and saved notes of the chats of the user in the organization of the current chat, and the [memory](memory.md) of the user. It never searches the chats of another user or organization, deleted chats, messages left out of the context or what tools returned. It uses the same word search as `find`, and recent entries weigh a bit more. `harness_read_context` opens a file or note of another chat when given its `chat`.
 
 ```ts
 new Agent({
@@ -110,7 +110,7 @@ new Agent({
 
 These are the defaults. The search reads the `maxChats` most recently updated chats and at most 100 files and notes, in memory and with no indexes of its own, and says so to the model when something was left out.
 
-When your agent has more than 15 local tools, the model gets a summary per source instead of the full catalog and finds tools with `search_tools`. Tools found this way are declared from the next cycle on.
+When your agent has more than 15 local tools, the model gets a summary per source instead of the full catalog and finds tools with `harness_search_tools`. Tools found this way are declared from the next cycle on.
 
 MCP tools are always discovered this way. The model sees an index of the user's servers and searches or lists them on demand. See [MCP servers](mcp-servers.md#how-the-agent-uses-the-servers).
 
@@ -129,7 +129,7 @@ Approving an MCP server through the chat records the decision on behalf of the u
 
 When a run is autonomous (`executionMode: 'autonomous'`, see [agent](agent.md#autonomous-mode)) the harness stands in for the user in one place and refuses to in the rest:
 
-- Questions the model asks with `ask_user` go to a small evaluator skill. It sees the goal, the message that created the task, what the agent learned and its latest results. It answers only when that context settles the question and never grants permissions. Its answer reaches the model with a note that it is automatic, it is not stored as something the user said and it does not count as a source for identifiers, so an id it invents is still rejected by the grounding check.
+- Questions the model asks with `harness_ask_user` go to a small evaluator skill. It sees the goal, the message that created the task, what the agent learned and its latest results. It answers only when that context settles the question and never grants permissions. Its answer reaches the model with a note that it is automatic, it is not stored as something the user said and it does not count as a source for identifiers, so an id it invents is still rejected by the grounding check.
 - Approvals are never given automatically beyond what an interactive run already does. When something needs the user, the task is paused in the chat and resumes when the user answers.
 
 ## Language

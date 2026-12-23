@@ -3,7 +3,7 @@ import { ForkStatus, answerForks, cancelForks, listForks } from 'openloops/forks
 
 /**
  * What a back office screen can do with the forks of a conversation: read the ones that wait with their question, answer them and cancel the rest.
- * The model does the same with the tools `check_forks`, `reply_to_fork` and `cancel_forks`.
+ * The model does the same with the tools `harness_check_forks`, `harness_reply_to_fork` and `harness_cancel_forks`.
  */
 async function answer (parentChatId: string) {
     const logger = new Logger()

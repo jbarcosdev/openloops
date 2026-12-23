@@ -341,6 +341,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 - [Automations](docs/automations.md)
 - [Chats](docs/chats.md)
 - [User management](docs/users.md)
+- [Upgrading to 0.45](docs/upgrading-to-0.45.md)
 - [Upgrading to 0.33](docs/upgrading-to-0.33.md)
 - [Migrating to 0.11](docs/migrating-to-0.11.md)
 - [Authentication](docs/authentication.md)
