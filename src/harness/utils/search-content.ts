@@ -3,6 +3,7 @@ export interface SearchMatch {
     record: any
     offset?: number
     section?: string
+    paragraph?: number
     missing?: string[]
     partial?: boolean
 }
@@ -29,6 +30,7 @@ interface Fragment {
     record: any
     offset?: number
     section?: string
+    paragraph?: number
     values: Value[]
     labels: string
 }
@@ -222,23 +224,46 @@ function csvFragments (text: string, path: string): Fragment[] | undefined {
 function textFragments (text: string, path: string): Fragment[] {
     const fragments: Fragment[] = []
     let section: string | undefined
+    let sectionId = 0
     let header: string | undefined
-    let block: { start: number; end: number; body: boolean; section?: string } | undefined
+    let block: { start: number; end: number; body: boolean; section?: string; sectionId: number } | undefined
 
-    const add = (start: number, record: string, body: string, labels: string, under?: string) => {
-        fragments.push({ path, record, offset: start, ...(under ? { section: under } : {}), values: [{ path, text: body }], labels: `${under ?? ''} ${labels}` })
+    const paragraphs: { offset: number; number: number; sectionId: number }[] = []
+    let previousBlank = true
+
+    const paragraphAt = (offset: number, id: number): number | undefined => {
+        let low = 0
+        let high = paragraphs.length - 1
+        let found: number | undefined
+
+        while (low <= high) {
+            const middle = (low + high) >> 1
+
+            if (paragraphs[middle].offset <= offset) {
+                found = middle
+                low = middle + 1
+            } else high = middle - 1
+        }
+
+        if (found === undefined) return 1
+
+        return paragraphs[found].sectionId === id ? paragraphs[found].number : 1
+    }
+
+    const add = (start: number, record: string, body: string, labels: string, under?: string, paragraph?: number) => {
+        fragments.push({ path, record, offset: start, ...(under ? { section: under } : {}), ...(paragraph ? { paragraph } : {}), values: [{ path, text: body }], labels: `${under ?? ''} ${labels}` })
     }
 
     let lone: Line | undefined
 
-    const addPassages = (start: number, end: number, under?: string) => {
-        for (const { offset, passage } of passagesOf(text, start, end)) add(offset, passage, passage, '', under)
+    const addPassages = (start: number, end: number, under?: string, id?: number) => {
+        for (const { offset, passage } of passagesOf(text, start, end)) add(offset, passage, passage, '', under, id === undefined ? undefined : paragraphAt(offset, id))
     }
 
     const flush = () => {
         if (!block) return
 
-        addPassages(block.start, block.end, block.section)
+        addPassages(block.start, block.end, block.section, block.sectionId)
         block = undefined
     }
 
@@ -256,6 +281,7 @@ function textFragments (text: string, path: string): Fragment[] {
 
         if (row) {
             flush()
+            previousBlank = true
             if (header === undefined) {
                 header = line.text
                 lone = line
@@ -277,14 +303,27 @@ function textFragments (text: string, path: string): Fragment[] {
         const blank = !line.text.trim()
 
         if (block && (heading && block.body || blank && block.end - block.start >= SHORT_PASSAGE_CHARS)) flush()
-        if (heading) section = line.text.replace(HEADING, '').trim()
-        if (blank) continue
+        if (heading) {
+            section = line.text.replace(HEADING, '').trim()
+            sectionId++
+        }
 
-        if (!block) block = { start: line.start, end: line.end, body: false, section }
+        if (blank) {
+            previousBlank = true
+            continue
+        }
+
+        if (!heading && previousBlank) paragraphs.push({ offset: line.start, number: (paragraphs.at(-1)?.sectionId === sectionId ? paragraphs.at(-1)!.number : 0) + 1, sectionId })
+        previousBlank = heading
+
+        if (!block) block = { start: line.start, end: line.end, body: false, section, sectionId }
 
         block.end = line.end
         block.body = block.body || !heading
-        if (heading) block.section = section
+        if (heading) {
+            block.section = section
+            block.sectionId = sectionId
+        }
         if (block.end - block.start >= MAX_PASSAGE_CHARS) flush()
     }
 
@@ -414,6 +453,16 @@ export function searchDocuments<T> (documents: SearchDocument<T>[], query: strin
     return { matches: rank(fragments, query).map(({ match, fragment }) => ({ ...match, meta: fragment.meta })), incomplete }
 }
 
+/** The paragraph that holds the words, not the one where the passage starts: a passage joins short paragraphs, so the model would count them wrong. A passage that starts with the title of its section does not count the title as a paragraph. */
+function hitParagraph (fragment: Fragment, hasAny: (text: string) => boolean): number | undefined {
+    if (!fragment.paragraph || typeof fragment.record !== 'string') return fragment.paragraph
+
+    const paragraphs = fragment.record.split(/\n[ \t]*\n/).filter(chunk => chunk.trim() && !(HEADING.test(chunk.trim()) && !chunk.trim().includes('\n')))
+    const index = paragraphs.findIndex(hasAny)
+
+    return fragment.paragraph + Math.max(index, 0)
+}
+
 function rank<F extends Fragment & { boost?: number }> (fragments: F[], query: string): { match: SearchMatch; fragment: F }[] {
     const written = wordsOf(query).flatMap(termsOf)
     const all = [...new Map(written.map(word => [squash(toWords(word)), word])).entries()].filter(([term]) => term)
@@ -426,6 +475,13 @@ function rank<F extends Fragment & { boost?: number }> (fragments: F[], query: s
         if (UNSPACED_SCRIPT.test(term)) return squashed.includes(term)
         if (term.length < MIN_PREFIX_TERM_CHARS) return `${words} `.includes(` ${term} `)
         return variantsOf(term).some(variant => words.includes(` ${variant}`) || (variant.length >= MIN_INNER_TERM_CHARS && squashed.includes(variant)))
+    }
+
+    const hasAny = (text: string) => {
+        const words = toWords(text)
+        const squashed = squash(words)
+
+        return terms.some(([term]) => has(words, squashed, term))
     }
 
     const scanned = fragments.map(fragment => {
@@ -452,6 +508,7 @@ function rank<F extends Fragment & { boost?: number }> (fragments: F[], query: s
         .sort((a, b) => b.score - a.score)
         .map(({ fragment, values, labelled, exact }) => {
             const { path, record, offset, section } = fragment
+            const paragraph = hitParagraph(fragment, hasAny)
             const hits = values.filter(value => terms.some(([term]) => has(value.words, value.squashed, term)))
             const missing = exact ? [] : terms.filter((_, index) => !labelled[index]).map(([, word]) => word)
 
@@ -460,6 +517,7 @@ function rank<F extends Fragment & { boost?: number }> (fragments: F[], query: s
                 ...(offset === undefined ? excerptOf(record, values, hits.map(value => value.path)) : { record }),
                 ...(offset === undefined ? {} : { offset }),
                 ...(section ? { section } : {}),
+                ...(paragraph ? { paragraph } : {}),
                 ...(missing.length ? { missing } : {}),
             }
 

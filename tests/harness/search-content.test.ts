@@ -146,4 +146,23 @@ describe('searchContent', () => {
         expect(search(`${'a'.repeat(2_000_000)} needle`, 'needle')).toHaveLength(1)
         expect(Date.now() - started).toBeLessThan(2000)
     })
+
+    it('says the number of the paragraph inside its section, counted from 1 in each section', () => {
+        const filler = 'Standard terms apply here. '.repeat(10)
+        const text = `## Page 1\n\n${filler}\n\n${filler}\n\n## Page 2\n\n${filler}\n\n${filler}\n\nThe deposit is 4500 USD.\n\n${filler}`
+
+        expect(search(text, 'deposit 4500')[0]).toMatchObject({ section: 'Page 2', paragraph: 3 })
+        expect(search(text, 'deposit 4500')[0].record).toContain('The deposit is 4500 USD.')
+    })
+
+    it('starts at 1 when the passage begins with the title of its section', () => {
+        const text = '## Page 1\n\nFirst page text.\n\nMore first page text.\n\n## Page 2\n\nThe deposit is 4500 USD.'
+
+        expect(search(text, 'deposit')[0]).toMatchObject({ section: 'Page 2', paragraph: 1 })
+    })
+
+    it('gives no paragraph to the rows of a table or to structured data', () => {
+        expect(search('## Prices\n\n| name | price |\n| item 150 | 150 USD |', 'item 150')[0].paragraph).toBeUndefined()
+        expect(search({ notes: [{ text: 'deposit 4500' }] }, 'deposit')[0].paragraph).toBeUndefined()
+    })
 })

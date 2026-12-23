@@ -111,7 +111,7 @@ describe('attachments', () => {
         await send([{ name: 'long.txt', text: `START OF FILE\n${'filler line\n'.repeat(5000)}\n## Sanctions\n\nclausula penal: 500 USD\n` }])
 
         const output: any = env.actions().find(action => action.name === 'read_context')!.output
-        expect(output.matches).toEqual([{ path: '', offset: expect.any(Number), section: 'Sanctions', record: '## Sanctions\n\nclausula penal: 500 USD' }])
+        expect(output.matches).toEqual([{ path: '', offset: expect.any(Number), section: 'Sanctions', paragraph: 1, record: '## Sanctions\n\nclausula penal: 500 USD' }])
     })
 
     it('rejects an attachment without data or text', async () => {

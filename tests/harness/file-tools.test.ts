@@ -1,6 +1,6 @@
 import { ObjectId } from 'nanosaas/db'
 import { uploadFile } from '@services/files'
-import { MemoryFileStorage, act, say, useHarness } from '../support'
+import { MemoryFileStorage, act, makePdf, say, useHarness } from '../support'
 
 describe('the file tools', () => {
     const env = useHarness()
@@ -73,6 +73,15 @@ describe('the file tools', () => {
             expect(JSON.stringify(data.matches)).toContain('4500 USD')
             expect(data.content).toBeUndefined()
             expect(JSON.stringify(data).length).toBeLessThan(10000)
+        })
+
+        it('tells the page and the paragraph where a passage of a PDF is', async () => {
+            const contract = makePdf(Array.from({ length: 30 }, (_, page) => Array.from({ length: 6 }, (_, row) => page === 20 && row === 4 ? 'Clause 21.5 The tenant must pay a deposit of 4500 USD before the start date.' : `Clause ${page + 1}.${row + 1} Standard terms apply to this paragraph.`)))
+            const file = await uploadFile({ payload: { name: 'contract.pdf', mimeType: 'application/pdf', data: contract }, files: { storage }, actor: env.user })
+            const data: any = (await read(String(file._id), { find: 'tenant deposit' })).output
+
+            expect(data.matches[0]).toMatchObject({ section: 'Page 21', paragraph: 5 })
+            expect(data.matches[0].record).toContain('deposit of 4500 USD')
         })
 
         it('does not open the file of someone else', async () => {
