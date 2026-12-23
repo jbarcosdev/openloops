@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.44.1
+
+### Changed
+
+- The wake-up of the parent by its forks (`source: 'fork'`) skips the `fast_responder` and goes straight to the reasoning engine, as an autonomous run does. The message is data about the work in the background, so the fast responder could answer it without reading the results. `RunContext` has a new `source` field (`'user'` or `'fork'`).
+
 ## 0.44.0
 
 ### Added
