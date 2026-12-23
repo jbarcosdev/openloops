@@ -45,6 +45,7 @@ import type { FilesConfig } from '@services/files'
 import { ResolvedFilesConfig, resolveFilesConfig } from '@services/files/utils/settings'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
+import { createFileTools } from './file-tools'
 import { createForkTools, validateForkOptions, DEFAULT_MAX_FORK_DEPTH } from './fork-tools'
 import type { ForkOptions } from './fork-tools'
 import { countForks } from '@services/forks'
@@ -362,6 +363,14 @@ export class Agent {
         this.filesConfig = agentOptions.files ? resolveFilesConfig(agentOptions.files) : undefined
 
         if (this.filesConfig && this.attachmentLimits.maxImageBytes > this.filesConfig.maxFileBytes) throw new Error('[AGENT] attachments.maxImageBytes cannot be greater than files.maxFileBytes: an image that large could not be stored')
+
+        if (this.filesConfig) {
+            this._tools = [...this._tools, ...createFileTools({
+                actor: () => this.actor!,
+                organizationId: () => this.filesOrganization(),
+                link: id => this.fileLinkOf(id),
+            })]
+        }
 
         const { model: compactionModel, ...compaction } = agentOptions.compaction ?? {}
         this.compaction = { ...DEFAULT_COMPACTION, ...compaction }
@@ -1831,6 +1840,10 @@ export class Agent {
         return this.filesConfig?.viewerUrl ? `${this.filesConfig.viewerUrl}/${fileId}` : undefined
     }
 
+    private async filesOrganization (): Promise<string | undefined> {
+        return this.currentChat.organizationId ? String(this.currentChat.organizationId) : await this.organization()
+    }
+
     private runFiles (): RunFiles | undefined {
         if (!this.filesConfig) return undefined
 
@@ -1838,7 +1851,7 @@ export class Agent {
             files: this.filesConfig,
             limits: this.attachmentLimits,
             actor: () => this.actor!,
-            organization: async () => this.currentChat.organizationId ? String(this.currentChat.organizationId) : await this.organization(),
+            organization: () => this.filesOrganization(),
             transcriber: () => ({ model: (this.imageModel ?? this.model!).model, version: imageTranscriber.version! }),
             readImage: (image, name) => this.transcribeImage(image, name),
             link: id => this.fileLinkOf(id),
