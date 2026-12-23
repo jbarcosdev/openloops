@@ -45,7 +45,7 @@ import type { FilesConfig } from '@services/files'
 import { ResolvedFilesConfig, resolveFilesConfig } from '@services/files/utils/settings'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
-import { createFileTools } from './file-tools'
+import { createFileTools, FILE_TOOL_NAMES } from './file-tools'
 import { createForkTools, validateForkOptions, DEFAULT_MAX_FORK_DEPTH } from './fork-tools'
 import type { ForkOptions } from './fork-tools'
 import { countForks } from '@services/forks'
@@ -365,6 +365,9 @@ export class Agent {
         if (this.filesConfig && this.attachmentLimits.maxImageBytes > this.filesConfig.maxFileBytes) throw new Error('[AGENT] attachments.maxImageBytes cannot be greater than files.maxFileBytes: an image that large could not be stored')
 
         if (this.filesConfig) {
+            const taken = this._tools.find(tool => FILE_TOOL_NAMES.includes(tool.name))
+            if (taken) throw new Error(`[AGENT] The files option adds the tools ${FILE_TOOL_NAMES.join(' and ')}, and there is already a tool named "${taken.name}"`)
+
             this._tools = [...this._tools, ...createFileTools({
                 actor: () => this.actor!,
                 organizationId: () => this.filesOrganization(),

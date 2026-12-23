@@ -6,6 +6,7 @@ import { readValue } from './utils/read-value'
 
 export const LIST_FILES = 'list_files'
 export const READ_FILE = 'read_file'
+export const FILE_TOOL_NAMES = [LIST_FILES, READ_FILE]
 
 /** Files in one page of `list_files`. Each entry is about 250 characters (id, name, type, size, date and link), so a page is about 5000 characters, a twentieth of what the harness offloads to the workspace (`DEFAULT_OFFLOAD_THRESHOLD_CHARS`, 100000). */
 const FILES_PER_PAGE = 20

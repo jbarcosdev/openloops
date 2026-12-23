@@ -1,4 +1,5 @@
 import { ObjectId } from 'nanosaas/db'
+import { Tool } from '@tools/tool'
 import { uploadFile } from '@services/files'
 import { MemoryFileStorage, act, makePdf, say, useHarness } from '../support'
 
@@ -98,6 +99,13 @@ describe('the file tools', () => {
         await env.send(env.agent(), 'hello')
 
         expect(JSON.stringify(env.llm.call(0).toolList)).not.toContain('list_files')
+    })
+
+    it('refuses to start when a tool of the caller has the name of a file tool', () => {
+        const own = new Tool({ name: 'read_file', description: 'Reads a file of the disk', parameters: { type: 'object', properties: {}, required: [] }, handler: async () => ({ data: {} }) })
+
+        expect(() => env.agent([own], [], { files: { storage } })).toThrow('there is already a tool named "read_file"')
+        expect(() => env.agent([own])).not.toThrow()
     })
 
     it('does not change the tools of the caller', () => {
