@@ -25,6 +25,7 @@ export interface RunContext {
     actor: ActorLike
     requestContext?: RequestContext
     currentMessage: string
+    source: 'user' | 'fork'
     attachments?: AttachmentView[]
     images?: LLMImage[]
     history?: ChatMessage[]

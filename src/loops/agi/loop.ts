@@ -93,7 +93,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     private async fastResponder (ctx: RunContext, harness: Harness): Promise<void> {
-        if (harness.executionMode === 'autonomous') {
+        if (harness.executionMode === 'autonomous' || ctx.source === 'fork') {
             harness.setNextNode(this.nodes.reasoning_engine)
             return
         }

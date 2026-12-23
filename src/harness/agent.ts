@@ -1928,6 +1928,7 @@ export class Agent {
             actor: this.actor!,
             requestContext: this.requestContext,
             currentMessage: this.currentMessage,
+            source: this.messageSource,
             attachments: this.attachments,
             images: this.images,
             history: historyOf(this.currentChat, this.compaction),

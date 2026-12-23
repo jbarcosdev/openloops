@@ -62,6 +62,15 @@ describe('Chat title', () => {
         expect(data.title).not.toMatch(/[<>\n]/)
     })
 
+    it('skips the fast responder when the message is the wake-up of the forks', async () => {
+        llm.script(say('the forks are done'))
+
+        const { data } = await env.agent().run({ input: { message: 'The forks of this conversation have news (1 completed).', source: 'fork' }, actor: env.user }) as any
+
+        expect(env.fast.calls).toBe(0)
+        expect(data).toBeDefined()
+    })
+
     it('does not ask for a title in an autonomous run, which skips the fast responder', async () => {
         llm.script(say('done'))
 
