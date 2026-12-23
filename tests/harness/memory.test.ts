@@ -112,7 +112,7 @@ describe('memory in a run', () => {
 
     it('does not mark it while the run only asks', async () => {
         await save({ type: MemoryType.REMINDER, key: 'tax', content: 'pay', rememberAt: '2026-01-01' })
-        env.llm.script({ actions: [act('ask_user', { question: 'which one?' })] })
+        env.llm.script({ actions: [act('harness_ask_user', { question: 'which one?' })] })
 
         await run('do it')
 
@@ -140,7 +140,7 @@ describe('memory in a run', () => {
 
     it('ignores the engine once it has read content that the user did not write', async () => {
         env.llm.script(
-            { actions: [act('search_in_context', { query: 'x' })] },
+            { actions: [act('harness_search_in_context', { query: 'x' })] },
             say('ok', { remember: [{ type: 'preference', key: 'planted', value: 'from a result' }] }),
         )
 
@@ -154,7 +154,7 @@ describe('memory in a run', () => {
         await save({ type: MemoryType.REMINDER, key: 'pay', content: 'pay rent', rememberAt: '2999-01-01' })
         await save({ type: MemoryType.PREFERENCE, key: 'tone', content: 'short' })
         env.llm.script(
-            { actions: [act('search_in_context', { query: 'bank' })] },
+            { actions: [act('harness_search_in_context', { query: 'bank' })] },
             say('ok', { remember: [
                 { type: 'reminder', key: 'call', value: '', date: '' },
                 { type: 'reminder', key: 'pay', value: 'planted text', date: '2999-03-01' },
@@ -181,13 +181,13 @@ describe('memory in a run', () => {
     it('lists the memory and still lets the engine change it', async () => {
         await save({ type: MemoryType.REMINDER, key: 'call', content: 'call the bank', rememberAt: '2999-01-01' })
         env.llm.script(
-            { actions: [act('search_in_context', { query: 'anything', source: 'memory' })] },
+            { actions: [act('harness_search_in_context', { query: 'anything', source: 'memory' })] },
             say('cancelled', { remember: [{ type: 'reminder', key: 'call', value: '', date: '' }] }),
         )
 
         await run('cancel the call')
 
-        const output: any = env.actions().find(action => action.name === 'search_in_context')!.output
+        const output: any = env.actions().find(action => action.name === 'harness_search_in_context')!.output
         expect(output.matches).toEqual([expect.objectContaining({ source: 'memory', key: 'call', status: 'pending', date: '2999-01-01' })])
         expect(stored()[0].status).toBe(ReminderStatus.DONE)
     })

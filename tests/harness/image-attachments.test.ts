@@ -9,7 +9,7 @@ describe('image attachments', () => {
     const env = useHarness()
 
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])
-    const answer = { actions: [{ tool: 'respond', arguments: { answer: 'done' } }] }
+    const answer = { actions: [{ tool: 'harness_respond', arguments: { answer: 'done' } }] }
 
     let transcriber: jest.SpyInstance
     let vision: jest.SpyInstance

@@ -7,6 +7,7 @@ import { Workspace } from './workspace'
 import { ContextSearchArgs, ContextSearchResult, ContextSearchScope, ContextSource } from './context-search'
 import type { WorkspaceItemProps } from '@services/workspaces/entities'
 import { describeTool } from './tool-catalog'
+import { HarnessTool } from '@tools/harness-tool'
 import { paginate, readValue } from './utils/read-value'
 
 const DEFAULT_SEARCH_LIMIT = 5
@@ -21,7 +22,7 @@ const CONTEXT_NOTICE = 'This was found in what is stored of the chats of the use
 
 export const NATIVE_TOOLS: LLMToolDefinition[] = [
     {
-        name: 'search_tools',
+        name: HarnessTool.SEARCH_TOOLS,
         description: 'Find external tools by capability. Pass a few keywords, written in the language of the tool descriptions in CONTEXT.tool_sources or of the server, each with a weight from 0.1 (marginal) to 1.0 (essential). Pass "server" with a name from CONTEXT.mcp_servers to look only in that server; with "server" the keywords are optional and the call lists its tools. Returns the matching tools; from your next turn they are in your tool list and you run them by naming them in an action.',
         parameters: {
             type: 'object',
@@ -46,13 +47,13 @@ export const NATIVE_TOOLS: LLMToolDefinition[] = [
         },
     },
     {
-        name: 'read_context',
-        description: 'Read a workspace item: a note saved with save_context, or a large tool output (use the "workspace_ref" name from its result as "name"). Supports a path into structured content, paging for long text, and "find" to search a large result or file by words, best matches first.',
+        name: HarnessTool.READ_CONTEXT,
+        description: 'Read a workspace item: a note saved with harness_save_context, or a large tool output (use the "workspace_ref" name from its result as "name"). Supports a path into structured content, paging for long text, and "find" to search a large result or file by words, best matches first.',
         parameters: {
             type: 'object',
             properties: {
                 name: { type: 'string', description: 'Name of the workspace item' },
-                chat: { type: 'string', description: 'Only for a file or note found by search_in_context: its chat_id' },
+                chat: { type: 'string', description: 'Only for a file or note found by harness_search_in_context: its chat_id' },
                 path: { type: 'string', description: 'Optional path into structured content, like results[0].id' },
                 find: { type: 'string', description: 'Words to search for inside the item (or inside "path"). Case, accents and separators are ignored. An entry with any of the words matches, and the best ones come first, so include synonyms in the same call. Returns records, table rows or passages, with "missing" listing the words an entry does not have. A large record comes as "partial" with its matching fields: read the whole one with its path' },
                 page: { type: 'integer', description: 'Page of "find" results, starting at 1' },
@@ -63,7 +64,7 @@ export const NATIVE_TOOLS: LLMToolDefinition[] = [
         },
     },
     {
-        name: 'search_in_context',
+        name: HarnessTool.SEARCH_IN_CONTEXT,
         description: 'Search by words everything stored from the chats of the user: messages (including older ones that you no longer see in CONTEXT), attached files, saved notes and the memory of the user. It does not search what tools returned. Use it when the answer is not in front of you and may have been said or shared before. Results come best first, recent ones weighing a bit more, each with its chat, date and source.',
         parameters: {
             type: 'object',
@@ -79,8 +80,8 @@ export const NATIVE_TOOLS: LLMToolDefinition[] = [
         },
     },
     {
-        name: 'save_context',
-        description: 'Save a note in the task workspace to reuse it later, either with read_context or by referencing "{{context.<name>}}" in tool arguments. Use it for facts, decisions or intermediate results worth keeping.',
+        name: HarnessTool.SAVE_CONTEXT,
+        description: 'Save a note in the task workspace to reuse it later, either with harness_read_context or by referencing "{{context.<name>}}" in tool arguments. Use it for facts, decisions or intermediate results worth keeping.',
         parameters: {
             type: 'object',
             properties: {
@@ -92,7 +93,7 @@ export const NATIVE_TOOLS: LLMToolDefinition[] = [
         },
     },
     {
-        name: 'ask_user',
+        name: HarnessTool.ASK_USER,
         description: 'Pause the task and ask the user a question. Use it only when you cannot continue without information that only the user can provide. Their answer comes back as the result of this action.',
         parameters: {
             type: 'object',
@@ -103,7 +104,7 @@ export const NATIVE_TOOLS: LLMToolDefinition[] = [
         },
     },
     {
-        name: 'respond',
+        name: HarnessTool.RESPOND,
         description: 'Deliver your final answer to the user and end the task. Use it once, when you have what you need or when you cannot do more. Do not combine it with actions whose results you still need.',
         parameters: {
             type: 'object',
@@ -147,10 +148,10 @@ export class NativeTools {
 
     private async execute (task: AgentTask, name: string, args: Record<string, any>): Promise<any> {
         switch (name) {
-            case 'search_tools': return await this.searchTools(args)
-            case 'read_context': return this.readContext(task, args)
-            case 'search_in_context': return this.searchInContext(args)
-            case 'save_context': return this.saveContext(task, args)
+            case HarnessTool.SEARCH_TOOLS: return await this.searchTools(args)
+            case HarnessTool.READ_CONTEXT: return this.readContext(task, args)
+            case HarnessTool.SEARCH_IN_CONTEXT: return this.searchInContext(args)
+            case HarnessTool.SAVE_CONTEXT: return this.saveContext(task, args)
             default: throw new Error(`"${name}" is interpreted by the runtime and cannot be executed`)
         }
     }
@@ -247,7 +248,7 @@ export class NativeTools {
             taskId: task.id,
             content,
             description: args.description,
-            source: 'save_context',
+            source: HarnessTool.SAVE_CONTEXT,
         })
 
         return { saved: name }

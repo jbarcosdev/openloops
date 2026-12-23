@@ -4,7 +4,7 @@ describe('limits of attachments and files', () => {
     const env = useHarness()
     const storage = new MemoryFileStorage()
 
-    const answer = { actions: [{ tool: 'respond', arguments: { answer: 'done' } }] }
+    const answer = { actions: [{ tool: 'harness_respond', arguments: { answer: 'done' } }] }
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
 
     const send = (agent: ReturnType<typeof env.agent>, attachments: any[]) => agent.run({ input: { message: 'read this', attachments }, actor: env.user })

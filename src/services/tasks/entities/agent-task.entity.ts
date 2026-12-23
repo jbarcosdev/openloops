@@ -1,5 +1,6 @@
 import { ObjectId } from 'nanosaas/db'
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
+import { HarnessTool } from '@tools/harness-tool'
 import type { LLMMessage, ThinkingEffort } from '@clients/llm/llm-types'
 import type { LLMRequestRefs } from '@services/llmcalls/utils/save-request'
 import { AgentAction, ActionDescriptor, truncateForPrompt, PREVIEW_CHARS } from './agent-action.entity'
@@ -88,11 +89,11 @@ export interface CollectedRefs {
 	contexts: string[]
 }
 
-export const ASK_USER = 'ask_user'
-export const SEARCH_TOOLS = 'search_tools'
-export const RESPOND = 'respond'
-export const SAVE_CONTEXT = 'save_context'
-export const NATIVE_TOOL_NAMES = [SEARCH_TOOLS, 'read_context', 'search_in_context', SAVE_CONTEXT, ASK_USER, RESPOND]
+export const ASK_USER = HarnessTool.ASK_USER
+export const SEARCH_TOOLS = HarnessTool.SEARCH_TOOLS
+export const RESPOND = HarnessTool.RESPOND
+export const SAVE_CONTEXT = HarnessTool.SAVE_CONTEXT
+export const NATIVE_TOOL_NAMES: string[] = [HarnessTool.SEARCH_TOOLS, HarnessTool.READ_CONTEXT, HarnessTool.SEARCH_IN_CONTEXT, HarnessTool.SAVE_CONTEXT, HarnessTool.ASK_USER, HarnessTool.RESPOND]
 export const AUTOMATIC_ANSWER = 'automatic'
 const AUTOMATIC_ANSWER_NOTE = 'The user is not available. This answer was written by an automatic evaluator from the context of the task, not by the user. Use your judgment and do not take it as certain.'
 
@@ -227,7 +228,7 @@ function isNativeTool (name?: string): boolean {
 	return NATIVE_TOOL_NAMES.includes(name as string)
 }
 
-const NOT_JSON_MESSAGE = 'Your last response was not a JSON object, so nothing in it was read or executed. Reply again with ONLY the JSON object (reasoning, state, actions). In "actions" put the tool calls you need next; if you already have what you need, use a respond action whose "answer" is the text for the user. If the text you wrote was your answer for the user, put it in the "answer" of a respond action.'
+const NOT_JSON_MESSAGE = 'Your last response was not a JSON object, so nothing in it was read or executed. Reply again with ONLY the JSON object (reasoning, state, actions). In "actions" put the tool calls you need next; if you already have what you need, use a harness_respond action whose "answer" is the text for the user. If the text you wrote was your answer for the user, put it in the "answer" of a harness_respond action.'
 
 function definedOnly<T extends Record<string, any>> (value?: T): Partial<T> {
 	return Object.fromEntries(Object.entries(value ?? {}).filter(([, item]) => item !== undefined)) as Partial<T>
@@ -575,7 +576,7 @@ export class AgentTask extends BaseEntity {
 
 		if (!requests.length) {
 			const action = this.addAction({ name: INVALID_RESPONSE, args: {}, stepId: `${turn}_1`, turn, author: opts?.author, answerId: opts?.meta?.answerId })
-			action.markFailed({ message: opts?.notJson ? NOT_JSON_MESSAGE : 'Your response had no actions. Return at least one action; to finish the task use the respond tool with your final answer.', retryable: false })
+			action.markFailed({ message: opts?.notJson ? NOT_JSON_MESSAGE : 'Your response had no actions. Return at least one action; to finish the task use the harness_respond tool with your final answer.', retryable: false })
 			return [action]
 		}
 
@@ -592,8 +593,8 @@ export class AgentTask extends BaseEntity {
 
 			const invalid = !name ? 'Each action needs a "tool" name'
 				: badArguments ? badArguments
-				: name === ASK_USER && !String(args.question ?? '').trim() ? 'ask_user requires a non-empty "question"'
-				: name === RESPOND && !String(args.answer ?? '').trim() ? 'respond requires a non-empty "answer"'
+				: name === ASK_USER && !String(args.question ?? '').trim() ? 'harness_ask_user requires a non-empty "question"'
+				: name === RESPOND && !String(args.answer ?? '').trim() ? 'harness_respond requires a non-empty "answer"'
 				: undefined
 
 			if (invalid) action.markFailed({ message: invalid, retryable: false })

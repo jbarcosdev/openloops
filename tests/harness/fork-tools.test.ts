@@ -24,7 +24,7 @@ describe('the fork tools', () => {
     })
 
     it('asks the user once before starting the forks, then starts one per element', async () => {
-        env.llm.script({ actions: [act('start_forks', { instruction: 'Register the invoice', items })] })
+        env.llm.script({ actions: [act('harness_start_forks', { instruction: 'Register the invoice', items })] })
 
         const first: any = await env.send(agent(), 'register these invoices')
 
@@ -61,7 +61,7 @@ describe('the fork tools', () => {
         env.llm.script(say('hi'))
         await env.send(env.agent(), 'hello')
 
-        expect(JSON.stringify(env.llm.call(0).toolList)).not.toContain('start_forks')
+        expect(JSON.stringify(env.llm.call(0).toolList)).not.toContain('harness_start_forks')
     })
 
     it('refuses to start forks from a fork', async () => {
@@ -70,7 +70,7 @@ describe('the fork tools', () => {
         await env.send(agent(), 'hello')
         const chat = env.db.chats.all()[0]
         env.db.chats.patch(chat._id, { parentChatId: new ObjectId(parent) })
-        env.llm.script({ actions: [act('start_forks', { instruction: 'x', items })] }, say('cannot'), say('cannot'))
+        env.llm.script({ actions: [act('harness_start_forks', { instruction: 'x', items })] }, say('cannot'), say('cannot'))
         const second: any = await env.send(agent(), 'again', chat._id.toString())
 
         expect(second.data.state.status).toBe(AgentStatus.AWAITING_USER_CONFIRMATION)

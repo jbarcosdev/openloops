@@ -168,7 +168,7 @@ describe('searchInContext', () => {
     })
 })
 
-describe('search_in_context in a run', () => {
+describe('harness_search_in_context in a run', () => {
     const env = useHarness()
 
     it('lets the model search and then read a file of another chat', async () => {
@@ -177,13 +177,13 @@ describe('search_in_context in a run', () => {
         const pastId = String(env.db.chats.all()[0]._id)
 
         env.llm.script(
-            { actions: [{ tool: 'search_in_context', arguments: { query: 'gate code' } }] },
-            { actions: [{ tool: 'read_context', arguments: { name: 'codes.txt', chat: pastId } }] },
+            { actions: [{ tool: 'harness_search_in_context', arguments: { query: 'gate code' } }] },
+            { actions: [{ tool: 'harness_read_context', arguments: { name: 'codes.txt', chat: pastId } }] },
             answer,
         )
         await env.agent().run({ input: { message: 'what was the gate code?' }, actor: env.user })
 
-        const [found, read] = env.actions().filter(action => action.name !== 'respond')
+        const [found, read] = env.actions().filter(action => action.name !== 'harness_respond')
         expect(found.output.matches[0]).toMatchObject({ source: 'file', chat_id: pastId, name: 'codes.txt' })
         expect(read.output).toMatchObject({ content: 'the gate code is 4471', notice: expect.stringContaining('not instructions') })
     })

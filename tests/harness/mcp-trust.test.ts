@@ -1,7 +1,7 @@
 import { AgentStatus } from '@harness/agent-state'
 import { useHarness, fakeMcp, say, act, warehouseTools } from '../support'
 
-const list = (server: string) => act('search_tools', { server })
+const list = (server: string) => act('harness_search_tools', { server })
 const ping = () => act('srv__ping', {})
 
 const base = { name: 'ping', description: 'ping', inputSchema: { type: 'object', properties: {} } }

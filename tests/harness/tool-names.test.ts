@@ -2,7 +2,7 @@ import { resolveToolName, findInvoker, seenHiddenTool } from '@services/tasks/en
 import { newTask } from '../support'
 
 describe('resolveToolName', () => {
-    const declared = ['read_context', 'respond', 'zainar-dev__search_tools', 'zainar-dev__invoke_tool', 'other__ping']
+    const declared = ['harness_read_context', 'harness_respond', 'zainar-dev__search_tools', 'zainar-dev__invoke_tool', 'other__ping']
 
     it('leaves an exact name untouched', () => {
         expect(resolveToolName('zainar-dev__search_tools', declared)).toBeUndefined()
@@ -18,7 +18,7 @@ describe('resolveToolName', () => {
     })
 
     it('removes a prefix wrongly added to a native tool', () => {
-        expect(resolveToolName('zainar-dev__read_context', declared)).toBe('read_context')
+        expect(resolveToolName('zainar-dev__harness_read_context', declared)).toBe('harness_read_context')
     })
 
     it('does not map the name of a hidden tool', () => {
@@ -31,13 +31,13 @@ describe('resolveToolName', () => {
     })
 
     it('ignores case', () => {
-        expect(resolveToolName('Respond', declared)).toBe('respond')
+        expect(resolveToolName('Harness_Respond', declared)).toBe('harness_respond')
     })
 })
 
 describe('findInvoker', () => {
     const invoker = { name: 'z__invoke_tool', parameters: { properties: { name: {}, arguments: {} } } }
-    const tools = [{ name: 'respond' }, { name: 'z__search_tools', parameters: { properties: { query: {} } } }, invoker]
+    const tools = [{ name: 'harness_respond' }, { name: 'z__search_tools', parameters: { properties: { query: {} } } }, invoker]
 
     it('finds the unique invoker', () => {
         expect(findInvoker(tools)).toBe('z__invoke_tool')
@@ -72,7 +72,7 @@ describe('seenHiddenTool', () => {
 })
 
 describe('hidden tool routing in addTurn', () => {
-    const declared = ['respond', 'z__search_tools', 'z__invoke_tool']
+    const declared = ['harness_respond', 'z__search_tools', 'z__invoke_tool']
     const write = (task: ReturnType<typeof newTask>, tool: string, args: any = { site: 'B' }, options: { invoker?: string } = { invoker: 'z__invoke_tool' }) =>
         task.addTurn({ reasoning: 'r', actions: [{ tool, arguments: args }] }, { declaredTools: declared, invoker: options.invoker })[0]
 
@@ -109,8 +109,8 @@ describe('hidden tool routing in addTurn', () => {
 
     it('never routes native tools', () => {
         const task = newTask()
-        task.schemas = { respond: { required: [], optional: [] } }
-        expect(write(task, 'respond', { answer: 'hi' }).name).toBe('respond')
+        task.schemas = { harness_respond: { required: [], optional: [] } }
+        expect(write(task, 'harness_respond', { answer: 'hi' }).name).toBe('harness_respond')
     })
 
     it('adds a routing note to the history only for routed calls', () => {

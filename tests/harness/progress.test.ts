@@ -2,7 +2,7 @@ import { idleTurns } from '@harness/progress'
 import { AgentTask } from '@services/tasks/entities/agent-task.entity'
 import { newTask } from '../support'
 
-const tools = ['ext', 'other_ext', 'read_context', 'save_context', 'ask_user', 'respond']
+const tools = ['ext', 'other_ext', 'harness_read_context', 'harness_save_context', 'harness_ask_user', 'harness_respond']
 
 function turn (task: AgentTask, calls: { tool: string, args?: Record<string, unknown>, output?: unknown, fails?: boolean }[]) {
     const actions = task.addTurn({ reasoning: 'r', actions: calls.map(call => ({ tool: call.tool, arguments: call.args ?? {} })) }, { declaredTools: tools })
@@ -79,11 +79,11 @@ describe('idle turns', () => {
 
     it('does not take a note that the model saves as something new, but a new part that it reads is', () => {
         const task = newTask()
-        turn(task, [{ tool: 'save_context', args: { name: 'n1', content: 'x' } }])
-        turn(task, [{ tool: 'save_context', args: { name: 'n2', content: 'y' } }])
+        turn(task, [{ tool: 'harness_save_context', args: { name: 'n1', content: 'x' } }])
+        turn(task, [{ tool: 'harness_save_context', args: { name: 'n2', content: 'y' } }])
         expect(idleTurns(task).turns).toBe(2)
 
-        turn(task, [{ tool: 'read_context', args: { name: 'out_1', path: 'rows[0]' }, output: { row: 0 } }])
+        turn(task, [{ tool: 'harness_read_context', args: { name: 'out_1', path: 'rows[0]' }, output: { row: 0 } }])
         expect(idleTurns(task).turns).toBe(0)
     })
 
@@ -91,7 +91,7 @@ describe('idle turns', () => {
         const task = newTask()
         turn(task, [{ tool: 'ext', args: { query: 'spotify invoice' }, output: { query: 'spotify invoice', results: [], total: 0 } }])
         turn(task, [{ tool: 'ext', args: { query: 'invoice spotify 2026' }, output: { query: 'invoice spotify 2026', results: [], total: 0 } }])
-        turn(task, [{ tool: 'read_context', args: { name: 'missing' }, output: { found: false, error: 'There is no workspace item named "missing"' } }])
+        turn(task, [{ tool: 'harness_read_context', args: { name: 'missing' }, output: { found: false, error: 'There is no workspace item named "missing"' } }])
 
         expect(idleTurns(task).turns).toBe(3)
     })
@@ -109,7 +109,7 @@ describe('idle turns', () => {
         const task = newTask()
         turn(task, [{ tool: 'ext', args: { id: 'a' }, output: { v: 1 } }])
         turn(task, [{ tool: 'ext', args: { id: 'a' }, output: { v: 1 } }])
-        turn(task, [{ tool: 'ask_user', args: { question: 'Which one?' }, output: { answer: 'the first' } }])
+        turn(task, [{ tool: 'harness_ask_user', args: { question: 'Which one?' }, output: { answer: 'the first' } }])
 
         expect(idleTurns(task).turns).toBe(0)
     })

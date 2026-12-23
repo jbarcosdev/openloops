@@ -72,7 +72,7 @@ function newestWithin (messages: ChatMessage[], budget: number, minimum: number)
 export function capMessage (message: ChatMessage, maxChars: number): ChatMessage {
     if ((message.content?.length ?? 0) <= maxChars) return message
 
-    return ChatMessage.factory({ ...message.toJSON(), content: `${message.content!.slice(0, maxChars)} [cut: search_in_context finds the rest]` })
+    return ChatMessage.factory({ ...message.toJSON(), content: `${message.content!.slice(0, maxChars)} [cut: harness_search_in_context finds the rest]` })
 }
 
 export function historyOf (chat: Chat, settings: CompactionSettings): ChatMessage[] | undefined {

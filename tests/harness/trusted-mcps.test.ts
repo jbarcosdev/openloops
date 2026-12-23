@@ -1,6 +1,6 @@
 import { useHarness, fakeMcp, say, act } from '../support'
 
-const list = (server: string) => act('search_tools', { server })
+const list = (server: string) => act('harness_search_tools', { server })
 
 const sofi = { name: 'sofi', url: 'https://api.sofi.cash/mcp', headers: { Authorization: 'Bearer user-token', 'X-App': 'sofi-agent' } }
 

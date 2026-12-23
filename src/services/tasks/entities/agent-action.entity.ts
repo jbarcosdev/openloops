@@ -45,7 +45,7 @@ export interface OffloadedOutput {
 }
 
 function stubNote (ref: string): string {
-	return `Partial view: the preview is only the beginning of the result. Do not take values from it as the ones you need. Load them with read_context using name "${ref}": add "path" for a section, or "find" with the text to locate an entity by name inside the result. You cannot compare long lists by eye.`
+	return `Partial view: the preview is only the beginning of the result. Do not take values from it as the ones you need. Load them with harness_read_context using name "${ref}": add "path" for a section, or "find" with the text to locate an entity by name inside the result. You cannot compare long lists by eye.`
 }
 const CLEARABLE_FIELDS = ['error', 'startedAt', 'completedAt', 'outputRef', 'outputChars', 'outputStub'] as const
 

@@ -25,7 +25,7 @@ export function act (tool: string, args: unknown = {}): ScriptedAction {
 }
 
 export function say (answer: string, extra: Omit<ScriptedTurn, 'actions'> & { actions?: ScriptedAction[] } = {}): ScriptedTurn {
-    return { actions: [act('respond', { answer })], ...extra }
+    return { actions: [act('harness_respond', { answer })], ...extra }
 }
 
 export function failWith (error: Error): ScriptedTurn {

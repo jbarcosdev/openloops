@@ -3,7 +3,7 @@ import type { LLMMessage, LLMResponse } from '@clients/llm/llm-types'
 
 const tools = [
     { name: 't_search', description: 'search', parameters: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] } },
-    { name: 'respond', description: 'answer', parameters: { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'] } },
+    { name: 'harness_respond', description: 'answer', parameters: { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'] } },
 ]
 
 const assistant = (body: Record<string, any>): LLMMessage => ({ role: 'assistant', content: JSON.stringify(body) })
@@ -27,7 +27,7 @@ describe('call modes', () => {
             expect(call.tools).toBeUndefined()
             expect(call.toolChoice).toBeUndefined()
             expect(call.messages.map(message => message.role)).toEqual(['system', 'system', 'user', 'assistant', 'user'])
-            expect(JSON.parse(call.messages[1].content as string).tool_list.map((tool: any) => tool.name)).toEqual(['t_search', 'respond'])
+            expect(JSON.parse(call.messages[1].content as string).tool_list.map((tool: any) => tool.name)).toEqual(['t_search', 'harness_respond'])
             expect(call.messages.slice(2)).toEqual(conversation)
         })
 
@@ -53,7 +53,7 @@ describe('call modes', () => {
             expect(call.toolChoice).toBe('required')
             expect(call.tools).toHaveLength(1)
             expect(call.tools![0]).toMatchObject({ name: 'step', strict: true })
-            expect(call.tools![0].parameters.properties.actions.items.properties.tool.enum).toEqual(['t_search', 'respond'])
+            expect(call.tools![0].parameters.properties.actions.items.properties.tool.enum).toEqual(['t_search', 'harness_respond'])
         })
 
         it('adds the delivery instruction and the catalog text to the system messages', () => {
@@ -72,24 +72,24 @@ describe('call modes', () => {
 
         it('turns the step call back into the JSON object of the text modes', () => {
             const { text } = readModeResponse('function_calling', 's', reply({
-                toolCalls: [{ id: 'c', name: 'step', arguments: { reasoning: 'r', state: { next: 'n' }, learned: [], actions: [{ tool: 'respond', arguments_json: '{"answer":"done"}' }] } }],
+                toolCalls: [{ id: 'c', name: 'step', arguments: { reasoning: 'r', state: { next: 'n' }, learned: [], actions: [{ tool: 'harness_respond', arguments_json: '{"answer":"done"}' }] } }],
             }))
 
-            expect(JSON.parse(text)).toEqual({ reasoning: 'r', state: { next: 'n' }, learned: [], actions: [{ tool: 'respond', arguments: { answer: 'done' } }] })
+            expect(JSON.parse(text)).toEqual({ reasoning: 'r', state: { next: 'n' }, learned: [], actions: [{ tool: 'harness_respond', arguments: { answer: 'done' } }] })
         })
 
         it('asks for the language and carries it back into the JSON object', () => {
             expect(call.tools![0].parameters.required).toContain('language')
 
             const { text } = readModeResponse('function_calling', 's', reply({
-                toolCalls: [{ id: 'c', name: 'step', arguments: { reasoning: 'r', language: 'es', state: {}, learned: [], actions: [{ tool: 'respond', arguments_json: '{"answer":"hecho"}' }] } }],
+                toolCalls: [{ id: 'c', name: 'step', arguments: { reasoning: 'r', language: 'es', state: {}, learned: [], actions: [{ tool: 'harness_respond', arguments_json: '{"answer":"hecho"}' }] } }],
             }))
 
             expect(JSON.parse(text).language).toBe('es')
         })
 
         it('recovers arguments wrapped in extra text and rejects ones that are not JSON', () => {
-            const make = (arguments_json: string) => reply({ toolCalls: [{ id: 'c', name: 'step', arguments: { reasoning: 'r', state: {}, learned: [], actions: [{ tool: 'respond', arguments_json }] } }] })
+            const make = (arguments_json: string) => reply({ toolCalls: [{ id: 'c', name: 'step', arguments: { reasoning: 'r', state: {}, learned: [], actions: [{ tool: 'harness_respond', arguments_json }] } }] })
 
             expect(JSON.parse(readModeResponse('function_calling', 's', make('Here: {"answer":"x"}')).text).actions[0].arguments).toEqual({ answer: 'x' })
             expect(() => readModeResponse('function_calling', 's', make('nope'))).toThrow('not valid JSON')
@@ -112,7 +112,7 @@ describe('call modes', () => {
 
         it('declares reflect and every catalog tool as strict and forces a tool call', () => {
             expect(call.toolChoice).toBe('required')
-            expect(call.tools!.map(tool => tool.name)).toEqual(['reflect', 't_search', 'respond'])
+            expect(call.tools!.map(tool => tool.name)).toEqual(['reflect', 't_search', 'harness_respond'])
             expect(call.tools!.every(tool => tool.strict)).toBe(true)
         })
 
@@ -155,9 +155,9 @@ describe('call modes', () => {
 
     describe('responses with several text blocks', () => {
         const search = JSON.stringify({ reasoning: 'search', state: { next: 'n' }, actions: [{ tool: 'web_search', arguments: { query: 'btc' } }] })
-        const invented = JSON.stringify({ reasoning: 'no results', state: { next: 'n' }, actions: [{ tool: 'respond', arguments: { answer: 'I could not search' } }] })
+        const invented = JSON.stringify({ reasoning: 'no results', state: { next: 'n' }, actions: [{ tool: 'harness_respond', arguments: { answer: 'I could not search' } }] })
         const analysis = JSON.stringify({ reasoning: 'I read the results', state: { next: 'answer' }, actions: [] })
-        const answer = JSON.stringify({ reasoning: 'done', state: { next: 'none' }, actions: [{ tool: 'respond', arguments: { answer: 'About 83,800 USD' } }] })
+        const answer = JSON.stringify({ reasoning: 'done', state: { next: 'none' }, actions: [{ tool: 'harness_respond', arguments: { answer: 'About 83,800 USD' } }] })
         const read = (blocks: string[], expectActions = true) => readModeResponse('plain_chat', 's', reply({ text: blocks.join(''), textBlocks: blocks }), { expectActions })
 
         it('uses the first block when two complete ones arrive, since the second is an invented continuation', () => {

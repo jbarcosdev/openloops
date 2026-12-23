@@ -24,8 +24,8 @@ describe('AgiLoop', () => {
                     state: { objective: 'find item 3', progress: 'searched' },
                     actions: [
                         act('t_get', { id: '{{step_1_1.output.results[3].id}}' }),
-                        act('save_context', { name: 'my note', content: '{"a":1}', description: 'd' }),
-                        act('read_context', { name: 'out_1_1', path: 'results[1].id' }),
+                        act('harness_save_context', { name: 'my note', content: '{"a":1}', description: 'd' }),
+                        act('harness_read_context', { name: 'out_1_1', path: 'results[1].id' }),
                     ],
                 },
                 say('Found id3 and saved a note.', { reasoning: 'Done' }),
@@ -45,7 +45,7 @@ describe('AgiLoop', () => {
             const [task] = env.tasks()
 
             expect(task.turns).toHaveLength(3)
-            expect(task.turns.every(turn => turn.mode === 'plain_chat' && turn.loopVersion === '1.24.0' && turn.skill === 'reasoning_engine' && turn.skillVersion === '2.17.0' && turn.costInUsd === 0)).toBe(true)
+            expect(task.turns.every(turn => turn.mode === 'plain_chat' && turn.loopVersion === '1.25.0' && turn.skill === 'reasoning_engine' && turn.skillVersion === '2.18.0' && turn.costInUsd === 0)).toBe(true)
         })
 
         it('uses the reasoning engine as the only skill that talks to the model', () => {
@@ -61,7 +61,7 @@ describe('AgiLoop', () => {
         })
 
         it('declares the natives (without search) plus every external tool when the catalog is small', () => {
-            expect(llm.toolNames(0)).toEqual(['read_context', 'search_in_context', 'save_context', 'ask_user', 'respond', 't_search', 't_get', 't_delete'])
+            expect(llm.toolNames(0)).toEqual(['harness_read_context', 'harness_search_in_context', 'harness_save_context', 'harness_ask_user', 'harness_respond', 't_search', 't_get', 't_delete'])
         })
 
         it('opens with the system message and the opening, with no notices yet', () => {
@@ -134,12 +134,12 @@ describe('AgiLoop', () => {
             expect(reasoning).toEqual(['I need the item list first', 'Item 3 is in the results', 'Done'])
         })
 
-        it('persists every action with its turn, including respond', () => {
+        it('persists every action with its turn, including harness_respond', () => {
             const actions = env.actions()
 
             expect(actions).toHaveLength(5)
             expect(actions.every(a => a.turn)).toBe(true)
-            expect(actions.filter(a => a.name === 'respond')).toHaveLength(1)
+            expect(actions.filter(a => a.name === 'harness_respond')).toHaveLength(1)
         })
 
         it('stores the large output once, in the workspace, and only a stub in the action', () => {
@@ -223,7 +223,7 @@ describe('AgiLoop', () => {
         })
 
         it('reports every kind of malformed action with a clear message', async () => {
-            const arrays = [act('ask_user', {}), act('search_tools', { keywords: [{ keyword: 'get', weight: 1 }] }), act('t_get', { wrong: 1 }), act('missing_tool', {}), {} as any, act('respond', {}), act('t_get', '{"id":"7"}'), act('t_get', '[1]')]
+            const arrays = [act('harness_ask_user', {}), act('harness_search_tools', { keywords: [{ keyword: 'get', weight: 1 }] }), act('t_get', { wrong: 1 }), act('missing_tool', {}), {} as any, act('harness_respond', {}), act('t_get', '{"id":"7"}'), act('t_get', '[1]')]
             llm.script({ actions: arrays }, say('ok'))
             await env.send(env.agent(w.tools), 'bad calls')
 
@@ -278,9 +278,9 @@ describe('AgiLoop', () => {
         })
     })
 
-    describe('ask_user', () => {
+    describe('harness_ask_user', () => {
         it('pauses with the question and resumes with the answer as an observation and a known fact', async () => {
-            llm.script({ state: { next: 'ask' }, actions: [act('ask_user', { question: 'Which warehouse?' })] }, say('Using the second one.'))
+            llm.script({ state: { next: 'ask' }, actions: [act('harness_ask_user', { question: 'Which warehouse?' })] }, say('Using the second one.'))
             const agent = env.agent(w.tools)
 
             let result = await env.send(agent, 'check stock')
@@ -290,7 +290,7 @@ describe('AgiLoop', () => {
             result = await env.send(agent, 'the second one', result.data._id.toString())
 
             expect(env.fast.calls).toBe(1)
-            expect(llm.observations(1)[0]).toMatchObject({ tool: 'ask_user', output: { answer: 'the second one' } })
+            expect(llm.observations(1)[0]).toMatchObject({ tool: 'harness_ask_user', output: { answer: 'the second one' } })
 
             const [key, value] = Object.entries(llm.harness(1).known ?? {}).find(([name]) => name.startsWith('user_answer_')) ?? []
             expect(key).toBeDefined()
@@ -334,7 +334,7 @@ describe('AgiLoop', () => {
 
         it('ignores the other actions of the turn that was told to stop', async () => {
             llm.repeat(20, (params) => lastHarness(params).stop_reason
-                ? say('giving up politely', { actions: [act('t_get', { id: 'z' }), act('respond', { answer: 'giving up politely' })] })
+                ? say('giving up politely', { actions: [act('t_get', { id: 'z' }), act('harness_respond', { answer: 'giving up politely' })] })
                 : { actions: [act('t_get', { id: 'same' })] })
             await env.send(env.agent(w.tools), 'loop forever')
 
@@ -352,7 +352,7 @@ describe('AgiLoop', () => {
         })
 
         it('stops a task that only reads notes that are not there and saves its own', async () => {
-            const rotate = (i: number) => (i % 2 ? act('save_context', { name: `n${i}`, content: 'x' }) : act('read_context', { name: `missing${i}` }))
+            const rotate = (i: number) => (i % 2 ? act('harness_save_context', { name: `n${i}`, content: 'x' }) : act('harness_read_context', { name: `missing${i}` }))
             llm.repeat(20, (params, i) => lastHarness(params).stop_reason ? forcedAnswer('no progress, stopping') : { actions: [rotate(i)] })
             const result = await env.send(env.agent(w.tools), 'go around in circles')
 
@@ -427,8 +427,8 @@ describe('AgiLoop', () => {
     })
 
     describe('tool names', () => {
-        it('tolerates a "functions." prefix, respond included', async () => {
-            llm.script({ actions: [act('functions.t_get', { id: 'ns' })] }, { actions: [act('functions.respond', { answer: 'prefixed ok' })] })
+        it('tolerates a "functions." prefix, harness_respond included', async () => {
+            llm.script({ actions: [act('functions.t_get', { id: 'ns' })] }, { actions: [act('functions.harness_respond', { answer: 'prefixed ok' })] })
             const result = await env.send(env.agent(w.tools), 'prefixed names')
 
             expect(w.gets).toContain('ns')
@@ -531,7 +531,7 @@ describe('AgiLoop', () => {
                 ...Array.from({ length: 16 }, (_, i) => makeTool({ name: `big__tool_${i}`, description: i === 7 ? 'sync warehouse inventory report' : `misc ${i}`, properties: { n: { type: 'string' } }, handler: async () => ({ fine: i }) })),
                 makeTool({ name: 'bad name with spaces', description: 'invalid for providers' }),
             ]
-            llm.script({ actions: [act('search_tools', { keywords: [{ keyword: 'inventory', weight: 1 }] })] }, { actions: [act('big__tool_7', { n: 'x' })] }, say('big done'))
+            llm.script({ actions: [act('harness_search_tools', { keywords: [{ keyword: 'inventory', weight: 1 }] })] }, { actions: [act('big__tool_7', { n: 'x' })] }, say('big done'))
             const result = await env.send(env.agent(many), 'sync inventory')
 
             expect(result.error).toBeUndefined()

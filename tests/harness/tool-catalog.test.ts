@@ -7,18 +7,18 @@ const make = (count: number, prefix: string, description?: string) =>
     Array.from({ length: count }, (_, i) => makeTool({ name: `${prefix}${i}`, description: description ?? `Does ${prefix}${i}` }))
 
 describe('tool catalog', () => {
-    it('lists every tool in the tools field up to 15 and hides search_tools', () => {
+    it('lists every tool in the tools field up to 15 and hides harness_search_tools', () => {
         const catalog = buildToolCatalog(make(15, 'srv__t'), NATIVE_TOOLS, [])
 
         expect(needsSearch(make(15, 'srv__t'))).toBe(false)
-        expect(catalog.tools.map(tool => tool.name)).not.toContain('search_tools')
+        expect(catalog.tools.map(tool => tool.name)).not.toContain('harness_search_tools')
         expect(catalog.tools.filter(tool => tool.name.startsWith('srv__'))).toHaveLength(15)
         expect(catalog.context).toEqual({})
     })
 
     it('with no external tools offers only the natives without search', () => {
         const catalog = buildToolCatalog([], NATIVE_TOOLS, [])
-        expect(catalog.tools.map(tool => tool.name)).toEqual(NATIVE_TOOLS.map(tool => tool.name).filter(name => name !== 'search_tools'))
+        expect(catalog.tools.map(tool => tool.name)).toEqual(NATIVE_TOOLS.map(tool => tool.name).filter(name => name !== 'harness_search_tools'))
     })
 
     it('over 15 tools offers search and summarizes the sources', () => {

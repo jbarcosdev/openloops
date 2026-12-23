@@ -164,10 +164,10 @@ describe('unknown tool names', () => {
     })
 })
 
-describe('search_tools availability', () => {
+describe('harness_search_tools availability', () => {
     it('is refused when every tool is already listed', async () => {
         const { run } = build([makeTool({ name: 'a' })])
-        const action = await run('search_tools', { keywords: ['a'] })
+        const action = await run('harness_search_tools', { keywords: ['a'] })
 
         expect(action.status).toBe('failed')
         expect(action.error?.message).toContain('not in your tool list')
@@ -175,7 +175,7 @@ describe('search_tools availability', () => {
 
     it('names the server search tool when one exists', async () => {
         const { run } = build([makeTool({ name: 'srv__search_tools' })])
-        expect((await run('search_tools', {})).error?.message).toContain('srv__search_tools')
+        expect((await run('harness_search_tools', {})).error?.message).toContain('srv__search_tools')
     })
 })
 

@@ -1,7 +1,7 @@
 import { buildManifest } from '../../src/services/mcp-servers/entities/mcp-manifest'
 import { useHarness, fakeMcp, fakeNano, say, act } from '../support'
 
-const list = (server: string) => act('search_tools', { server })
+const list = (server: string) => act('harness_search_tools', { server })
 
 const org = '64b000000000000000000001'
 const marketing = 'group-marketing'

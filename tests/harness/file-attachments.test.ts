@@ -9,7 +9,7 @@ describe('attachments with a file storage', () => {
     const env = useHarness()
     const storage = new MemoryFileStorage()
 
-    const answer = { actions: [{ tool: 'respond', arguments: { answer: 'done' } }] }
+    const answer = { actions: [{ tool: 'harness_respond', arguments: { answer: 'done' } }] }
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])
     const plan = Buffer.from('# Spotify budget\n\nrent: 1200 USD\n')
 
@@ -19,7 +19,7 @@ describe('attachments with a file storage', () => {
 
     const files = () => env.db.files.all()
 
-    const reads = () => env.actions().filter(action => action.name === 'read_context')
+    const reads = () => env.actions().filter(action => action.name === 'harness_read_context')
 
     beforeEach(() => {
         storage.objects.clear()
@@ -56,7 +56,7 @@ describe('attachments with a file storage', () => {
         })
 
         it('reads a long file of the same run without taking it from the storage again', async () => {
-            env.llm.script({ actions: [{ tool: 'read_context', arguments: { name: 'long.txt', find: 'clausula penal' } }] }, answer)
+            env.llm.script({ actions: [{ tool: 'harness_read_context', arguments: { name: 'long.txt', find: 'clausula penal' } }] }, answer)
 
             await send([{ name: 'long.txt', data: Buffer.from(`START\n${'filler line\n'.repeat(5000)}\n## Sanctions\n\nclausula penal: 500 USD\n`) }])
 
@@ -68,7 +68,7 @@ describe('attachments with a file storage', () => {
             env.llm.script(answer)
             const first = await send([{ name: 'plan.md', data: plan }])
 
-            env.llm.script({ actions: [{ tool: 'read_context', arguments: { name: 'plan.md', find: 'rent' } }] }, answer)
+            env.llm.script({ actions: [{ tool: 'harness_read_context', arguments: { name: 'plan.md', find: 'rent' } }] }, answer)
             await agent().run({ input: { message: 'what was the rent', chatId: first.data!._id!.toString() }, actor: env.user })
 
             expect((reads()[0].output as any).matches[0].record).toContain('rent: 1200 USD')
@@ -79,7 +79,7 @@ describe('attachments with a file storage', () => {
             env.llm.script(answer)
             const first = await send([{ name: 'plan.md', data: plan }])
 
-            env.llm.script({ actions: [{ tool: 'read_context', arguments: { name: 'plan.md', find: 'rent' } }] }, { actions: [{ tool: 'read_context', arguments: { name: 'plan.md', find: 'budget' } }] }, answer)
+            env.llm.script({ actions: [{ tool: 'harness_read_context', arguments: { name: 'plan.md', find: 'rent' } }] }, { actions: [{ tool: 'harness_read_context', arguments: { name: 'plan.md', find: 'budget' } }] }, answer)
             await agent().run({ input: { message: 'what was the rent', chatId: first.data!._id!.toString() }, actor: env.user })
 
             expect(reads()).toHaveLength(2)
@@ -90,7 +90,7 @@ describe('attachments with a file storage', () => {
             env.llm.script(answer)
             const first = await send([{ name: 'plan.md', data: plan }])
 
-            env.llm.script({ actions: [{ tool: 'read_context', arguments: { chat: first.data!._id!.toString(), name: 'plan.md', find: 'rent' } }] }, answer)
+            env.llm.script({ actions: [{ tool: 'harness_read_context', arguments: { chat: first.data!._id!.toString(), name: 'plan.md', find: 'rent' } }] }, answer)
             await agent().run({ input: { message: 'what was the rent in the other chat' }, actor: env.user })
 
             expect((reads()[0].output as any).matches[0].record).toContain('rent: 1200 USD')
@@ -100,10 +100,10 @@ describe('attachments with a file storage', () => {
             env.llm.script(answer)
             await send([{ name: 'budget-spotify.md', data: plan }])
 
-            env.llm.script({ actions: [{ tool: 'search_in_context', arguments: { query: 'spotify', source: undefined } }] }, answer)
+            env.llm.script({ actions: [{ tool: 'harness_search_in_context', arguments: { query: 'spotify', source: undefined } }] }, answer)
             await agent().run({ input: { message: 'where is the budget' }, actor: env.user })
 
-            const output: any = env.actions().find(action => action.name === 'search_in_context')!.output
+            const output: any = env.actions().find(action => action.name === 'harness_search_in_context')!.output
             expect(output.matches.map((match: any) => match.name)).toContain('budget-spotify.md')
         })
 
@@ -112,7 +112,7 @@ describe('attachments with a file storage', () => {
             const first = await send([{ name: 'plan.md', data: plan }])
             storage.objects.clear()
 
-            env.llm.script({ actions: [{ tool: 'read_context', arguments: { name: 'plan.md', find: 'rent' } }] }, answer)
+            env.llm.script({ actions: [{ tool: 'harness_read_context', arguments: { name: 'plan.md', find: 'rent' } }] }, answer)
             await agent().run({ input: { message: 'what was the rent', chatId: first.data!._id!.toString() }, actor: env.user })
 
             expect(reads()[0].status).toBe('failed')
@@ -285,7 +285,7 @@ describe('attachments with a file storage', () => {
             env.llm.script(answer)
             const first = await send([{ name: 'invoice.png', data: png }])
 
-            env.llm.script({ actions: [{ tool: 'read_context', arguments: { name: 'invoice.png' } }] }, answer)
+            env.llm.script({ actions: [{ tool: 'harness_read_context', arguments: { name: 'invoice.png' } }] }, answer)
             await agent().run({ input: { message: 'what was the total', chatId: first.data!._id!.toString() }, actor: env.user })
 
             expect((reads()[0].output as any).content).toBe('Invoice HL-204, total 118.00')
@@ -320,7 +320,7 @@ describe('links to the files', () => {
     const env = useHarness()
     const storage = new MemoryFileStorage()
 
-    const answer = { actions: [{ tool: 'respond', arguments: { answer: 'done' } }] }
+    const answer = { actions: [{ tool: 'harness_respond', arguments: { answer: 'done' } }] }
     const plan = Buffer.from('# Spotify budget\n\nrent: 1200 USD\n')
     const viewer = 'https://app.example.com/files'
 
@@ -358,20 +358,20 @@ describe('links to the files', () => {
     it('gives the link when the file is read, also from another chat', async () => {
         const { chatId, fileId } = await first()
 
-        env.llm.script({ actions: [{ tool: 'read_context', arguments: { chat: chatId, name: 'plan.md', find: 'rent' } }] }, answer)
+        env.llm.script({ actions: [{ tool: 'harness_read_context', arguments: { chat: chatId, name: 'plan.md', find: 'rent' } }] }, answer)
         await agent().run({ input: { message: 'what was the rent' }, actor: env.user })
 
-        const output: any = env.actions().find(action => action.name === 'read_context')!.output
+        const output: any = env.actions().find(action => action.name === 'harness_read_context')!.output
         expect(output.link).toBe(`https://app.example.com/files/${fileId}`)
     })
 
     it('gives the link of a file that a search found', async () => {
         const { fileId } = await first()
 
-        env.llm.script({ actions: [{ tool: 'search_in_context', arguments: { query: 'plan' } }] }, answer)
+        env.llm.script({ actions: [{ tool: 'harness_search_in_context', arguments: { query: 'plan' } }] }, answer)
         await agent().run({ input: { message: 'where is the plan' }, actor: env.user })
 
-        const output: any = env.actions().find(action => action.name === 'search_in_context')!.output
+        const output: any = env.actions().find(action => action.name === 'harness_search_in_context')!.output
         expect(output.matches.find((match: any) => match.name === 'plan.md').link).toBe(`https://app.example.com/files/${fileId}`)
     })
 

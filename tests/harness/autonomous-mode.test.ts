@@ -7,7 +7,7 @@ describe('autonomous mode', () => {
     const llm = env.llm
     const autonomous = { executionMode: 'autonomous' as const }
 
-    const ask = (question: string) => ({ actions: [act('ask_user', { question })] })
+    const ask = (question: string) => ({ actions: [act('harness_ask_user', { question })] })
 
     describe('the mode of the chat', () => {
         it('is interactive when the run does not say otherwise', async () => {

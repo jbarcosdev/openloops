@@ -83,7 +83,7 @@ describe('the runner of forks', () => {
 
         it('leaves the fork waiting for its parent when the run needs someone', async () => {
             env.autonomy.decision = 'CANNOT_DETERMINE'
-            env.llm.script({ actions: [act('ask_user', { question: 'Is Notion Labs the payee?' })] })
+            env.llm.script({ actions: [act('harness_ask_user', { question: 'Is Notion Labs the payee?' })] })
             await launch(['notion-2026-11'])
             await createForkRunner().advance()
 
@@ -94,7 +94,7 @@ describe('the runner of forks', () => {
 
         it('continues a fork with the answer of its parent, in the chat it already has', async () => {
             env.autonomy.decision = 'CANNOT_DETERMINE'
-            env.llm.script({ actions: [act('ask_user', { question: 'Is Notion Labs the payee?' })] }, say('Registered'))
+            env.llm.script({ actions: [act('harness_ask_user', { question: 'Is Notion Labs the payee?' })] }, say('Registered'))
             await launch(['notion-2026-11'])
             await createForkRunner().advance()
 
@@ -386,7 +386,7 @@ describe('the runner of forks', () => {
                 await launch(['a'], parent)
                 fork('a').status = ForkStatus.AWAITING_PARENT
                 fork('a').question = 'Which account?'
-                env.llm.script({ actions: [act('ask_user', { question: 'Which account do you use?' })] })
+                env.llm.script({ actions: [act('harness_ask_user', { question: 'Which account do you use?' })] })
                 await runner().wake()
 
                 expect(notifications).toMatchObject([{ type: 'openloops_attention', parentChatId: parent, title: 'Your agent needs an answer' }])

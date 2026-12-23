@@ -35,10 +35,10 @@ describe('declared native tools', () => {
     })
 })
 
-describe('read_context', () => {
+describe('harness_read_context', () => {
     it('reads a slice of a stored item', async () => {
         const { run } = setup({ big: 'a'.repeat(9000) })
-        const action = await run('read_context', { name: 'big', max_chars: 100 })
+        const action = await run('harness_read_context', { name: 'big', max_chars: 100 })
 
         expect(action.status).toBe('completed')
         expect(action.output).toMatchObject({ name: 'big', total_chars: 9000, has_more: true })
@@ -47,7 +47,7 @@ describe('read_context', () => {
 
     it('reads inside a path', async () => {
         const { run } = setup({ out_1_1: sites })
-        const action = await run('read_context', { name: 'out_1_1', path: 'result.items[0]' })
+        const action = await run('harness_read_context', { name: 'out_1_1', path: 'result.items[0]' })
 
         expect(action.output.content).toContain('a1')
         expect(action.output.matches).toBeUndefined()
@@ -55,14 +55,14 @@ describe('read_context', () => {
 
     it('reports a missing path without failing', async () => {
         const { run } = setup({ out_1_1: sites })
-        const action = await run('read_context', { name: 'out_1_1', path: 'result.nothing' })
+        const action = await run('harness_read_context', { name: 'out_1_1', path: 'result.nothing' })
 
         expect(action.output).toMatchObject({ found: true, path_found: false })
     })
 
     it('says an item does not exist and lists what does', async () => {
         const { run } = setup({ out_5_1: sites })
-        const action = await run('read_context', { name: 'nope' })
+        const action = await run('harness_read_context', { name: 'nope' })
 
         expect(action.output.found).toBe(false)
         expect(action.output.error).toContain('nope')
@@ -71,17 +71,17 @@ describe('read_context', () => {
 
     it('fails clearly when the name is missing', async () => {
         const { run } = setup()
-        const action = await run('read_context', {})
+        const action = await run('harness_read_context', {})
 
         expect(action.status).toBe('failed')
         expect(action.error?.message).toContain('name')
     })
 })
 
-describe('read_context find', () => {
+describe('harness_read_context find', () => {
     it('ignores case and separators and returns whole records', async () => {
         const { run } = setup({ out_4_1: sites })
-        const { output } = await run('read_context', { name: 'out_4_1', find: 'belmont dev warehouse' })
+        const { output } = await run('harness_read_context', { name: 'out_4_1', find: 'belmont dev warehouse' })
 
         expect(output.total_matches).toBe(4)
         expect(output.matches[0].record.wc_site_id).toBe('a1')
@@ -92,7 +92,7 @@ describe('read_context find', () => {
 
     it('puts the entry with more of the words first and says what the others lack', async () => {
         const { run } = setup({ out_4_1: sites })
-        const { output } = await run('read_context', { name: 'out_4_1', find: 'hw system dev' })
+        const { output } = await run('harness_read_context', { name: 'out_4_1', find: 'hw system dev' })
 
         expect(output.matches[0].record.wc_site_id).toBe('c3')
         expect(output.matches[0].missing).toBeUndefined()
@@ -101,7 +101,7 @@ describe('read_context find', () => {
 
     it('gives a hint when nothing matches', async () => {
         const { run } = setup({ out_4_1: sites })
-        const { output } = await run('read_context', { name: 'out_4_1', find: 'zzz' })
+        const { output } = await run('harness_read_context', { name: 'out_4_1', find: 'zzz' })
 
         expect(output.total_matches).toBe(0)
         expect(output.hint).toBeDefined()
@@ -109,7 +109,7 @@ describe('read_context find', () => {
 
     it('searches inside a path', async () => {
         const { run } = setup({ out_4_1: sites })
-        const { output } = await run('read_context', { name: 'out_4_1', path: 'result.items[1]', find: 'warehouse2' })
+        const { output } = await run('harness_read_context', { name: 'out_4_1', path: 'result.items[1]', find: 'warehouse2' })
 
         expect(output.total_matches).toBe(1)
     })
@@ -117,8 +117,8 @@ describe('read_context find', () => {
     it('pages the matches', async () => {
         const many = { rows: Array.from({ length: 50 }, (_, i) => ({ name: `needle ${i}` })) }
         const { run } = setup({ big: many })
-        const first = (await run('read_context', { name: 'big', find: 'needle' })).output
-        const last = (await run('read_context', { name: 'big', find: 'needle', page: 3 })).output
+        const first = (await run('harness_read_context', { name: 'big', find: 'needle' })).output
+        const last = (await run('harness_read_context', { name: 'big', find: 'needle', page: 3 })).output
 
         expect(first).toMatchObject({ total_matches: 50, page: 1, pages: 3 })
         expect(first.matches).toHaveLength(20)
@@ -130,7 +130,7 @@ describe('read_context find', () => {
     it('keeps a page within its size', async () => {
         const rows = Array.from({ length: 40 }, (_, i) => ({ name: `needle ${i}`, detail: 'x'.repeat(500) }))
         const { run } = setup({ big: { rows } })
-        const { output } = await run('read_context', { name: 'big', find: 'needle' })
+        const { output } = await run('harness_read_context', { name: 'big', find: 'needle' })
 
         expect(JSON.stringify(output.matches).length).toBeLessThan(9000)
         expect(output.pages).toBeGreaterThan(2)
@@ -138,17 +138,17 @@ describe('read_context find', () => {
 
     it('returns only the matching fields of a very long record', async () => {
         const { run } = setup({ big: { rows: [{ name: 'needle', text: 'x'.repeat(2000) }] } })
-        const { output } = await run('read_context', { name: 'big', find: 'needle' })
+        const { output } = await run('harness_read_context', { name: 'big', find: 'needle' })
 
         expect(output.matches[0]).toMatchObject({ partial: true, record: { 'rows[0].name': 'needle' } })
         expect(JSON.stringify(output.matches[0]).length).toBeLessThan(700)
     })
 })
 
-describe('save_context', () => {
+describe('harness_save_context', () => {
     it('stores structured content and cleans the name', async () => {
         const { run, workspace } = setup()
-        const action = await run('save_context', { name: 'my note', content: '{"a":1}', description: 'd' })
+        const action = await run('harness_save_context', { name: 'my note', content: '{"a":1}', description: 'd' })
 
         expect(action.output).toEqual({ saved: 'my_note' })
         expect(workspace.items.get('my_note')?.content).toEqual({ a: 1 })
@@ -156,20 +156,20 @@ describe('save_context', () => {
 
     it('keeps plain text as text', async () => {
         const { run, workspace } = setup()
-        await run('save_context', { name: 'text', content: 'just words' })
+        await run('harness_save_context', { name: 'text', content: 'just words' })
 
         expect(workspace.items.get('text')?.content).toBe('just words')
     })
 })
 
-describe('search_tools', () => {
+describe('harness_search_tools', () => {
     const ranked: ScoredTool[] = [
         { tool: makeTool({ name: 'z__inventory', description: 'sync inventory', required: ['n'], properties: { n: { type: 'string' } } }), score: 3 } as ScoredTool,
     ]
 
     it('lists the matches without their parameters', async () => {
         const { run } = setup({}, ranked)
-        const { output } = await run('search_tools', { keywords: [{ keyword: 'inventory', weight: 1 }] })
+        const { output } = await run('harness_search_tools', { keywords: [{ keyword: 'inventory', weight: 1 }] })
 
         expect(output.tools.map((tool: any) => tool.name)).toEqual(['z__inventory'])
         expect(output.tools[0].parameters).toBeUndefined()
@@ -178,7 +178,7 @@ describe('search_tools', () => {
 
     it('hints when nothing matches', async () => {
         const { run } = setup()
-        const { output } = await run('search_tools', { keywords: ['nothing'] })
+        const { output } = await run('harness_search_tools', { keywords: ['nothing'] })
 
         expect(output.tools).toEqual([])
         expect(output.hint).toBeDefined()

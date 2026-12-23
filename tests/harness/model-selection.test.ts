@@ -191,7 +191,7 @@ describe('the model of a run', () => {
 
     it('gives the model to every skill that runs, not only to the reasoning engine', async () => {
         ;(env.user as any).profile.preferences = { defaultModel: SONNET }
-        env.llm.script({ actions: [act('ask_user', { question: 'Which color?' })] }, say('done'))
+        env.llm.script({ actions: [act('harness_ask_user', { question: 'Which color?' })] }, say('done'))
         await env.agent().run({ input: { message: 'paint it' }, options: { executionMode: 'autonomous' }, actor: env.user })
 
         expect(env.autonomy.calls[0]).toMatchObject({ provider: 'anthropic', modelName: 'claude-sonnet-5-5' })

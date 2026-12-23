@@ -9,7 +9,7 @@ const declared = ['ext', 'other_ext']
 function turn (task: AgentTask, tools: string[], extra: Record<string, any> = {}) {
     return task.addTurn({
         reasoning: 'r',
-        actions: tools.map(tool => ({ tool, arguments: tool === 'save_context' ? { name: 'x', content: 'y' } : { name: 'x' } })),
+        actions: tools.map(tool => ({ tool, arguments: tool === 'harness_save_context' ? { name: 'x', content: 'y' } : { name: 'x' } })),
         ...extra,
     }, { declaredTools: declared })
 }
@@ -167,7 +167,7 @@ describe('schemas', () => {
 })
 
 describe('questions and answers', () => {
-    it('stores the answer to ask_user as a known fact with its question', () => {
+    it('stores the answer to harness_ask_user as a known fact with its question', () => {
         const task = newTask()
         task.addTurn({ actions: [{ tool: ASK_USER, arguments: { question: 'Which warehouse?' } }] }, { declaredTools: declared })
 

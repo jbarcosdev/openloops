@@ -45,7 +45,8 @@ import type { FilesConfig } from '@services/files'
 import { ResolvedFilesConfig, resolveFilesConfig } from '@services/files/utils/settings'
 import { ToolPipeline, ToolPipelineRunOptions } from './tool-pipeline'
 import { NATIVE_TOOLS } from './native-tools'
-import { createFileTools, FILE_TOOL_NAMES } from './file-tools'
+import { createFileTools } from './file-tools'
+import { HarnessTool, assertToolName } from '@tools/harness-tool'
 import { createForkTools, validateForkOptions, DEFAULT_MAX_FORK_DEPTH } from './fork-tools'
 import type { ForkOptions } from './fork-tools'
 import { countForks } from '@services/forks'
@@ -327,7 +328,8 @@ export class Agent {
         if (!agentOptions?.loop) throw new Error('[AGENT] An AgentLoop instance is required')
 
         this._loop = agentOptions.loop
-        this._tools = agentOptions.tools ?? []
+        this._tools = []
+        for (const tool of agentOptions.tools ?? []) this.addTool(tool)
 
         if (agentOptions.forks) {
             validateForkOptions(agentOptions.forks)
@@ -365,9 +367,6 @@ export class Agent {
         if (this.filesConfig && this.attachmentLimits.maxImageBytes > this.filesConfig.maxFileBytes) throw new Error('[AGENT] attachments.maxImageBytes cannot be greater than files.maxFileBytes: an image that large could not be stored')
 
         if (this.filesConfig) {
-            const taken = this._tools.find(tool => FILE_TOOL_NAMES.includes(tool.name))
-            if (taken) throw new Error(`[AGENT] The files option adds the tools ${FILE_TOOL_NAMES.join(' and ')}, and there is already a tool named "${taken.name}"`)
-
             this._tools = [...this._tools, ...createFileTools({
                 actor: () => this.actor!,
                 organizationId: () => this.filesOrganization(),
@@ -598,6 +597,7 @@ export class Agent {
     }
 
     addTool (tool: Tool) {
+        assertToolName(tool.name, this._tools.map(own => own.name))
         this._tools.push(tool)
     }
 
@@ -903,7 +903,7 @@ export class Agent {
     }
 
     private readOtherContext (): boolean {
-        return this.currentChat.activeTask?.actions.some(action => action.name === 'search_in_context' || (action.name === 'read_context' && action.args?.chat)) ?? false
+        return this.currentChat.activeTask?.actions.some(action => action.name === HarnessTool.SEARCH_IN_CONTEXT || (action.name === HarnessTool.READ_CONTEXT && action.args?.chat)) ?? false
     }
 
     private async runInputGuards (userMessage: ChatMessage): Promise<boolean> {
@@ -1908,7 +1908,7 @@ export class Agent {
         const task = this.currentChat.activeTask
         if (!task) throw new Error('[AGENT] There is no active task to run the action in')
 
-        if (!(action.name === 'ask_user' || action.name === 'respond' || (action.name === 'search_in_context' && action.args?.source === ContextSource.MEMORY))) this.readExternalContent = true
+        if (!(action.name === HarnessTool.ASK_USER || action.name === HarnessTool.RESPOND || (action.name === HarnessTool.SEARCH_IN_CONTEXT && action.args?.source === ContextSource.MEMORY))) this.readExternalContent = true
 
         return this.getPipeline().run(task, action, opts)
     }

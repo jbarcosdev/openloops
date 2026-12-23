@@ -123,7 +123,7 @@ describe('the runner of automations', () => {
 
             it('lets the integrator give the MCPs and the organization of every automation', async () => {
                 fakeMcp.setInternal([{ name: 'sofi' }])
-                env.llm.script({ actions: [act('search_tools', { server: 'sofi' })] }, say('done'))
+                env.llm.script({ actions: [act('harness_search_tools', { server: 'sofi' })] }, say('done'))
                 const id = await createAutomationFixture()
                 const seen: any[] = []
                 const runner = createAutomationRunner({ run: ({ automation, actor }) => { seen.push([String(automation._id), actor.userId]); return { trustedMcps: [sofi], organizationId: '64b000000000000000000001' } } })
@@ -143,7 +143,7 @@ describe('the runner of automations', () => {
                 fakeNano.connect({ service: 'hubspot', appId: 'app-hubspot', userId: owner.userId }, 'access-of-owner')
                 fakeMcp.setInternal([{ name: 'hubspot' }])
                 fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: '64b000000000000000000001', id: 'app-hubspot', auth: 'oauth', service: 'hubspot' }]
-                env.llm.script({ actions: [act('search_tools', { server: 'hubspot' })] }, say('done'))
+                env.llm.script({ actions: [act('harness_search_tools', { server: 'hubspot' })] }, say('done'))
                 await createAutomationFixture()
                 const runner = createAutomationRunner()
 
@@ -158,7 +158,7 @@ describe('the runner of automations', () => {
                 fakeNano.join(owner.userId!, '64b000000000000000000001')
                 fakeMcp.setInternal([{ name: 'hubspot' }])
                 fakeMcp.stored = [{ name: 'hubspot', url: 'http://fake/hubspot', organizationId: '64b000000000000000000001', id: 'app-hubspot', auth: 'oauth', service: 'hubspot' }]
-                env.llm.script({ actions: [act('search_tools', { server: 'hubspot' })] }, say('done'))
+                env.llm.script({ actions: [act('harness_search_tools', { server: 'hubspot' })] }, say('done'))
                 await createAutomationFixture()
                 const runner = createAutomationRunner()
 

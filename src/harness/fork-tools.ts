@@ -1,17 +1,18 @@
 import { ActorLike } from 'nanosaas/common'
 import { Tool } from '@tools/tool'
+import { HarnessTool } from '@tools/harness-tool'
 import { ForkProps, ForkStatus, answerForks, cancelForks, countForks, createForks, listForks } from '@services/forks'
 import { DEFAULT_MAX_FORKS_PER_GROUP, DEFAULT_MAX_FORKS_PER_PARENT, MAX_FORK_ANSWERS } from '@services/forks/utils/settings'
 
-export const START_FORKS = 'start_forks'
-export const CHECK_FORKS = 'check_forks'
-export const REPLY_TO_FORK = 'reply_to_fork'
-export const CANCEL_FORKS = 'cancel_forks'
+export const START_FORKS = HarnessTool.START_FORKS
+export const CHECK_FORKS = HarnessTool.CHECK_FORKS
+export const REPLY_TO_FORK = HarnessTool.REPLY_TO_FORK
+export const CANCEL_FORKS = HarnessTool.CANCEL_FORKS
 
 /** Default depth of forks: only the conversation of the user launches them, a fork does not launch more. */
 export const DEFAULT_MAX_FORK_DEPTH = 1
 
-/** Forks listed in one page of `check_forks`. Each one carries its key and up to 500 characters of result (`FORK_RESULT_CHARS`), so a page is about 10000 characters, a tenth of what the harness offloads to the workspace (`DEFAULT_OFFLOAD_THRESHOLD_CHARS`, 100000). */
+/** Forks listed in one page of `harness_check_forks`. Each one carries its key and up to 500 characters of result (`FORK_RESULT_CHARS`), so a page is about 10000 characters, a tenth of what the harness offloads to the workspace (`DEFAULT_OFFLOAD_THRESHOLD_CHARS`, 100000). */
 const FORKS_PER_PAGE = 20
 
 export interface ForkStartedEvent {
@@ -71,7 +72,7 @@ export function createForkTools (options: ForkOptions, context: ForkToolsContext
     return [
         new Tool({
             name: START_FORKS,
-            description: 'Start forks: independent agents that work in parallel, each on one element of a job. Use it when the job is made of 2 or more independent elements, such as registering many invoices or researching separate topics, and not for a single task. Each fork has its own conversation and does NOT see this one: write the instruction so that it is complete by itself. The elements run in the background and this conversation does not wait: after starting them, tell the user what you started and end your turn. You get the results and the questions of the forks later, in CONTEXT.forks and through check_forks. The user is asked to confirm before they start.',
+            description: 'Start forks: independent agents that work in parallel, each on one element of a job. Use it when the job is made of 2 or more independent elements, such as registering many invoices or researching separate topics, and not for a single task. Each fork has its own conversation and does NOT see this one: write the instruction so that it is complete by itself. The elements run in the background and this conversation does not wait: after starting them, tell the user what you started and end your turn. You get the results and the questions of the forks later, in CONTEXT.forks and through harness_check_forks. The user is asked to confirm before they start.',
             destructive: true,
             parameters: {
                 type: 'object',
@@ -161,7 +162,7 @@ export function createForkTools (options: ForkOptions, context: ForkToolsContext
             parameters: {
                 type: 'object',
                 properties: {
-                    fork_ids: { type: 'array', description: 'Ids of the forks that asked, from check_forks', items: { type: 'string' } },
+                    fork_ids: { type: 'array', description: 'Ids of the forks that asked, from harness_check_forks', items: { type: 'string' } },
                     message: { type: 'string', description: 'The answer, complete by itself' },
                 },
                 required: ['fork_ids', 'message'],

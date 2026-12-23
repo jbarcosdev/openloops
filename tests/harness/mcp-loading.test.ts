@@ -1,6 +1,6 @@
 import { useHarness, fakeMcp, say, act } from '../support'
 
-const list = (server: string) => act('search_tools', { server })
+const list = (server: string) => act('harness_search_tools', { server })
 
 describe('MCP servers in the agent', () => {
     const env = useHarness()
@@ -28,7 +28,7 @@ describe('MCP servers in the agent', () => {
             { name: 'new', state: 'not_approved' },
             { name: 'off', state: 'blocked' },
         ])
-        expect(env.llm.toolNames(0)).toContain('search_tools')
+        expect(env.llm.toolNames(0)).toContain('harness_search_tools')
         expect(env.llm.toolNames(0).some(name => name.includes('__'))).toBe(false)
         expect(fakeMcp.connectAttempts).toEqual({})
     })
@@ -38,7 +38,7 @@ describe('MCP servers in the agent', () => {
         await env.send(env.agent(), 'hola')
 
         expect(env.llm.opening(0).CONTEXT.mcp_servers).toBeUndefined()
-        expect(env.llm.toolNames(0)).not.toContain('search_tools')
+        expect(env.llm.toolNames(0)).not.toContain('harness_search_tools')
     })
 
     it('lists the tools of one server on demand, connecting only that server', async () => {
@@ -65,7 +65,7 @@ describe('MCP servers in the agent', () => {
 
     it('searches across all the connectable servers when no server is given', async () => {
         fakeMcp.set([{ name: 'a', tools: [{ name: 'weather', description: 'weather forecast' }] }, { name: 'b', tools: [{ name: 'stocks', description: 'stock prices' }] }, { name: 'c', trust: 'blocked' }])
-        env.llm.script({ actions: [act('search_tools', { keywords: [{ keyword: 'weather', weight: 1 }] })] }, say('ok'))
+        env.llm.script({ actions: [act('harness_search_tools', { keywords: [{ keyword: 'weather', weight: 1 }] })] }, say('ok'))
         await env.send(env.agent(), 'hola')
 
         expect(env.llm.observations(1)[0].output.tools.map((tool: any) => tool.name)).toEqual(['a__weather'])
@@ -93,7 +93,7 @@ describe('MCP servers in the agent', () => {
 
     it('asks for keywords or a server', async () => {
         fakeMcp.set([{ name: 'srv' }])
-        env.llm.script({ actions: [act('search_tools', {})] }, say('ok'))
+        env.llm.script({ actions: [act('harness_search_tools', {})] }, say('ok'))
         await env.send(env.agent(), 'hola')
 
         expect(env.llm.observations(1)[0].error).toContain('Pass keywords, or a "server"')

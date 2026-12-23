@@ -180,7 +180,7 @@ describe('Skill.run', () => {
 
     describe('responses with several text blocks', () => {
         const first = JSON.stringify({ reasoning: 'r1', state: {}, actions: [{ tool: 't', arguments: {} }] })
-        const second = JSON.stringify({ reasoning: 'r2', state: {}, actions: [{ tool: 'respond', arguments: { answer: 'invented' } }] })
+        const second = JSON.stringify({ reasoning: 'r2', state: {}, actions: [{ tool: 'harness_respond', arguments: { answer: 'invented' } }] })
 
         it('uses the first complete block, leaves a trace and reports how many arrived', async () => {
             respondWith(first + second, { textBlocks: [first, second], model: 'm1', provider: 'p1' })
@@ -300,7 +300,7 @@ describe('reasoning engine contract', () => {
         expect(instructions).toContain('with at least one action')
     })
 
-    it('teaches the find option of read_context', () => {
+    it('teaches the find option of harness_read_context', () => {
         expect(instructions).toMatch(/\\"find\\"|find/)
     })
 })

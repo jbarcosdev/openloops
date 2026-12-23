@@ -7,6 +7,7 @@ import { reasoningEngine } from './skills/reasoning-engine'
 import { cleanActivity } from '@harness/utils/activity'
 import { attachmentRefs, withAttachmentNames } from '@harness/attachments'
 import { OPENLOOPS_VERSION } from '@common/constants/version'
+import { HarnessTool } from '@tools/harness-tool'
 
 // Longest run of turns without anything new seen in 259 tasks that ended well (sofiapp, 22 Dec 2026) and before three models gave up on a dead end
 const WARN_AFTER_IDLE_TURNS = 3
@@ -50,7 +51,7 @@ export class AgiLoop extends AgentLoop {
     }
 
     get version () {
-        return '1.24.0'
+        return '1.25.0'
     }
 
     get imageNodes () {
@@ -186,7 +187,7 @@ export class AgiLoop extends AgentLoop {
             meta: { ...callInfo, rawResponse: rawText, loopVersion: this.version, executionMode: harness.executionMode, costInUsd: result.costInUsd, blocks: callInfo.blocks > 1 ? callInfo.blocks : undefined, answerId: ctx.answerId, startedAt, durationMs, openloopsVersion: OPENLOOPS_VERSION, harness: history.length ? structuredClone(notice) : undefined },
         })
 
-        await harness.updateMemory(result, { delivered: Array.isArray(result.actions) && result.actions.some(action => action?.tool === 'respond') })
+        await harness.updateMemory(result, { delivered: Array.isArray(result.actions) && result.actions.some(action => action?.tool === HarnessTool.RESPOND) })
 
         if (stopReason) {
             const answer = task.forceAnswer(`I could not finish the task: ${stopReason}.`)

@@ -13,11 +13,11 @@ describe('the file tools', () => {
 
     it('lists the stored files of the user with their ids and links', async () => {
         const file = await upload('spotify-budget.txt')
-        env.llm.script({ actions: [act('list_files', {})] }, say('You have one file'))
+        env.llm.script({ actions: [act('harness_list_files', {})] }, say('You have one file'))
 
         await env.send(agent({ viewerUrl: 'https://app.example.com/files' }), 'what files do I have?')
 
-        const result = JSON.stringify(env.actions().find(action => action.name === 'list_files'))
+        const result = JSON.stringify(env.actions().find(action => action.name === 'harness_list_files'))
 
         expect(result).toContain('spotify-budget.txt')
         expect(result).toContain(`"file_id":"${String(file._id)}"`)
@@ -25,14 +25,14 @@ describe('the file tools', () => {
         expect(result).not.toContain('storageKey')
     })
 
-    describe('read_file', () => {
+    describe('harness_read_file', () => {
         const long = Array.from({ length: 800 }, (_, index) => `Line ${index}: ${index === 640 ? 'the deposit for the Spotify office is 4500 USD' : 'nothing relevant here, only filler text to make the file long'}`).join('\n')
         const store = (name: string, text: string) => uploadFile({ payload: { name, mimeType: 'text/plain', data: Buffer.from(text) }, files: { storage }, actor: env.user })
         const read = async (file_id: string, extra: Record<string, unknown> = {}, message = 'read it') => {
-            env.llm.script({ actions: [act('list_files', {})] }, { actions: [act('read_file', { file_id, ...extra })] }, say('done'))
+            env.llm.script({ actions: [act('harness_list_files', {})] }, { actions: [act('harness_read_file', { file_id, ...extra })] }, say('done'))
             await env.send(agent({ viewerUrl: 'https://app.example.com/files' }), message)
 
-            return env.actions().find(action => action.name === 'read_file')!
+            return env.actions().find(action => action.name === 'harness_read_file')!
         }
 
         it('returns a short file whole, with its name, link and the untrusted notice', async () => {
@@ -98,14 +98,7 @@ describe('the file tools', () => {
         env.llm.script(say('hi'))
         await env.send(env.agent(), 'hello')
 
-        expect(JSON.stringify(env.llm.call(0).toolList)).not.toContain('list_files')
-    })
-
-    it('refuses to start when a tool of the caller has the name of a file tool', () => {
-        const own = new Tool({ name: 'read_file', description: 'Reads a file of the disk', parameters: { type: 'object', properties: {}, required: [] }, handler: async () => ({ data: {} }) })
-
-        expect(() => env.agent([own], [], { files: { storage } })).toThrow('there is already a tool named "read_file"')
-        expect(() => env.agent([own])).not.toThrow()
+        expect(JSON.stringify(env.llm.call(0).toolList)).not.toContain('harness_list_files')
     })
 
     it('does not change the tools of the caller', () => {
