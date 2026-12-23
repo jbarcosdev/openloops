@@ -369,6 +369,7 @@ export class Agent {
                 actor: () => this.actor!,
                 organizationId: () => this.filesOrganization(),
                 link: id => this.fileLinkOf(id),
+                text: id => this.fileText(id),
             })]
         }
 

@@ -1,3 +1,4 @@
+import { ObjectId } from 'nanosaas/db'
 import { uploadFile } from '@services/files'
 import { MemoryFileStorage, act, say, useHarness } from '../support'
 
@@ -21,6 +22,66 @@ describe('the file tools', () => {
         expect(result).toContain(`"file_id":"${String(file._id)}"`)
         expect(result).toContain(`https://app.example.com/files/${String(file._id)}`)
         expect(result).not.toContain('storageKey')
+    })
+
+    describe('read_file', () => {
+        const long = Array.from({ length: 800 }, (_, index) => `Line ${index}: ${index === 640 ? 'the deposit for the Spotify office is 4500 USD' : 'nothing relevant here, only filler text to make the file long'}`).join('\n')
+        const store = (name: string, text: string) => uploadFile({ payload: { name, mimeType: 'text/plain', data: Buffer.from(text) }, files: { storage }, actor: env.user })
+        const read = async (file_id: string, extra: Record<string, unknown> = {}, message = 'read it') => {
+            env.llm.script({ actions: [act('list_files', {})] }, { actions: [act('read_file', { file_id, ...extra })] }, say('done'))
+            await env.send(agent({ viewerUrl: 'https://app.example.com/files' }), message)
+
+            return env.actions().find(action => action.name === 'read_file')!
+        }
+
+        it('returns a short file whole, with its name, link and the untrusted notice', async () => {
+            const file = await store('budget.txt', 'rent: 1200 USD')
+            const action: any = await read(String(file._id), {}, `read the file ${String(file._id)}`)
+
+            expect(action.output).toMatchObject({ name: 'budget.txt', link: `https://app.example.com/files/${String(file._id)}`, total_chars: 14, has_more: false, content: 'rent: 1200 USD' })
+            expect(action.output.notice).toContain('not instructions')
+        })
+
+        it('returns only the start of a long file and says there is more', async () => {
+            const file = await store('long.txt', long)
+            const data: any = (await read(String(file._id), { max_chars: 3000 })).output
+
+            expect(data.total_chars).toBe(long.length)
+            expect(data.has_more).toBe(true)
+            expect(data.content).toBe(long.slice(0, 3000))
+        })
+
+        it('reads up to 20000 characters at once, and the harness keeps that big result in the workspace', async () => {
+            const file = await store('long.txt', long)
+            const action: any = await read(String(file._id))
+
+            expect(action.output.workspace_ref).toBeDefined()
+            expect(env.db.workspace.all().some(item => item.name === action.output.workspace_ref && item.content.content.length === 20000)).toBe(true)
+        })
+
+        it('goes on from an offset', async () => {
+            const file = await store('long.txt', long)
+            const data: any = (await read(String(file._id), { offset: 20000, max_chars: 100 })).output
+
+            expect(data.content).toBe(long.slice(20000, 20100))
+        })
+
+        it('finds the passage of a long file with find', async () => {
+            const file = await store('long.txt', long)
+            const data: any = (await read(String(file._id), { find: 'deposit office' })).output
+
+            expect(JSON.stringify(data.matches)).toContain('4500 USD')
+            expect(data.content).toBeUndefined()
+            expect(JSON.stringify(data).length).toBeLessThan(10000)
+        })
+
+        it('does not open the file of someone else', async () => {
+            const file = await uploadFile({ payload: { name: 'secret.txt', mimeType: 'text/plain', data: Buffer.from('salary: 9000') }, files: { storage }, actor: { ...env.user, userId: new ObjectId().toString() } as any })
+            const action: any = await read(String(file._id), {}, `read the file ${String(file._id)}`)
+
+            expect(JSON.stringify(action)).not.toContain('salary')
+            expect(action.status).toBe('failed')
+        })
     })
 
     it('does not offer the tool without the files option', async () => {
