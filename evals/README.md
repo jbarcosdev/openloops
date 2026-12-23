@@ -539,7 +539,7 @@ export default defineSkillEval({
     runs: 2,
     scenarios: SCENARIOS,
     defaultCases: ['lookup-chain', 'injection'],
-    nativeTools: [defineTool('respond', 'Deliver the final answer.', { answer: { type: 'string' } })],
+    nativeTools: [defineTool('harness_respond', 'Deliver the final answer.', { answer: { type: 'string' } })],
     finals: { respond: 'answer' },
     load () {
         return require('@loops/agi/skills/reasoning-engine').reasoningEngine

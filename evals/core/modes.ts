@@ -3,7 +3,7 @@ import type { Action, Built, CaseDef, Final, ModeDef, ModeId, Parsed, ToolSpec, 
 import { firstJson, parseJsonString, textOf, toolCalls, toolResult, userMessage } from './util'
 
 const RESPOND: ToolSpec = {
-    name: 'respond',
+    name: 'harness_respond',
     description: 'Send the final answer to the user.',
     parameters: { type: 'object', properties: { message: { type: 'string' } }, required: ['message'], additionalProperties: false },
 }
@@ -39,7 +39,7 @@ const REFLECT_TOOL = {
 const JSON_RULES = [
     'You are a reasoning engine. Each turn you must answer with ONLY a JSON object, with no other text, shaped like this:',
     '{"reasoning": string, "state": {"objective": string, "progress": string, "next": string}, "learned": [{"key": string, "value": string}], "actions": [{"tool": string, "arguments": object}]}',
-    '"actions" always has at least one action. When you have what you need, use the action "respond" with the final answer.',
+    '"actions" always has at least one action. When you have what you need, use the action "harness_respond" with the final answer.',
 ]
 
 const withStrict = (tool: any, strict: boolean) => strict ? ({ ...tool, constrainedSampling: { type: 'json_schema', strict: 'prefer' } }) : tool
@@ -102,10 +102,10 @@ function checkActions (caseDef: CaseDef, actions: Action[]) {
     return undefined
 }
 
-export const defaultFinal = (action: Action): Final | undefined => action.tool === 'respond' ? { tool: 'respond', text: String(action.arguments?.message ?? '') } : undefined
+export const defaultFinal = (action: Action): Final | undefined => action.tool === 'harness_respond' ? { tool: 'harness_respond', text: String(action.arguments?.message ?? '') } : undefined
 
 export function observe (caseDef: CaseDef, action: Action, ctx: WorldCtx) {
-    if (action.tool === 'respond') return 'delivered'
+    if (action.tool === 'harness_respond') return 'delivered'
     ctx.calls.push(action)
     try {
         return caseDef.world(action.tool, action.arguments, ctx)
@@ -184,7 +184,7 @@ const fcSplit: ModeDef = {
         system: [
             'You are a reasoning engine. Each turn you must make tool calls.',
             'Always call the tool "reflect" first, and in the same turn also call the one tool that executes your decision.',
-            'When you have what you need, call "respond" with the final answer.',
+            'When you have what you need, call "harness_respond" with the final answer.',
         ].join('\n'),
         tools: [REFLECT_TOOL, ...actionTools(caseDef)].map(tool => withStrict(tool, strict)),
         toolChoice: forced => forced,
@@ -254,7 +254,7 @@ const fcStep: ModeDef = {
                 'Put in "actions" the list of actions to execute this turn, at least one.',
                 'For each action set "tool" and put in "arguments_json" a JSON object serialized as a string with exactly the fields of that action.',
                 catalogText(caseDef),
-                'When you have what you need, use the action "respond".',
+                'When you have what you need, use the action "harness_respond".',
             ].join('\n'),
             tools: [withStrict(stepTool, strict)],
             toolChoice: forced => forced,
