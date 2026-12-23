@@ -42,6 +42,8 @@ The model always has these tools, next to the ones you register:
 | `ask_user` | Pauses the task to ask the user a question. The answer comes back as the result of the action. |
 | `respond` | Delivers the final answer and ends the task. |
 
+When the agent has the `files` option it also has two local tools, `list_files` and `read_file`, to list the stored files of the user and to read one by its `file_id` (see [files](files.md)). They are not native: the harness keeps their large results in the workspace like any other tool.
+
 ## Workspace
 
 Tool outputs can be huge. When an output is longer than a few thousand characters it is saved in the workspace of the task. In the next cycle the model sees only a stub with its name, an outline of its shape and a preview, and loads what it needs with `read_context`. Outputs beyond a larger limit are never placed in the prompt at all. Notes the model saves with `save_context` live in the same place.

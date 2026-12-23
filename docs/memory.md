@@ -32,7 +32,7 @@ await saveMemory({ actor, organizationId, payload: { key: 'tax', rememberAt: '20
 await deleteMemory({ actor, organizationId, key: 'tax' })
 ```
 
-A user keeps up to 200 memories in each organization, finished reminders apart. `deleteMemory` forgets every entry of the key, history included. It is a soft delete (`deletedAt`), so the entries stop being read and can be recreated, but they stay in the collection. Run `ensureIndexes` after updating: it adds the index of the `memories` collection.
+A user keeps up to 200 memories in each organization, finished reminders apart. `deleteMemory` forgets every entry of the key, history included. It is a soft delete (`deletedAt`): the entries stop being read and the key can be saved again, and the collection keeps only the key and the dates as the trace, never what the memory said. Run `ensureIndexes` after updating: it adds the index of the `memories` collection.
 
 ## Turning it off
 

@@ -334,4 +334,4 @@ Keep in mind:
 
 `FilesConfig` is the type of this object. The numbers are whole numbers greater than 0, and the agent fails to start when a field is not valid or when `attachments.maxImageBytes` is greater than `maxFileBytes`, because an image that large could not be stored.
 
-Examples: [local folder](../examples/files/local-storage.ts), [direct upload to S3 or R2](../examples/files/direct-upload.ts), [links in the answers](../examples/files/file-links.ts), [the endpoints behind the links](../examples/files/view-file-endpoint.ts) and [purge](../examples/files/purge-expired-files.ts).
+Examples: [local folder](../examples/files/local-storage.ts), [direct upload to S3 or R2](../examples/files/direct-upload.ts), [links in the answers](../examples/files/file-links.ts), [the endpoints behind the links](../examples/files/view-file-endpoint.ts), [list, see and delete for a screen of documents](../examples/files/manage-files-endpoints.ts) and [purge](../examples/files/purge-expired-files.ts).
