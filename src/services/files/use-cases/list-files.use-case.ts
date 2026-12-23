@@ -25,8 +25,9 @@ export class ListFilesUseCase extends BaseUseCase<Params, Output> {
 
         if (!actor) this.throwError403()
 
-        const page = Math.max(Math.floor(Number(options?.page)) || 1, 1)
-        const limit = Math.min(Math.max(Math.floor(Number(options?.limit)) || DEFAULT_LIST_LIMIT, 1), MAX_LIST_LIMIT)
+        const asked = (value: unknown, fallback: number): number => Number.isSafeInteger(Number(value)) && Number(value) >= 1 ? Number(value) : fallback
+        const page = asked(options?.page, 1)
+        const limit = Math.min(asked(options?.limit, DEFAULT_LIST_LIMIT), MAX_LIST_LIMIT)
 
         return await this.storedFileRepository.findReadyPage(String(actor!.userId), organizationId ?? null, new Date(), { page, limit }, params.scope ?? Scope.canView(actor))
     }
