@@ -1,5 +1,5 @@
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { Client, SdkHttpError, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { McpManifest, McpManifestDiff, McpStatus, McpTrust, buildManifest, diffManifests } from './mcp-manifest'
 
 export * from './mcp-manifest'
@@ -7,6 +7,11 @@ export * from './mcp-manifest'
 type McpType = 'http'
 
 export type McpListedTool = Awaited<ReturnType<Client['listTools']>>['tools'][number]
+
+enum AuthFailureStatus {
+    UNAUTHORIZED = 401,
+    FORBIDDEN = 403,
+}
 
 const MAX_HISTORY = 5
 const MAX_ERROR_CHARS = 300
@@ -134,6 +139,9 @@ export class McpServer extends BaseEntity {
         let message = error instanceof Error ? error.message : String(error)
         for (const value of Object.values(this.headers ?? {})) if (value) message = message.split(value).join('***')
         if (this.url) message = message.split(this.url).join('[url]')
+        if (error instanceof SdkHttpError && Object.values(AuthFailureStatus).includes(error.status as AuthFailureStatus)) {
+            message = `The server rejected the credentials (HTTP ${error.status}): ${message}`
+        }
         this.status = 'error'
         this.lastError = message.slice(0, MAX_ERROR_CHARS)
         return this
