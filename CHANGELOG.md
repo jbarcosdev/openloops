@@ -2,6 +2,18 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.51.0
+
+The MCP client moves to version 2 of the official TypeScript SDK. **It breaks code that shares an MCP `Client` with openloops**: read [upgrading to 0.51](docs/upgrading-to-0.51.md). No data has to be migrated and approved MCP servers stay approved.
+
+### Changed
+
+- `openloops` depends on `@modelcontextprotocol/client` 2.6 and no longer on `@modelcontextprotocol/sdk`, which leaves version 1 with only fixes for a limited time.
+- `Tool.fromMcp`, `McpServer.connect` and `McpServer.inspect` take or return the `Client` of `@modelcontextprotocol/client`.
+- A server that does not declare the `tools` capability is listed with no tools, without asking it. Before, it was asked anyway.
+- A server that lists its tools in more than 64 pages is reported as unavailable. It is the default limit of the SDK (`listMaxPages`), and before there was none.
+- The result of a tool that declares an `outputSchema` is checked against it whatever page of the list the tool came in. Before, only the tools of the last page were checked.
+
 ## 0.50.1
 
 ### Fixed
