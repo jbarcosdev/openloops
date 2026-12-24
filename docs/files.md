@@ -47,7 +47,7 @@ interface FileStorage {
     put (key: string, data: Uint8Array, options?: { mimeType?: string }): Promise<void>
     get (key: string): Promise<Uint8Array>
     delete (key: string): Promise<void>
-    stat (key: string): Promise<{ size: number } | undefined>
+    stat (key: string): Promise<{ size: number, checksum?: string } | undefined>
     createUploadUrl? (key: string, request: { mimeType: string, size: number, expiresInSeconds: number }): Promise<{ url: string, headers: Record<string, string>, expiresAt: Date }>
     createDownloadUrl? (key: string, request: { fileName: string, mimeType: string, disposition: FileDisposition, expiresInSeconds: number }): Promise<{ url: string, expiresAt: Date }>
 }
@@ -100,6 +100,8 @@ Any object that has the operations above works, so you can write one over anothe
 The upload makes a record in the `files` collection and puts the bytes in the storage. There are two ways, and the record is the same in both.
 
 Each file keeps the `timezone` where it was stored, an IANA name such as `America/Bogota`. Pass it in `payload.timezone` of `uploadFile` or `createFileUpload`, for example the one of the browser that uploads. Without it, or with one that does not exist, the one of the preferences of the user is used, and without that the file has none.
+
+Each `ready` file also keeps a `checksum`, the MD5 of its content in hex. `uploadFile` computes it, and in a direct upload `completeFileUpload` takes it from `storage.stat`, which reads it from the bucket without downloading the file (the ETag of an object sent in one PUT). Two files with the same one are identical byte for byte. A different one does not mean that the content differs: a document saved again changes its bytes. It tells files apart, it is not a proof against someone who forges one, and with a bucket encrypted with your own AWS KMS keys the ETag is not the MD5, so direct uploads do not match the ones of `uploadFile`. Your own storage can leave it out.
 
 ### Through your backend
 
@@ -249,7 +251,7 @@ await deleteFile({ id, files, actor })
 
 `listFiles` answers the `ready` files of the user in the organization (the `organizationId` you pass, or the active one of the `actor`), the newest first, without the ones that expired or were deleted. Each item has `name`, `mimeType`, `size`, `status`, `expiresAt` and `createdAt`, and never `storageKey`, `sha256` or the transcript. `options.limit` is 20 by default and up to 100 (a page of 100 is a few tens of kilobytes), and `hasMore` tells you whether there is another page.
 
-The agent has the same list as the tool `harness_list_files` when you give it the `files` option. The tool answers 20 files per page with their `file_id`, name, type, size, date and `link` (when `viewerUrl` is set), and it does not read their content. `created_at` is in UTC, and a file with a [timezone](#uploading) also brings `timezone` and `created_at_local`, the time of the clock where it was stored, such as `2026-12-21T22:00:00-05:00`. The `file_id` is what `harness_start_forks` takes as `file_id` and what `harness_read_file` reads.
+The agent has the same list as the tool `harness_list_files` when you give it the `files` option. The tool answers 20 files per page with their `file_id`, name, type, size, `checksum`, date and `link` (when `viewerUrl` is set), and it does not read their content. `created_at` is in UTC, and a file with a [timezone](#uploading) also brings `timezone` and `created_at_local`, the time of the clock where it was stored, such as `2026-12-21T22:00:00-05:00`. The `file_id` is what `harness_start_forks` takes as `file_id` and what `harness_read_file` reads.
 
 The tool `harness_read_file` reads a stored file by its `file_id`, the same way `harness_read_context` reads an attachment. Without other arguments it returns the start of the file with `total_chars` and `has_more`: a short file comes whole, up to 20000 characters. A longer file never comes whole: the model asks for the passages that mention some words with `find` (best matches first, in pages) or goes on with `offset`. The text is the extracted one, read again from the storage once per run, and an image gives its saved transcription. Each passage that `find` returns says where it is: `section` is the page of a PDF (`Page 21`), the slide of a presentation, the sheet of a spreadsheet or the nearest heading, and `paragraph` is the number of the paragraph with the words inside that section. The paragraphs are counted by the blank lines of the extracted text, and in a PDF the extractor starts one when the gap between lines is large, so the number can differ from the one the document prints: the agent also gives the number the text shows, such as a clause. A Word document does not store its pages, so it has headings and no page numbers. The text of a file stays in memory during the run only for the last `attachments.maxAttachments` files (10 by default), so reading many files does not fill the memory: a file that was dropped is read again from the storage. A result that big stays in the workspace and the model sees it in full in the next cycle, as with any large tool output. The `file_id` has to come from `harness_list_files` or from the user, and a file of another user or organization is a 404.
 

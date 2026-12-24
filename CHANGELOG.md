@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.50.0
+
+### Added
+
+- Each file keeps a `checksum`, the MD5 of its content, and `harness_list_files` gives it, so the agent can tell that two files are the same without reading them. `FileStorage.stat` can answer it, and `S3FileStorage` does. [Uploading](docs/files.md#uploading).
+
 ## 0.49.0
 
 ### Added
