@@ -65,7 +65,7 @@ export class StoredFileRepository {
                     { status: StoredFileStatus.PENDING, createdAt: { $lte: pendingBefore } },
                 ],
             } as any,
-            select: { storageKey: 1, status: 1, expiresAt: 1, thumbnail: 1 } as any,
+            select: { storageKey: 1, status: 1, expiresAt: 1 } as any,
             options: { limit },
         })
     }

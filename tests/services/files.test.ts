@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { ObjectId } from 'nanosaas/db'
 import type { ActorLike } from 'nanosaas/common'
-import { FileDisposition, completeFileUpload, createFileDownloadUrl, createFileUpload, deleteFile, downloadFile, getFile, listFiles, purgeExpiredFiles, uploadFile, StoredFileStatus } from '@services/files'
+import { FileDisposition, completeFileThumbnailUpload, completeFileUpload, createFileDownloadUrl, createFileThumbnailUpload, uploadFileThumbnail, createFileUpload, deleteFile, downloadFile, getFile, listFiles, purgeExpiredFiles, uploadFile, StoredFileStatus } from '@services/files'
 import type { FileStorage } from '@services/files'
 import { MemoryDb, MemoryFileStorage } from '../support'
 
@@ -273,6 +273,42 @@ describe('files', () => {
 
             expect(file.status).toBe(StoredFileStatus.READY)
             expect(file.thumbnail).toBeUndefined()
+        })
+
+        it('adds a thumbnail to a file that has none, from the browser or the backend', async () => {
+            const payload = { mimeType: 'image/webp', size: preview.length }
+            const direct = await send()
+            const { upload } = await createFileThumbnailUpload({ id: direct.id, payload, files, actor })
+
+            await expect(completeFileThumbnailUpload({ id: direct.id, payload, files, actor })).rejects.toMatchObject({ statusCode: 409 })
+            await storage.put(direct.file.thumbnail!.storageKey, preview)
+
+            expect(upload.url).toBeDefined()
+            await expect(completeFileThumbnailUpload({ id: direct.id, payload, files, actor })).resolves.toMatchObject({ thumbnail: payload })
+            await expect(createFileThumbnailUpload({ id: direct.id, payload, files, actor })).rejects.toMatchObject({ statusCode: 409 })
+
+            const backend = await uploadFile({ payload: { name: 'a.png', data }, files, actor })
+
+            await expect(uploadFileThumbnail({ id: String(backend._id), payload: { mimeType: 'image/png', data: preview }, files, actor })).resolves.toMatchObject({ thumbnail: { size: preview.length } })
+            await expect(uploadFileThumbnail({ id: String(backend._id), payload: { mimeType: 'image/png', data: preview }, files, actor: person() })).rejects.toMatchObject({ statusCode: 404 })
+        })
+
+        it('answers the url of the thumbnail of one file', async () => {
+            const { id } = await send(preview)
+            const found = await getFile({ id, files, actor })
+
+            expect(found.thumbnailUrl).toBeDefined()
+            expect(found).not.toHaveProperty('thumbnail')
+        })
+
+        it('removes a thumbnail that was uploaded and never confirmed', async () => {
+            const { id, file } = await send()
+
+            await createFileThumbnailUpload({ id, payload: { mimeType: 'image/webp', size: preview.length }, files, actor })
+            await storage.put(file.thumbnail!.storageKey, preview)
+            await deleteFile({ id, files, actor })
+
+            expect(storage.objects.size).toBe(0)
         })
 
         it('rejects a thumbnail that is not an image or is too large', async () => {

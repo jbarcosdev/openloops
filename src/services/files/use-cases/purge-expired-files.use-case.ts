@@ -1,7 +1,7 @@
 import { BaseUseCase, BaseUseCaseParams, reportError } from 'nanosaas/common'
 import { Scope } from 'nanosaas/db'
 import { StoredFileRepository } from '../repositories'
-import { FilesConfig, resolveFilesConfig } from '../utils/settings'
+import { FilesConfig, resolveFilesConfig, thumbnailKeyFor } from '../utils/settings'
 
 // One delete request per file: a batch this size is short enough to end inside the time limit of a Lambda, and the next run takes the rest
 const DEFAULT_LIMIT = 500
@@ -34,7 +34,7 @@ export class PurgeExpiredFilesUseCase extends BaseUseCase<Params, Output> {
 
         for (const file of files) {
             try {
-                if (file.thumbnail) await storage.delete(file.thumbnail.storageKey)
+                await storage.delete(thumbnailKeyFor(file.storageKey!))
                 await storage.delete(file.storageKey!)
                 await this.storedFileRepository.softDeleteById(String(file._id), scope)
                 output.purged++

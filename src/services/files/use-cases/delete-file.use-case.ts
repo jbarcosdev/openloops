@@ -2,7 +2,7 @@ import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
 import { Scope } from 'nanosaas/db'
 import { StoredFileProps } from '../entities'
 import { StoredFileRepository } from '../repositories'
-import { FilesConfig, resolveFilesConfig } from '../utils/settings'
+import { FilesConfig, resolveFilesConfig, thumbnailKeyFor } from '../utils/settings'
 import { inOrganization } from '../utils/context'
 
 export interface Params extends BaseUseCaseParams {
@@ -30,7 +30,7 @@ export class DeleteFileUseCase extends BaseUseCase<Params, Output> {
         const file = await this.storedFileRepository.findById(id, scope)
         if (!file || !inOrganization(file, organizationId)) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 
-        if (file!.thumbnail) await storage.delete(file!.thumbnail.storageKey)
+        await storage.delete(thumbnailKeyFor(file!.storageKey!))
         await storage.delete(file!.storageKey!)
 
         const result = await this.storedFileRepository.softDeleteById(id, scope)
