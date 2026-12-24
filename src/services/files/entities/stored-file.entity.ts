@@ -12,6 +12,12 @@ export interface StoredFileTranscript {
     at: Date | string
 }
 
+export interface StoredFileThumbnail {
+    storageKey: string
+    mimeType: string
+    size: number
+}
+
 export interface StoredFileProps extends BaseEntityProps {
     name?: string
     mimeType?: string
@@ -21,9 +27,12 @@ export interface StoredFileProps extends BaseEntityProps {
     status?: StoredFileStatus
     expiresAt?: Date | string
     transcript?: StoredFileTranscript
+    thumbnail?: StoredFileThumbnail
 }
 
 export class StoredFile extends BaseEntity {
+    public clearedFields: Record<string, ''> = {}
+
     static fromJSON (props: StoredFileProps): StoredFile {
         return new StoredFile(
             props,
@@ -35,6 +44,7 @@ export class StoredFile extends BaseEntity {
             BaseEntity.toEnum(StoredFileStatus, props.status),
             BaseEntity.toDate(props.expiresAt),
             props.transcript,
+            props.thumbnail,
         )
     }
 
@@ -48,6 +58,7 @@ export class StoredFile extends BaseEntity {
         public status?: StoredFileStatus,
         public expiresAt?: Date,
         public transcript?: StoredFileTranscript,
+        public thumbnail?: StoredFileThumbnail,
     ) {
         super(props)
     }
@@ -63,6 +74,7 @@ export class StoredFile extends BaseEntity {
             status: this.status,
             expiresAt: this.expiresAt,
             transcript: this.transcript,
+            thumbnail: this.thumbnail,
         }
     }
 }

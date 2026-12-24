@@ -39,6 +39,13 @@ export class CompleteFileUploadUseCase extends BaseUseCase<Params, Output> {
         const file = StoredFile.fromJSON(found!)
         file.status = StoredFileStatus.READY
 
+        // A thumbnail that did not arrive is only lost: the file is complete without it
+        if (file.thumbnail && (await storage.stat(file.thumbnail.storageKey))?.size !== file.thumbnail.size) {
+            await storage.delete(file.thumbnail.storageKey)
+            file.thumbnail = undefined
+            file.clearedFields.thumbnail = ''
+        }
+
         const result = await this.storedFileRepository.update(file, scope)
         if (!result) this.throwHttpError({ statusCode: 404, errorMessage: '{{resource_not_found}}' })
 

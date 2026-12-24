@@ -34,6 +34,7 @@ export class PurgeExpiredFilesUseCase extends BaseUseCase<Params, Output> {
 
         for (const file of files) {
             try {
+                if (file.thumbnail) await storage.delete(file.thumbnail.storageKey)
                 await storage.delete(file.storageKey!)
                 await this.storedFileRepository.softDeleteById(String(file._id), scope)
                 output.purged++

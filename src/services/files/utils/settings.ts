@@ -6,6 +6,7 @@ export interface FilesConfig {
     retentionDays?: number
     viewerUrl?: string
     maxFileBytes?: number
+    maxThumbnailBytes?: number
     maxPendingUploads?: number
     uploadUrlSeconds?: number
     pendingMinutes?: number
@@ -18,6 +19,8 @@ export type ResolvedFilesConfig = Required<Omit<FilesConfig, 'retentionDays' | '
 export const DEFAULT_FILES_CONFIG = {
     // The limit of the extractor of documents (agent-attachments), so a stored document can always be read again
     maxFileBytes: 20_000_000,
+    // A preview of a few hundred pixels takes tens of kilobytes in WebP or JPEG, so this leaves room for a PNG of a page of text
+    maxThumbnailBytes: 200_000,
     // Five full messages of attachments (5 x 10). Abandoned uploads hold at most 50 x maxFileBytes (1 GB) until the purge removes them
     maxPendingUploads: 50,
     // 15 minutes: sending 20 MB at 1 Mbit/s takes about 160 seconds, so this leaves a wide margin and a leaked url expires soon
@@ -49,7 +52,7 @@ const INLINE_MIME_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg',
 
 const STORAGE_METHODS = ['put', 'get', 'delete', 'stat']
 
-const INTEGER_FIELDS = ['maxFileBytes', 'maxPendingUploads', 'uploadUrlSeconds', 'pendingMinutes', 'downloadUrlSeconds', 'maxDownloadUrlSeconds'] as const
+const INTEGER_FIELDS = ['maxFileBytes', 'maxThumbnailBytes', 'maxPendingUploads', 'uploadUrlSeconds', 'pendingMinutes', 'downloadUrlSeconds', 'maxDownloadUrlSeconds'] as const
 
 // Megabytes of 1,000,000 bytes, as the limits are written
 export const megabytes = (bytes: number): string => `${Number((bytes / 1_000_000).toFixed(2))} MB`
@@ -107,6 +110,11 @@ export const expiresAtFor = (days: number | undefined, from = new Date()): Date 
     : new Date(from.getTime() + days * DAY_MS)
 
 export const storageKeyFor = (ownerId: string, at = new Date()): string => `${ownerId}/${at.toISOString().slice(0, 7)}/${randomUUID()}`
+
+export const thumbnailKeyFor = (storageKey: string): string => `${storageKey}.thumbnail`
+
+// Raster images only: an SVG can carry scripts
+export const THUMBNAIL_MIME_TYPES = new Set(['image/webp', 'image/jpeg', 'image/png'])
 
 export const cleanMimeType = (value: string | undefined): string => {
     const mimeType = (value ?? '').split(';')[0].trim().toLowerCase()

@@ -207,6 +207,64 @@ describe('files', () => {
         })
     })
 
+    describe('thumbnails', () => {
+        const preview = Buffer.from('preview')
+        const start = () => createFileUpload({ payload: { name: 'photo.png', mimeType: 'image/png', size: data.length, thumbnail: { mimeType: 'image/webp', size: preview.length } }, files, actor })
+        const send = async (thumbnail?: Uint8Array) => {
+            const { file, thumbnailUpload } = await start()
+
+            await storage.put(file.storageKey!, data)
+            if (thumbnail) await storage.put(file.thumbnail!.storageKey, thumbnail)
+
+            return { id: String(file._id), file, thumbnailUpload, completed: await completeFileUpload({ id: String(file._id), files, actor }) }
+        }
+
+        it('gives a second url and lists the thumbnail as a url, never as a key', async () => {
+            const { thumbnailUpload } = await send(preview)
+            const [listed] = (await listFiles({ files, actor })).items
+
+            expect(thumbnailUpload?.url).toBeDefined()
+            expect(listed.thumbnailUrl).toBeDefined()
+            expect(listed).not.toHaveProperty('thumbnail')
+        })
+
+        it('lists no url without the files config', async () => {
+            await send(preview)
+            const [listed] = (await listFiles({ actor })).items
+
+            expect(listed).not.toHaveProperty('thumbnailUrl')
+            expect(listed).not.toHaveProperty('thumbnail')
+        })
+
+        it('completes the file and drops a thumbnail that did not arrive or changed its size', async () => {
+            for (const thumbnail of [undefined, Buffer.from('another size')]) {
+                const { completed, file } = await send(thumbnail)
+
+                expect(completed.status).toBe(StoredFileStatus.READY)
+                expect(completed.thumbnail).toBeFalsy()
+                expect(storage.objects.has(file.thumbnail!.storageKey)).toBe(false)
+            }
+        })
+
+        it('removes the thumbnail with the file, deleted or purged', async () => {
+            const deleted = await send(preview)
+            await deleteFile({ id: deleted.id, files, actor })
+
+            const expired = await send(preview)
+            await expire(expired.id)
+            await purgeExpiredFiles({ files })
+
+            expect(storage.objects.size).toBe(0)
+        })
+
+        it('rejects a thumbnail that is not an image or is too large', async () => {
+            const ask = (thumbnail: { mimeType: string, size: number }) => createFileUpload({ payload: { name: 'a.txt', size: 3, thumbnail }, files, actor })
+
+            await expect(ask({ mimeType: 'image/svg+xml', size: 10 })).rejects.toMatchObject({ statusCode: 400 })
+            await expect(ask({ mimeType: 'image/webp', size: 200_001 })).rejects.toMatchObject({ statusCode: 400 })
+        })
+    })
+
     describe('createFileDownloadUrl', () => {
         const upload = (who: ActorLike = actor, organizationId?: string, mimeType = 'application/pdf') => uploadFile({ payload: { name: 'budget 2026.pdf', mimeType: mimeType, data }, files, organizationId, actor: who })
 

@@ -343,7 +343,7 @@ export class MemoryDb {
                 return file
             },
             async update (file: any, scope: any) {
-                return db.files.patch(file._id, stampUpdate(file.toJSON(), scope))
+                return db.files.patch(file._id, stampUpdate(file.toJSON(), scope), Object.keys(file.clearedFields))
             },
             async findById (id: string, scope: any, select?: Doc) {
                 const doc = db.files.findById(id)

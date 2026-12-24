@@ -45,7 +45,7 @@ export class StoredFileRepository {
                 status: StoredFileStatus.READY,
                 $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
             } as any,
-            select: { name: 1, mimeType: 1, size: 1, status: 1, expiresAt: 1, organizationId: 1, createdAt: 1, ownerId: 1 } as any,
+            select: { name: 1, mimeType: 1, size: 1, status: 1, expiresAt: 1, organizationId: 1, createdAt: 1, ownerId: 1, thumbnail: 1 } as any,
             options: { ...options, sortBy: { _id: -1 } },
         })
 
@@ -65,7 +65,7 @@ export class StoredFileRepository {
                     { status: StoredFileStatus.PENDING, createdAt: { $lte: pendingBefore } },
                 ],
             } as any,
-            select: { storageKey: 1, status: 1, expiresAt: 1 } as any,
+            select: { storageKey: 1, status: 1, expiresAt: 1, thumbnail: 1 } as any,
             options: { limit },
         })
     }
