@@ -1,6 +1,6 @@
 import { ObjectId } from 'nanosaas/db'
 import { Tool } from '@tools/tool'
-import { uploadFile } from '@services/files'
+import { completeFileUpload, createFileUpload, uploadFile } from '@services/files'
 import { MemoryFileStorage, act, makePdf, say, useHarness } from '../support'
 
 describe('the file tools', () => {
@@ -41,6 +41,22 @@ describe('the file tools', () => {
         expect(result).toContain('"timezone":"America/Bogota"')
         expect(result).toMatch(/"created_at_local":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-05:00"/)
         expect(result.match(/created_at_local":/g)).toHaveLength(1)
+    })
+
+    it('gives the checksum, the same for the same content sent through the backend or straight to the bucket', async () => {
+        const data = Buffer.from('rent: 1200 USD')
+        const backend = await uploadFile({ payload: { name: 'spotify-budget.txt', data }, files: { storage }, actor: env.user })
+        const { file, upload: target } = await createFileUpload({ payload: { name: 'notion-budget.txt', mimeType: 'text/plain', size: data.length }, files: { storage }, actor: env.user })
+        await storage.put(target.url.replace('https://bucket.test/', ''), data)
+        const direct = await completeFileUpload({ id: String(file._id), files: { storage }, actor: env.user })
+        env.llm.script({ actions: [act('harness_list_files', {})] }, say('They are the same'))
+
+        await env.send(agent(), 'are they the same file?')
+
+        const result = JSON.stringify(env.actions().find(action => action.name === 'harness_list_files'))
+
+        expect(direct.checksum).toBe(backend.checksum)
+        expect(result.match(new RegExp(`"checksum":"${backend.checksum}"`, 'g'))).toHaveLength(2)
     })
 
     describe('harness_read_file', () => {
