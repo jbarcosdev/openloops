@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.52.0
+
+### Added
+
+- OAuth connectors whose connections are given by the application: leave `authorizationEndpoint` out and save the refresh token of each person with `saveApplicationConnection`. See [connectors](docs/connectors.md#managed-by-the-application). `PersonConnector` carries `managed: true` for them, `connectConnector` and `disconnectConnector` answer 403, and `isManagedByApplication` is exported.
+
 ## 0.51.0
 
 The MCP client moves to version 2 of the official TypeScript SDK. **It breaks code that shares an MCP `Client` with openloops**: read [upgrading to 0.51](docs/upgrading-to-0.51.md). No data has to be migrated and approved MCP servers stay approved.
