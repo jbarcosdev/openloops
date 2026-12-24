@@ -1,1 +1,1 @@
-export const OPENLOOPS_VERSION = '0.51.0'
+export const OPENLOOPS_VERSION = '0.52.0'
