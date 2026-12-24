@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.46.0
+
+### Added
+
+- `transformModelRequest`, an option of `new Agent`: a function that receives the provider, the model, the API format and the body of each request and can change it before it leaves, to use parameters of the provider that `openloops` does not name. It covers every model call of the run. Without it nothing changes. The types `TransformModelRequest` and `ModelRequest` are exported from `openloops/clients`. [Changing model requests](docs/model-requests.md).
+
 ## 0.45.0
 
 Every tool of the harness now starts with `harness_`. **It breaks code that writes their names and the data saved by older versions has to be migrated**: read [upgrading to 0.45](docs/upgrading-to-0.45.md).
