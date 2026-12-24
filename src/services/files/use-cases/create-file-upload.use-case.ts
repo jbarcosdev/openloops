@@ -5,9 +5,10 @@ import { StoredFileRepository } from '../repositories'
 import type { FileUploadUrl } from '../storage'
 import { cleanFileName } from '../utils/file-name'
 import { FilesConfig, cleanMimeType, expiresAtFor, megabytes, resolveFilesConfig, storageKeyFor, thumbnailKeyFor, thumbnailProblem } from '../utils/settings'
+import { fileTimezone } from '../utils/timezone'
 
 export interface Params extends BaseUseCaseParams {
-    payload?: { name?: string, mimeType?: string, size?: number, thumbnail?: { mimeType?: string, size?: number } }
+    payload?: { name?: string, mimeType?: string, timezone?: string, size?: number, thumbnail?: { mimeType?: string, size?: number } }
     files: FilesConfig
     organizationId?: string
 }
@@ -46,6 +47,7 @@ export class CreateFileUploadUseCase extends BaseUseCase<Params, Output> {
 
         const mimeType = cleanMimeType(payload!.mimeType)
 
+        const timezone = fileTimezone(payload!.timezone, actor)
         const storageKey = storageKeyFor(String(BaseEntity.toObjectId(actor!.userId)))
 
         const file = StoredFile.fromJSON({
@@ -56,6 +58,7 @@ export class CreateFileUploadUseCase extends BaseUseCase<Params, Output> {
             status: StoredFileStatus.PENDING,
             expiresAt: expiresAtFor(retentionDays),
             ...(organizationId ? { organizationId } : {}),
+            ...(timezone ? { timezone } : {}),
             ...(thumbnail ? { thumbnail: { ...thumbnail, storageKey: thumbnailKeyFor(storageKey) } } : {}),
         })
 

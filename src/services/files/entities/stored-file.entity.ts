@@ -28,6 +28,7 @@ export interface StoredFileProps extends BaseEntityProps {
     expiresAt?: Date | string
     transcript?: StoredFileTranscript
     thumbnail?: StoredFileThumbnail
+    timezone?: string
 }
 
 export class StoredFile extends BaseEntity {
@@ -45,6 +46,7 @@ export class StoredFile extends BaseEntity {
             BaseEntity.toDate(props.expiresAt),
             props.transcript,
             props.thumbnail,
+            BaseEntity.toText(props.timezone),
         )
     }
 
@@ -59,6 +61,7 @@ export class StoredFile extends BaseEntity {
         public expiresAt?: Date,
         public transcript?: StoredFileTranscript,
         public thumbnail?: StoredFileThumbnail,
+        public timezone?: string,
     ) {
         super(props)
     }
@@ -75,6 +78,7 @@ export class StoredFile extends BaseEntity {
             expiresAt: this.expiresAt,
             transcript: this.transcript,
             thumbnail: this.thumbnail,
+            timezone: this.timezone,
         }
     }
 }

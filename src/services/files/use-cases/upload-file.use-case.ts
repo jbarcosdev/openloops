@@ -5,9 +5,10 @@ import { StoredFile, StoredFileProps, StoredFileStatus } from '../entities'
 import { StoredFileRepository } from '../repositories'
 import { cleanFileName } from '../utils/file-name'
 import { FilesConfig, cleanMimeType, expiresAtFor, megabytes, resolveFilesConfig, storageKeyFor, thumbnailKeyFor, thumbnailProblem } from '../utils/settings'
+import { fileTimezone } from '../utils/timezone'
 
 export interface Params extends BaseUseCaseParams {
-    payload?: { name?: string, mimeType?: string, data?: Uint8Array, thumbnail?: { mimeType?: string, data?: Uint8Array } }
+    payload?: { name?: string, mimeType?: string, timezone?: string, data?: Uint8Array, thumbnail?: { mimeType?: string, data?: Uint8Array } }
     files: FilesConfig
     organizationId?: string
 }
@@ -37,6 +38,7 @@ export class UploadFileUseCase extends BaseUseCase<Params, Output> {
 
         if (problem) this.throwHttpError({ statusCode: 400, errorMessage: problem })
 
+        const timezone = fileTimezone(payload!.timezone, actor)
         const storageKey = storageKeyFor(String(BaseEntity.toObjectId(actor!.userId)))
 
         const file = StoredFile.fromJSON({
@@ -48,6 +50,7 @@ export class UploadFileUseCase extends BaseUseCase<Params, Output> {
             status: StoredFileStatus.READY,
             expiresAt: expiresAtFor(retentionDays),
             ...(organizationId ? { organizationId } : {}),
+            ...(timezone ? { timezone } : {}),
             ...(thumbnail ? { thumbnail: { mimeType: thumbnail.mimeType, size: thumbnail.data!.length, storageKey: thumbnailKeyFor(storageKey) } } : {}),
         })
 
