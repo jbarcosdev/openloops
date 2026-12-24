@@ -1,6 +1,5 @@
 import { BaseEntity, BaseEntityProps } from 'nanosaas/common'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { McpManifest, McpManifestDiff, McpStatus, McpTrust, buildManifest, diffManifests } from './mcp-manifest'
 
 export * from './mcp-manifest'
@@ -141,13 +140,7 @@ export class McpServer extends BaseEntity {
     }
 
     async inspect (client: Client): Promise<{ manifest: McpManifest, tools: McpListedTool[] }> {
-        const tools: McpListedTool[] = []
-        let cursor: string | undefined
-        do {
-            const page = await client.listTools(cursor ? { cursor } : undefined)
-            tools.push(...page.tools)
-            cursor = page.nextCursor
-        } while (cursor)
+        const { tools } = await client.listTools()
         return { manifest: buildManifest({ instructions: client.getInstructions(), tools }), tools }
     }
 

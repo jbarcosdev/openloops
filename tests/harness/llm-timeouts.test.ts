@@ -2,6 +2,7 @@ import { LLMClient } from '@clients/llm/llm-client'
 import { LLMError } from '@clients/llm/llm-error'
 import { secretManager } from 'nanosaas/common'
 import { Tool } from '@tools/tool'
+import { SdkError, SdkErrorCode } from '@modelcontextprotocol/client'
 
 const mockModels = {
     getModel: jest.fn(),
@@ -162,7 +163,7 @@ describe('timeout of an MCP tool', () => {
         const callTool = jest.fn().mockResolvedValue({ content: [] })
         await run({ callTool })
 
-        expect(callTool).toHaveBeenCalledWith({ name: 'slow', arguments: {} }, undefined, { timeout: 60000, resetTimeoutOnProgress: true })
+        expect(callTool).toHaveBeenCalledWith({ name: 'slow', arguments: {} }, { timeout: 60000, resetTimeoutOnProgress: true })
     })
 
     it('uses the time set in MCP_TOOL_TIMEOUT_MS', async () => {
@@ -170,12 +171,11 @@ describe('timeout of an MCP tool', () => {
         const callTool = jest.fn().mockResolvedValue({ content: [] })
         await run({ callTool })
 
-        expect(callTool.mock.calls[0][2]).toMatchObject({ timeout: 120000 })
+        expect(callTool.mock.calls[0][1]).toMatchObject({ timeout: 120000 })
     })
 
     it('fails without retry and says the result is unknown when the server does not answer', async () => {
-        const timeout: any = new Error('MCP error -32001: Request timed out')
-        timeout.code = -32001
+        const timeout = new SdkError(SdkErrorCode.RequestTimeout, 'Request timed out')
         const callTool = jest.fn().mockRejectedValue(timeout)
 
         await expect(run({ callTool })).rejects.toMatchObject({
