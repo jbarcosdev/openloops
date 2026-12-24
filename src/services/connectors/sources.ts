@@ -23,11 +23,11 @@ export const connectorProviders = (repository = new ConnectorRepository()): OAut
         const connector = await repository.findForIntegration({ id: appId }).catch(() => null)
         const { oauth, service } = connector ?? {}
 
-        if (connector?.auth !== ConnectorAuth.OAUTH || !oauth?.authorizationEndpoint || !oauth.tokenEndpoint || !oauth.clientId || !oauth.clientSecret || !service || service !== provider) return undefined
+        if (connector?.auth !== ConnectorAuth.OAUTH || !oauth?.tokenEndpoint || !oauth.clientId || !oauth.clientSecret || !service || service !== provider) return undefined
 
         return new GenericOAuthProvider({
             provider: service,
-            authorizationEndpoint: oauth.authorizationEndpoint,
+            authorizationEndpoint: oauth.authorizationEndpoint ?? '',
             tokenEndpoint: oauth.tokenEndpoint,
             clientId: oauth.clientId,
             clientSecret: oauth.clientSecret,

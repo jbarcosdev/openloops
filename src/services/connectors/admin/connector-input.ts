@@ -1,5 +1,5 @@
 import { BaseEntity, createShares, SharePermission, ShareProps, ShareType } from 'nanosaas/common'
-import { Connector, ConnectorAuth, ConnectorOAuth, ConnectorProps } from '../entities'
+import { Connector, ConnectorAuth, ConnectorOAuth, ConnectorProps, isManagedByApplication } from '../entities'
 
 export const CONNECTOR_SECRET_MASK = '********'
 
@@ -57,13 +57,14 @@ const cleanOAuth = (input: ConnectorOAuth, current: ConnectorOAuth | undefined, 
     if (!clientSecret) fail('An OAuth connector needs the client secret of its app')
     if (scopes !== undefined && (!Array.isArray(scopes) || scopes.some(scope => !text(scope)))) fail('scopes must be a list of texts')
 
+    const authorizationEndpoint = input.authorizationEndpoint ?? current?.authorizationEndpoint
     const userInfoEndpoint = input.userInfoEndpoint ?? current?.userInfoEndpoint
     const scopeParameter = text(input.scopeParameter ?? current?.scopeParameter)
     const codeTokenPath = text(input.codeTokenPath ?? current?.codeTokenPath)
     const claims = input.claims ?? current?.claims
 
     return {
-        authorizationEndpoint: address(input.authorizationEndpoint ?? current?.authorizationEndpoint, 'authorizationEndpoint', fail),
+        ...(authorizationEndpoint ? { authorizationEndpoint: address(authorizationEndpoint, 'authorizationEndpoint', fail) } : {}),
         tokenEndpoint: address(input.tokenEndpoint ?? current?.tokenEndpoint, 'tokenEndpoint', fail),
         clientId: text(input.clientId ?? current?.clientId) ?? fail('An OAuth connector needs the client id of its app'),
         clientSecret,
@@ -137,7 +138,7 @@ export const changesEndpoint = (next: ConnectorProps, current: ConnectorProps): 
 export function presentConnector (connector: ConnectorProps | Connector): ConnectorProps {
     const { headers, oauth, ...props } = connector instanceof Connector ? connector.toJSON() : connector
     const { trust, approvedHash, ...unpinned } = props
-    const rest = props.auth === ConnectorAuth.USER_SESSION ? unpinned : props
+    const rest = props.auth === ConnectorAuth.USER_SESSION || isManagedByApplication({ auth: props.auth, oauth }) ? unpinned : props
 
     return {
         ...rest,

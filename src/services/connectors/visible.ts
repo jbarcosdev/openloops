@@ -1,4 +1,4 @@
-import { ConnectorAuth, ConnectorProps } from './entities'
+import { ConnectorAuth, ConnectorProps, isManagedByApplication } from './entities'
 import { ConnectorRepository, ConnectorVisibility } from './repositories'
 
 export type { ConnectorVisibility }
@@ -11,6 +11,7 @@ export interface StoredConnector {
     headers?: Record<string, string>
     auth: ConnectorAuth
     service?: string
+    managed?: true
     trust?: ConnectorProps['trust']
     approvedHash?: string | null
 }
@@ -23,7 +24,8 @@ const toStored = (item: ConnectorProps): StoredConnector[] => item.name && item.
     ...(item.headers ? { headers: item.headers } : {}),
     auth: item.auth ?? ConnectorAuth.NONE,
     ...(item.service ? { service: item.service } : {}),
-    ...(item.trust && item.auth !== ConnectorAuth.USER_SESSION ? { trust: item.trust, approvedHash: item.approvedHash ?? null } : {}),
+    ...(isManagedByApplication(item) ? { managed: true as const } : {}),
+    ...(item.trust && item.auth !== ConnectorAuth.USER_SESSION && !isManagedByApplication(item) ? { trust: item.trust, approvedHash: item.approvedHash ?? null } : {}),
 }] : []
 
 export async function listVisibleConnectors (visibility: ConnectorVisibility): Promise<StoredConnector[]> {

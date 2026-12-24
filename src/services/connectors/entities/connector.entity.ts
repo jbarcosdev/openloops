@@ -22,6 +22,8 @@ export interface ConnectorOAuth {
     claims?: Record<string, string>
 }
 
+export const isManagedByApplication = (connector: { auth?: ConnectorAuth, oauth?: ConnectorOAuth }): boolean => connector.auth === ConnectorAuth.OAUTH && !connector.oauth?.authorizationEndpoint
+
 export interface ConnectorProps extends BaseEntityProps {
     name?: string
     description?: string

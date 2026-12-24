@@ -7,7 +7,7 @@ import { listGroupsOfUser } from 'nanosaas/groups'
 import { McpServer } from '@services/mcp-servers/entities'
 import { CreateConnectorUseCase } from '@services/connectors/admin/use-cases/create-connector.use-case'
 import { ConnectorAuth } from '@services/connectors/entities'
-import { connectConnector, connectorVisibility, ConnectorStatus, ConnectorTestFailure, disconnectConnector, listConnectorsOfPerson, testConnector } from '@services/connectors/person'
+import { connectConnector, connectorVisibility, ConnectorStatus, ConnectorTestFailure, disconnectConnector, listConnectorsOfPerson, saveApplicationConnection, testConnector } from '@services/connectors/person'
 import { getIntegrationAccessToken } from 'nanosaas/integrations'
 import { fakeMongo } from '../support/fake-mongo-client'
 
@@ -120,6 +120,51 @@ describe('the connectors of a person', () => {
 
         expect(deleteIntegration).toHaveBeenCalledWith({ actor: ana, id: String(connection) })
     })
+
+    describe('connections that the application gives', () => {
+        const managed = { tokenEndpoint: 'https://flowdesk.test/token', clientId: 'airunr', clientSecret: 'secret-1' }
+        const createManaged = () => create({ name: 'Flow Desk', url: 'http://fake/flowdesk', auth: ConnectorAuth.OAUTH, service: 'flowdesk', oauth: managed })
+
+        it('says that the connector is managed, and does not let the person connect or disconnect it', async () => {
+            const id = await createManaged()
+            connections([{ _id: new ObjectId(), credentials: { status: CredentialStatus.VALID } }])
+
+            expect(await listConnectorsOfPerson({ actor: ana })).toEqual([expect.objectContaining({ id, managed: true, status: ConnectorStatus.CONNECTED })])
+            await expect(connectConnector({ actor: ana, connectorId: id, requestContext, returnPath: '/connectors' })).rejects.toMatchObject({ statusCode: 403 })
+            await expect(disconnectConnector({ actor: ana, connectorId: id })).rejects.toMatchObject({ statusCode: 403 })
+            expect(startAuthorization).not.toHaveBeenCalled()
+            expect(deleteIntegration).not.toHaveBeenCalled()
+        })
+
+        it('saves the refresh token of the person by the name of the connector, and replaces it', async () => {
+            const id = await createManaged()
+
+            await saveApplicationConnection({ actor: ana, connector: 'flowdesk', refreshToken: ' r-1 ' })
+            expect(createIntegration).toHaveBeenCalledWith({ actor: ana, payload: { service: 'flowdesk', appId: id, handle: 'Flow Desk', credentials: { type: 'oauth2', status: 'valid', refreshToken: 'r-1' } } })
+
+            const existing = new ObjectId()
+            connections([{ _id: existing }])
+            await saveApplicationConnection({ actor: ana, connector: 'Flow Desk', refreshToken: 'r-2' })
+
+            expect(updateIntegration).toHaveBeenCalledWith({ actor: ana, id: String(existing), payload: { credentials: { type: 'oauth2', status: 'valid', refreshToken: 'r-2' } } })
+        })
+
+        it('refuses a connector that the person authorizes, one that does not exist and an empty token', async () => {
+            await create({ name: 'slack', url: 'http://fake/slack', auth: ConnectorAuth.OAUTH, service: 'slack', oauth })
+            await createManaged()
+
+            for (const connector of ['slack', 'nothing']) await expect(saveApplicationConnection({ actor: ana, connector, refreshToken: 'r' })).rejects.toMatchObject({ statusCode: 404 })
+            await expect(saveApplicationConnection({ actor: ana, connector: 'flowdesk', refreshToken: ' ' })).rejects.toMatchObject({ statusCode: 400 })
+            expect(createIntegration).not.toHaveBeenCalled()
+        })
+
+        it('can be left open in a tenant with organizations', async () => {
+            jest.mocked(listManagedOrganizations).mockResolvedValue([{ _id: 'o' }] as any)
+
+            await expect(createManaged()).resolves.toEqual(expect.any(String))
+        })
+    })
+
     describe('testing a connection', () => {
         const reachable = (tools: any[]) => {
             jest.spyOn(McpServer.prototype, 'connect').mockResolvedValue({} as any)

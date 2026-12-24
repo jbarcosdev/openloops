@@ -313,6 +313,16 @@ describe('connectors of the back office', () => {
 
         beforeEach(() => jest.mocked(getIntegrationAccessToken).mockReset())
 
+        it('refreshes and does not pin an OAuth connector without authorization endpoint', async () => {
+            const { authorizationEndpoint, ...managed } = oauth
+            const created = await create({ name: 'flowdesk', url: 'http://fake/flowdesk', auth: ConnectorAuth.OAUTH, service: 'flowdesk', oauth: managed })
+            const id = String(created._id)
+
+            expect(created.oauth).not.toHaveProperty('authorizationEndpoint')
+            await expect(approve(id)).rejects.toMatchObject({ statusCode: 400 })
+            await expect(connectorProviders().find('flowdesk', id)).resolves.toBeDefined()
+        })
+
         it('pins the manifest it reads and returns the connector approved', async () => {
             const created = await create()
             jest.spyOn(McpServer.prototype, 'fetchManifest').mockResolvedValue(live)
