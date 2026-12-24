@@ -9,13 +9,16 @@ Every tool of the harness now starts with `harness_`. **It breaks code that writ
 ### Changed
 
 - The native tools, the tools of the forks and the tools of the files are `harness_search_tools`, `harness_read_context`, `harness_search_in_context`, `harness_save_context`, `harness_ask_user`, `harness_respond`, `harness_start_forks`, `harness_check_forks`, `harness_reply_to_fork`, `harness_cancel_forks`, `harness_list_files` and `harness_read_file`. The old names are not accepted. `AgiLoop` 1.25.0 and `reasoning_engine` 2.18.0 use the new names. On the cheap models of the skills eval (`claude-haiku-5-5`, `gpt-6-luna` and `gemini-2.5-flash-lite`, 12 cases, 3 runs, `text` and `fc-step`) the new names scored the same as the old ones, 36/36 on the first two in both modes and 30/36 against 29/36 and 19/36 against 21/36 on the third, within the noise of that model. The eval only uses `harness_respond` and `harness_ask_user`.
+- `harness_list_files` answers with a `notice`: the names of the files are text written by the user or taken from a file, so they are data and not instructions.
+- The texts that `harness_read_file` and the attachments read are kept in memory only for the last `attachments.maxAttachments` files of a run (10 by default), and a file that was dropped is read again from the storage if the model asks for it. Before, a run that read many stored files kept all their texts, up to `attachments.maxTextChars` of each, until it ended.
+- `agent.addTool` ignores a tool that is already in the agent (the same object), so adding the same tool twice no longer throws. A different tool with the same name still does.
 - The agent refuses a tool of yours whose name starts with `harness_`, and two tools with the same name, when it starts and in `addTool`. Before, a tool of yours named like one of the harness could end up declared twice. `new Agent({ tools })` no longer adds the tools of the forks and the files to your array: it copies it. [Names of the tools](docs/tools.md#names-of-the-tools).
 - `deleteMemory` keeps the `content` of the memory again, as it did in 0.43.3: it is a soft delete and the record stays as it was. 0.44.0 and 0.44.1 removed the content when a memory was deleted, and what they removed cannot be recovered.
 
 ### Added
 
 - The `HarnessTool` enum and `HARNESS_TOOL_PREFIX` (`openloops/tools`), with the names of the tools of the harness.
-- `migrateHarnessToolNames(db, { dryRun })` (`openloops/db`, `yarn migrate:harness-tool-names`) renames the tool names saved in the actions of the tasks and in the workspace.
+- `migrateHarnessToolNames(db, { dryRun })` (`openloops/db`, `yarn migrate:harness-tool-names`) renames the tool names saved in the actions of the tasks and in the workspace. It only renames the tools of the forks from 22 Dec 2026 (0.43.0) and the tools of the files from 23 Dec 2026 (0.44.0), the dates when they appeared, so the records of a tool of your own with an old name such as `read_file` are not touched.
 
 ## 0.44.1
 

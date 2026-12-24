@@ -69,7 +69,7 @@ When your agent has more than 15 local tools, the model no longer receives the w
 
 ## Names of the tools
 
-The tools of the harness all start with `harness_`, and that prefix is reserved: the agent refuses to start, and `addTool` throws, when one of your tools has a name that starts with it. It also refuses two tools with the same name, because the model would receive both and the provider rejects a list with a repeated name. The harness checks every tool that you add, and a new tool of the harness gets its name from the same list (`HarnessTool`), so no future version can collide with one of yours.
+The tools of the harness all start with `harness_`, and that prefix is reserved: the agent refuses to start, and `addTool` throws, when one of your tools has a name that starts with it. `addTool` ignores a tool that is already added (the same object). It also refuses two different tools with the same name, because the model would receive both and the provider rejects a list with a repeated name. The harness checks every tool that you add, and a new tool of the harness gets its name from the same list (`HarnessTool`), so no future version can collide with one of yours.
 
 | Tool | Who has it | What it does |
 | --- | --- | --- |
