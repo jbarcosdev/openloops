@@ -7,6 +7,13 @@ All notable changes to `openloops` are written here, newest first. The format fo
 ### Added
 
 - `uploadFile` takes `payload.thumbnail` (`{ mimeType, data }`), so a file uploaded through the backend can have a thumbnail too. [Thumbnails](docs/files.md#thumbnails).
+- `createFileThumbnailUpload`, `completeFileThumbnailUpload` and `uploadFileThumbnail` add a thumbnail to a file that has none.
+- `getFile` takes an optional `files` config and then answers `thumbnailUrl`.
+
+### Changed
+
+- `getFile` no longer answers `thumbnail`, which carried the key of the object: pass `files` to get `thumbnailUrl`.
+- A thumbnail that did not arrive is sent to the error reporter by `completeFileUpload`.
 
 ## 0.47.0
 
