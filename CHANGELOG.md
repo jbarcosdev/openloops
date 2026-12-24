@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.52.1
+
+### Fixed
+
+- `saveApplicationConnection` saves the token of a connector that is turned off instead of answering 404, so turning a connector off does not break the sign in of the application.
+
 ## 0.52.0
 
 ### Added
