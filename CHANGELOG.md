@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.47.0
+
+### Added
+
+- Thumbnails of the files. `createFileUpload` takes `payload.thumbnail` (`{ mimeType, size }`) and answers `thumbnailUpload`, a second url for a preview made by the browser; it is removed with the file. `listFiles` takes an optional `files` config and then each item with a preview brings `thumbnailUrl`. New limit `files.maxThumbnailBytes` (200,000 by default). [Thumbnails](docs/files.md#thumbnails).
+
 ## 0.46.0
 
 ### Added
