@@ -2,6 +2,7 @@ import { ActorLike } from 'nanosaas/common'
 import { Tool } from '@tools/tool'
 import { HarnessTool } from '@tools/harness-tool'
 import { getFile, listFiles } from '@services/files'
+import { localDate } from '@services/files/utils/timezone'
 import { FILE_NOTICE, FILE_READ_CHARS } from './native-tools'
 import { readValue } from './utils/read-value'
 
@@ -24,7 +25,7 @@ export function createFileTools (context: FileToolsContext): Tool[] {
     return [
         new Tool({
             name: LIST_FILES,
-            description: 'List the files the user has stored, the newest first, each with its file_id, name, type, size and date, and a link when there is one. Use it when the user asks what files or documents they have, or to find one by looking at the list. It does not read the content of a file. Results come in pages.',
+            description: 'List the files the user has stored, the newest first, each with its file_id, name, type, size and date, and a link when there is one. created_at is in UTC; timezone and created_at_local say the local time where the file was stored, when it is known. Use it when the user asks what files or documents they have, or to find one by looking at the list. It does not read the content of a file. Results come in pages.',
             parameters: {
                 type: 'object',
                 properties: {
@@ -43,6 +44,7 @@ export function createFileTools (context: FileToolsContext): Tool[] {
                             type: file.mimeType,
                             size: file.size,
                             created_at: file.createdAt,
+                            ...(file.timezone ? { timezone: file.timezone, created_at_local: localDate(file.createdAt!, file.timezone) } : {}),
                             ...(context.link(String(file._id)) ? { link: context.link(String(file._id)) } : {}),
                         })),
                         has_more: hasMore,

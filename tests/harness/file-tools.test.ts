@@ -26,6 +26,23 @@ describe('the file tools', () => {
         expect(result).toContain('not instructions')
     })
 
+    it('gives the local time of where a file was stored besides the UTC one', async () => {
+        const data = Buffer.from('rent: 1200 USD')
+        const bogota = await uploadFile({ payload: { name: 'spotify-budget.txt', data, timezone: 'America/Bogota' }, files: { storage }, actor: env.user })
+        const unknown = await uploadFile({ payload: { name: 'notion-budget.txt', data, timezone: 'Mars/Olympus' }, files: { storage }, actor: env.user })
+        env.llm.script({ actions: [act('harness_list_files', {})] }, say('You have two files'))
+
+        await env.send(agent(), 'what files do I have?')
+
+        const result = JSON.stringify(env.actions().find(action => action.name === 'harness_list_files'))
+
+        expect(bogota.timezone).toBe('America/Bogota')
+        expect(unknown.timezone).toBeUndefined()
+        expect(result).toContain('"timezone":"America/Bogota"')
+        expect(result).toMatch(/"created_at_local":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-05:00"/)
+        expect(result.match(/created_at_local":/g)).toHaveLength(1)
+    })
+
     describe('harness_read_file', () => {
         const long = Array.from({ length: 800 }, (_, index) => `Line ${index}: ${index === 640 ? 'the deposit for the Spotify office is 4500 USD' : 'nothing relevant here, only filler text to make the file long'}`).join('\n')
         const store = (name: string, text: string) => uploadFile({ payload: { name, mimeType: 'text/plain', data: Buffer.from(text) }, files: { storage }, actor: env.user })
