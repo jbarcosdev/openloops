@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto'
-import { BaseUseCase, BaseUseCaseParams, BaseEntity } from 'nanosaas/common'
+import { BaseUseCase, BaseUseCaseParams, BaseEntity, reportError } from 'nanosaas/common'
 import { Scope } from 'nanosaas/db'
 import { StoredFile, StoredFileProps, StoredFileStatus } from '../entities'
 import { StoredFileRepository } from '../repositories'
 import { cleanFileName } from '../utils/file-name'
-import { FilesConfig, cleanMimeType, expiresAtFor, megabytes, resolveFilesConfig, storageKeyFor } from '../utils/settings'
+import { FilesConfig, cleanMimeType, expiresAtFor, megabytes, resolveFilesConfig, storageKeyFor, thumbnailKeyFor, thumbnailProblem } from '../utils/settings'
 
 export interface Params extends BaseUseCaseParams {
-    payload?: { name?: string, mimeType?: string, data?: Uint8Array }
+    payload?: { name?: string, mimeType?: string, data?: Uint8Array, thumbnail?: { mimeType?: string, data?: Uint8Array } }
     files: FilesConfig
     organizationId?: string
 }
@@ -21,7 +21,7 @@ export class UploadFileUseCase extends BaseUseCase<Params, Output> {
 
     async execute (params: Params): Promise<Output> {
         const { payload, actor } = params
-        const { storage, retentionDays, maxFileBytes } = resolveFilesConfig(params.files)
+        const { storage, retentionDays, maxFileBytes, maxThumbnailBytes } = resolveFilesConfig(params.files)
         const organizationId = params.organizationId ?? actor?.activeOrganizationId
 
         if (!actor) this.throwError403()
@@ -32,23 +32,38 @@ export class UploadFileUseCase extends BaseUseCase<Params, Output> {
         const data = payload!.data!
         const mimeType = cleanMimeType(payload!.mimeType)
 
+        const thumbnail = payload!.thumbnail && { mimeType: cleanMimeType(payload!.thumbnail.mimeType), data: payload!.thumbnail.data }
+        const problem = thumbnail && thumbnailProblem(thumbnail.mimeType, thumbnail.data instanceof Uint8Array ? thumbnail.data.length : undefined, maxThumbnailBytes)
+
+        if (problem) this.throwHttpError({ statusCode: 400, errorMessage: problem })
+
+        const storageKey = storageKeyFor(String(BaseEntity.toObjectId(actor!.userId)))
+
         const file = StoredFile.fromJSON({
             name: cleanFileName(payload!.name!),
             mimeType,
             size: data.length,
             sha256: createHash('sha256').update(data).digest('hex'),
-            storageKey: storageKeyFor(String(BaseEntity.toObjectId(actor!.userId))),
+            storageKey,
             status: StoredFileStatus.READY,
             expiresAt: expiresAtFor(retentionDays),
             ...(organizationId ? { organizationId } : {}),
+            ...(thumbnail ? { thumbnail: { mimeType: thumbnail.mimeType, size: thumbnail.data!.length, storageKey: thumbnailKeyFor(storageKey) } } : {}),
         })
 
         await storage.put(file.storageKey!, data, { mimeType })
+
+        // As in a direct upload, a thumbnail that cannot be stored is only lost
+        if (file.thumbnail) await storage.put(file.thumbnail.storageKey, thumbnail!.data!, { mimeType: file.thumbnail.mimeType }).catch(async (error) => {
+            await reportError(error as Error, { source: 'openloops', stage: 'files_thumbnail' })
+            file.thumbnail = undefined
+        })
 
         try {
             const created = await this.storedFileRepository.create(file, params.scope ?? Scope.canEdit(actor))
             return created.toJSON()
         } catch (error) {
+            if (file.thumbnail) await storage.delete(file.thumbnail.storageKey).catch(() => undefined)
             await storage.delete(file.storageKey!).catch(() => undefined)
             throw error
         }

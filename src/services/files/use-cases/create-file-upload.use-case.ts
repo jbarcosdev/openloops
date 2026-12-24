@@ -4,7 +4,7 @@ import { StoredFile, StoredFileProps, StoredFileStatus } from '../entities'
 import { StoredFileRepository } from '../repositories'
 import type { FileUploadUrl } from '../storage'
 import { cleanFileName } from '../utils/file-name'
-import { FilesConfig, THUMBNAIL_MIME_TYPES, cleanMimeType, expiresAtFor, megabytes, resolveFilesConfig, storageKeyFor, thumbnailKeyFor } from '../utils/settings'
+import { FilesConfig, cleanMimeType, expiresAtFor, megabytes, resolveFilesConfig, storageKeyFor, thumbnailKeyFor, thumbnailProblem } from '../utils/settings'
 
 export interface Params extends BaseUseCaseParams {
     payload?: { name?: string, mimeType?: string, size?: number, thumbnail?: { mimeType?: string, size?: number } }
@@ -36,8 +36,9 @@ export class CreateFileUploadUseCase extends BaseUseCase<Params, Output> {
 
         const thumbnail = payload!.thumbnail && { mimeType: cleanMimeType(payload!.thumbnail.mimeType), size: payload!.thumbnail.size! }
 
-        if (thumbnail && !THUMBNAIL_MIME_TYPES.has(thumbnail.mimeType)) this.throwHttpError({ statusCode: 400, errorMessage: 'The thumbnail has to be a WebP, JPEG or PNG image' })
-        if (thumbnail && (!Number.isInteger(thumbnail.size) || thumbnail.size <= 0 || thumbnail.size > maxThumbnailBytes)) this.throwHttpError({ statusCode: 400, errorMessage: `The thumbnail needs a size of at most ${megabytes(maxThumbnailBytes)}` })
+        const problem = thumbnail && thumbnailProblem(thumbnail.mimeType, thumbnail.size, maxThumbnailBytes)
+
+        if (problem) this.throwHttpError({ statusCode: 400, errorMessage: problem })
 
         const scope = params.scope ?? Scope.canEdit(actor)
 

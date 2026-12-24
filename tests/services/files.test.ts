@@ -257,6 +257,24 @@ describe('files', () => {
             expect(storage.objects.size).toBe(0)
         })
 
+        it('stores the thumbnail of an upload through the backend', async () => {
+            const file = await uploadFile({ payload: { name: 'photo.png', data, thumbnail: { mimeType: 'image/webp', data: preview } }, files, actor })
+
+            expect(file.thumbnail).toMatchObject({ mimeType: 'image/webp', size: preview.length })
+            expect(storage.objects.has(file.thumbnail!.storageKey)).toBe(true)
+            await expect(uploadFile({ payload: { name: 'a.png', data, thumbnail: { mimeType: 'image/svg+xml', data: preview } }, files, actor })).rejects.toMatchObject({ statusCode: 400 })
+        })
+
+        it('keeps the file when its thumbnail cannot be stored', async () => {
+            const put = storage.put.bind(storage)
+            jest.spyOn(storage, 'put').mockImplementation((key, bytes) => key.endsWith('.thumbnail') ? Promise.reject(new Error('down')) : put(key, bytes))
+
+            const file = await uploadFile({ payload: { name: 'photo.png', data, thumbnail: { mimeType: 'image/webp', data: preview } }, files, actor })
+
+            expect(file.status).toBe(StoredFileStatus.READY)
+            expect(file.thumbnail).toBeUndefined()
+        })
+
         it('rejects a thumbnail that is not an image or is too large', async () => {
             const ask = (thumbnail: { mimeType: string, size: number }) => createFileUpload({ payload: { name: 'a.txt', size: 3, thumbnail }, files, actor })
 

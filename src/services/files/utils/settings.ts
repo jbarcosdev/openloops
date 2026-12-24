@@ -116,6 +116,14 @@ export const thumbnailKeyFor = (storageKey: string): string => `${storageKey}.th
 // Raster images only: an SVG can carry scripts
 export const THUMBNAIL_MIME_TYPES = new Set(['image/webp', 'image/jpeg', 'image/png'])
 
+// What is wrong with a declared thumbnail, or nothing when it can be stored
+export const thumbnailProblem = (mimeType: string, size: number | undefined, maxBytes: number): string | undefined => {
+    if (!THUMBNAIL_MIME_TYPES.has(mimeType)) return 'The thumbnail has to be a WebP, JPEG or PNG image'
+    if (!Number.isInteger(size) || size! <= 0 || size! > maxBytes) return `The thumbnail needs a size of at most ${megabytes(maxBytes)}`
+
+    return undefined
+}
+
 export const cleanMimeType = (value: string | undefined): string => {
     const mimeType = (value ?? '').split(';')[0].trim().toLowerCase()
     return MIME_TYPE_PATTERN.test(mimeType) ? mimeType : DEFAULT_MIME_TYPE
