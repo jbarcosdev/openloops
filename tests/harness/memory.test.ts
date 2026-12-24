@@ -43,6 +43,15 @@ describe('memory use cases', () => {
         expect(stored()[0].status).toBe(ReminderStatus.PENDING)
     })
 
+    it('lets a member of an organization delete their own memory', async () => {
+        const organizationId = new ObjectId().toString()
+        const member = { ...env.user, activeOrganizationId: organizationId, activeOrganizationRole: 'member' } as any
+
+        await save({ type: MemoryType.FACT, key: 'a', content: 'x' }, organizationId)
+
+        expect(await deleteMemory({ actor: member, organizationId, key: 'a' })).toEqual({ deletedCount: 1 })
+    })
+
     it('deletes by key', async () => {
         await save({ type: MemoryType.FACT, key: 'a', content: 'x' })
 

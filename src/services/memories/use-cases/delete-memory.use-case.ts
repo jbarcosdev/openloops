@@ -22,7 +22,7 @@ export class DeleteMemoryUseCase extends BaseUseCase<Params, Output> {
         if (!key) throw new Error('key is required to delete a memory')
         if (!actor) this.throwError403()
 
-        const scope = params.scope ?? Scope.canManage(actor)
+        const scope = params.scope ?? Scope.self(actor)
         const memories = await this.memoryRepository.findByOwner(
             BaseEntity.toObjectId(actor?.userId)!,
             organizationId ? BaseEntity.toObjectId(organizationId)! : null,
