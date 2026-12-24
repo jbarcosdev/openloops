@@ -27,10 +27,11 @@ const files = { storage, retentionDays: 30 }
 /**
  * 1. YOUR BACKEND: POST /files/uploads. It answers the id and the url where the browser sends the file.
  */
-async function startUpload (actor: any, file: { name: string, mimeType: string, size: number }) {
-    const { file: record, upload } = await createFileUpload({ payload: file, files, actor })
+async function startUpload (actor: any, file: { name: string, mimeType: string, size: number, thumbnail?: { mimeType: string, size: number } }) {
+    const { file: record, upload, thumbnailUpload } = await createFileUpload({ payload: file, files, actor })
 
-    return { fileId: String(record._id), url: upload.url, headers: upload.headers }
+    // When the browser made a preview of the file, it sends it to thumbnailUpload in the same way
+    return { fileId: String(record._id), url: upload.url, headers: upload.headers, thumbnailUpload }
 }
 
 /**

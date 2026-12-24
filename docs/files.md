@@ -147,6 +147,20 @@ The url cannot limit the size of the object, so a client can send more than it d
 
 Uploading many files is many of these, one per file, in parallel or one after another. Each one is an independent request.
 
+#### Thumbnails
+
+A direct upload can carry a small preview made by the browser, so a list of files draws without downloading them. Declare it in the payload and send it to `thumbnailUpload`, in the same way as the file:
+
+```ts
+const { file, upload, thumbnailUpload } = await createFileUpload({
+    payload: { name: 'photo.png', mimeType: 'image/png', size: 482113, thumbnail: { mimeType: 'image/webp', size: 14210 } },
+    files,
+    actor,
+})
+```
+
+It has to be a WebP, JPEG or PNG of at most `files.maxThumbnailBytes`. `openloops` does not draw it: your frontend does, with a canvas or the library you like. If it does not arrive, or has another size, `completeFileUpload` completes the file without it. It is removed together with the file. Pass `files` to `listFiles` and each file that has one brings a `thumbnailUrl`, signed for `files.downloadUrlSeconds`.
+
 ### Limits
 
 `files.maxFileBytes` is the size of a file, 20 MB by default. It is checked when the upload is created and again when it is completed. Raise it only if your infrastructure takes it: a Lambda behind API Gateway receives 6 to 10 MB per request, so a larger file has to go by [direct upload](#direct-upload-from-the-browser), and the extractor of documents has its own limit, `attachments.maxDocumentBytes`, which must be raised too. `files.maxPendingUploads`, `files.uploadUrlSeconds` and `files.pendingMinutes` bound the uploads that were started and not completed. `retentionDays` goes up to 36500 (100 years).
@@ -311,9 +325,9 @@ Keep in mind:
 | Function | Does |
 | --- | --- |
 | `uploadFile({ payload: { name, mimeType?, data }, files, organizationId?, actor })` | Stores the bytes and makes the record, `ready`. |
-| `createFileUpload({ payload: { name, mimeType?, size }, files, organizationId?, actor })` | Makes a `pending` record and answers `{ file, upload }`. |
+| `createFileUpload({ payload: { name, mimeType?, size, thumbnail? }, files, organizationId?, actor })` | Makes a `pending` record and answers `{ file, upload, thumbnailUpload? }`. |
 | `completeFileUpload({ id, files, organizationId?, actor })` | Checks the object and makes the file `ready`. |
-| `listFiles({ organizationId?, options?: { page?, limit? }, actor })` | `{ items, hasMore }`: the ready files of the user, newest first. |
+| `listFiles({ files?, organizationId?, options?: { page?, limit? }, actor })` | `{ items, hasMore }`: the ready files of the user, newest first, with `thumbnailUrl` when `files` is passed. |
 | `getFile({ id, organizationId?, actor })` | The record. |
 | `downloadFile({ id, files, organizationId?, actor })` | `{ file, data }`. |
 | `createFileDownloadUrl({ id, files, disposition?, expiresInSeconds?, organizationId?, actor })` | A temporary url to see or download the file: `{ file, url, expiresAt }`. |
@@ -326,6 +340,7 @@ Keep in mind:
 | `retentionDays` | none | Days a file lives after the upload. Without it, forever. Up to 36500 (100 years), which is practically forever and far from the date that JavaScript cannot represent. |
 | `viewerUrl` | none | The address of your viewer, such as `https://app.example.com/files`. The agent writes `<address>/<id>` as the link of a file in its answers. See [showing a file](#showing-a-file-to-the-user). |
 | `maxFileBytes` | 20,000,000 | Size of a file. It is the limit of the extractor of documents, so a stored document can always be read again. |
+| `maxThumbnailBytes` | 200,000 | Size of the [thumbnail](#thumbnails). A preview of a few hundred pixels takes tens of kilobytes in WebP or JPEG, so this leaves room for a PNG of a page of text. |
 | `maxPendingUploads` | 50 | Uploads a user can have started and not completed. It is five full messages of attachments, and it bounds what abandoned uploads can hold until the purge: 50 files of 20 MB, 1 GB. |
 | `uploadUrlSeconds` | 900 | Life of the url of a direct upload. Sending 20 MB at 1 Mbit/s takes about 160 seconds, so 15 minutes is a wide margin, and a url that leaks expires soon. |
 | `pendingMinutes` | 60 | How long an upload can stay pending before the purge removes it. It is four times the life of the upload url, so it is never removed while its url works. It cannot be shorter than `uploadUrlSeconds`. |
