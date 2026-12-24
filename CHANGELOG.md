@@ -6,6 +6,10 @@ All notable changes to `openloops` are written here, newest first. The format fo
 
 The MCP client moves to version 2 of the official TypeScript SDK. **It breaks code that shares an MCP `Client` with openloops**: read [upgrading to 0.51](docs/upgrading-to-0.51.md). No data has to be migrated and approved MCP servers stay approved.
 
+### Added
+
+- When a server rejects the credentials (HTTP 401 or 403), `lastError` says so, so it can be told apart from a server that is down.
+
 ### Changed
 
 - `openloops` depends on `@modelcontextprotocol/client` 2.6 and no longer on `@modelcontextprotocol/sdk`, which leaves version 1 with only fixes for a limited time.

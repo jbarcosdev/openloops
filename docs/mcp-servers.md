@@ -49,7 +49,7 @@ Creating a server connects to it once to read its manifest (tools and instructio
 | `approvedHash` | Hash of the manifest the user approved. |
 | `history` | The last 5 manifests the server has shown, newest first. The approved one is never dropped. |
 | `status` | `ok`, `error` or `unknown`, from the last connection check. Use it for a green or red dot. |
-| `lastError` | Sanitized message of the last failed check, without header values or the url. |
+| `lastError` | Sanitized message of the last failed check, without header values or the url. When the server rejects the credentials it starts with `The server rejected the credentials (HTTP 401)` or `(HTTP 403)`. |
 
 The latest manifest is `history[0]`. The approved manifest is the entry of `history` whose hash equals `approvedHash`. What changed between them is computed when it is needed and is never stored.
 
