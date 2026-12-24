@@ -140,7 +140,8 @@ export async function saveApplicationConnection ({ actor, connector, refreshToke
     const named = await repository.findByName(connector, scope)
     const found = named ? await repository.findById(String(named._id), scope) : null
 
-    if (!found || found.enabled === false || !isManagedByApplication(found)) throw new HttpError({ statusCode: HttpStatus.NOT_FOUND, errorMessage: ErrorMessage.RESOURCE_NOT_FOUND })
+    // A connector that is turned off still takes the token: turning it off must not break the sign in of the application
+    if (!found || !isManagedByApplication(found)) throw new HttpError({ statusCode: HttpStatus.NOT_FOUND, errorMessage: ErrorMessage.RESOURCE_NOT_FOUND })
     if (!refreshToken?.trim()) throw new HttpError({ statusCode: HttpStatus.BAD_REQUEST, errorMessage: ErrorMessage.MISSING_FIELDS })
 
     const id = String(found._id)

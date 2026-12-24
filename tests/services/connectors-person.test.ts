@@ -158,6 +158,14 @@ describe('the connectors of a person', () => {
             expect(createIntegration).not.toHaveBeenCalled()
         })
 
+        it('takes the token while the connector is turned off', async () => {
+            await create({ name: 'flowdesk', url: 'http://fake/flowdesk', auth: ConnectorAuth.OAUTH, service: 'flowdesk', oauth: managed, enabled: false })
+
+            await saveApplicationConnection({ actor: ana, connector: 'flowdesk', refreshToken: 'r-1' })
+
+            expect(createIntegration).toHaveBeenCalled()
+        })
+
         it('can be left open in a tenant with organizations', async () => {
             jest.mocked(listManagedOrganizations).mockResolvedValue([{ _id: 'o' }] as any)
 
