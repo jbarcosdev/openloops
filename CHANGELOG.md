@@ -2,6 +2,12 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.49.0
+
+### Added
+
+- Each file keeps the `timezone` where it was stored: `uploadFile` and `createFileUpload` take `payload.timezone`, and without it the one of the preferences of the user is used. `harness_list_files` then answers `timezone` and `created_at_local` besides `created_at`. [Uploading](docs/files.md#uploading).
+
 ## 0.48.0
 
 ### Added
