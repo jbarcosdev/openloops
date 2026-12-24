@@ -159,7 +159,9 @@ const { file, upload, thumbnailUpload } = await createFileUpload({
 })
 ```
 
-It has to be a WebP, JPEG or PNG of at most `files.maxThumbnailBytes`. `openloops` does not draw it: your frontend does, with a canvas or the library you like. If it does not arrive, or has another size, `completeFileUpload` completes the file without it. It is removed together with the file. `uploadFile` takes it too, with the bytes in place of the size: `payload: { name, mimeType, data, thumbnail: { mimeType, data } }`. Pass `files` to `listFiles` and each file that has one brings a `thumbnailUrl`, signed for `files.downloadUrlSeconds`.
+It has to be a WebP, JPEG or PNG of at most `files.maxThumbnailBytes`. `openloops` does not draw it: your frontend does, with a canvas or the library you like. If it does not arrive, or has another size, `completeFileUpload` completes the file without it. It is removed together with the file. `uploadFile` takes it too, with the bytes in place of the size: `payload: { name, mimeType, data, thumbnail: { mimeType, data } }`. If it is missing, add it later to a file that has none: `createFileThumbnailUpload` signs the upload and `completeFileThumbnailUpload` confirms it (both take `payload: { mimeType, size }`), or `uploadFileThumbnail` takes the bytes (`payload: { mimeType, data }`). A thumbnail that did not arrive in `completeFileUpload` is also sent to your error reporter.
+
+Pass `files` to `listFiles` or `getFile` and each file that has one brings a `thumbnailUrl`, signed for `files.downloadUrlSeconds`.
 
 ### Limits
 
@@ -327,6 +329,9 @@ Keep in mind:
 | `uploadFile({ payload: { name, mimeType?, data }, files, organizationId?, actor })` | Stores the bytes and makes the record, `ready`. |
 | `createFileUpload({ payload: { name, mimeType?, size, thumbnail? }, files, organizationId?, actor })` | Makes a `pending` record and answers `{ file, upload, thumbnailUpload? }`. |
 | `completeFileUpload({ id, files, organizationId?, actor })` | Checks the object and makes the file `ready`. |
+| `createFileThumbnailUpload({ id, payload: { mimeType, size }, files, actor })` | Signs the upload of the thumbnail of a file that has none. |
+| `completeFileThumbnailUpload({ id, payload: { mimeType, size }, files, actor })` | Checks it and adds it to the file. |
+| `uploadFileThumbnail({ id, payload: { mimeType, data }, files, actor })` | The same through your backend. |
 | `listFiles({ files?, organizationId?, options?: { page?, limit? }, actor })` | `{ items, hasMore }`: the ready files of the user, newest first, with `thumbnailUrl` when `files` is passed. |
 | `getFile({ id, organizationId?, actor })` | The record. |
 | `downloadFile({ id, files, organizationId?, actor })` | `{ file, data }`. |
