@@ -38,6 +38,7 @@ export class CompleteFileUploadUseCase extends BaseUseCase<Params, Output> {
 
         const file = StoredFile.fromJSON(found!)
         file.status = StoredFileStatus.READY
+        file.checksum = stored!.checksum
 
         // A thumbnail that did not arrive is only lost: the file is complete without it
         if (file.thumbnail && (await storage.stat(file.thumbnail.storageKey))?.size !== file.thumbnail.size) {

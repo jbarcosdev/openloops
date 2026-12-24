@@ -31,7 +31,8 @@ export interface FileStorage {
     put (key: string, data: Uint8Array, options?: { mimeType?: string }): Promise<void>
     get (key: string): Promise<Uint8Array>
     delete (key: string): Promise<void>
-    stat (key: string): Promise<{ size: number } | undefined>
+    // `checksum` is the MD5 of the content in hex, when the storage knows it without reading the object
+    stat (key: string): Promise<{ size: number, checksum?: string } | undefined>
     createUploadUrl? (key: string, request: FileUploadRequest): Promise<FileUploadUrl>
     createDownloadUrl? (key: string, request: FileDownloadRequest): Promise<FileDownloadUrl>
 }

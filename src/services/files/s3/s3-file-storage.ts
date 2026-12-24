@@ -1,6 +1,7 @@
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { FileDownloadRequest, FileDownloadUrl, FileStorage, FileUploadRequest, FileUploadUrl } from '../storage'
+import { checksumFromEtag } from '../utils/checksum'
 
 export interface S3FileStorageOptions {
     bucket: string
@@ -52,10 +53,12 @@ export class S3FileStorage implements FileStorage {
         await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }))
     }
 
-    async stat (key: string): Promise<{ size: number } | undefined> {
+    async stat (key: string): Promise<{ size: number, checksum?: string } | undefined> {
         try {
-            const { ContentLength } = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }))
-            return { size: ContentLength ?? 0 }
+            const { ContentLength, ETag } = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }))
+            const checksum = checksumFromEtag(ETag)
+
+            return { size: ContentLength ?? 0, ...(checksum ? { checksum } : {}) }
         } catch (error: any) {
             if (error?.name === 'NotFound' || error?.$metadata?.httpStatusCode === NOT_FOUND_STATUS) return undefined
             throw error

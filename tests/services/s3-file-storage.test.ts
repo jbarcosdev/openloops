@@ -39,9 +39,9 @@ describe('S3FileStorage', () => {
     })
 
     it('says the size of an object', async () => {
-        respond = () => ({ ContentLength: 42 })
+        respond = () => ({ ContentLength: 42, ETag: '"5D41402ABC4B2A76B9719D911017C592"' })
 
-        expect(await new S3FileStorage({ bucket: 'invoices', client: fake }).stat('u/f1')).toEqual({ size: 42 })
+        expect(await new S3FileStorage({ bucket: 'invoices', client: fake }).stat('u/f1')).toEqual({ size: 42, checksum: '5d41402abc4b2a76b9719d911017c592' })
     })
 
     it('says nothing when the object is not there, and fails on any other error', async () => {

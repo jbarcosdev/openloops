@@ -6,6 +6,7 @@ import { StoredFileRepository } from '../repositories'
 import { cleanFileName } from '../utils/file-name'
 import { FilesConfig, cleanMimeType, expiresAtFor, megabytes, resolveFilesConfig, storageKeyFor, thumbnailKeyFor, thumbnailProblem } from '../utils/settings'
 import { fileTimezone } from '../utils/timezone'
+import { checksumOf } from '../utils/checksum'
 
 export interface Params extends BaseUseCaseParams {
     payload?: { name?: string, mimeType?: string, timezone?: string, data?: Uint8Array, thumbnail?: { mimeType?: string, data?: Uint8Array } }
@@ -46,6 +47,7 @@ export class UploadFileUseCase extends BaseUseCase<Params, Output> {
             mimeType,
             size: data.length,
             sha256: createHash('sha256').update(data).digest('hex'),
+            checksum: checksumOf(data),
             storageKey,
             status: StoredFileStatus.READY,
             expiresAt: expiresAtFor(retentionDays),

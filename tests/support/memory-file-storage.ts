@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { FileDownloadRequest, FileDownloadUrl, FileStorage, FileUploadRequest, FileUploadUrl } from '@services/files'
 
 export class MemoryFileStorage implements FileStorage {
@@ -23,10 +24,10 @@ export class MemoryFileStorage implements FileStorage {
         this.objects.delete(key)
     }
 
-    async stat (key: string): Promise<{ size: number } | undefined> {
+    async stat (key: string): Promise<{ size: number, checksum?: string } | undefined> {
         const data = this.objects.get(key)
 
-        return data ? { size: data.length } : undefined
+        return data ? { size: data.length, checksum: createHash('md5').update(data).digest('hex') } : undefined
     }
 
     async createUploadUrl (key: string, request: FileUploadRequest): Promise<FileUploadUrl> {

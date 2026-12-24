@@ -29,6 +29,7 @@ export interface StoredFileProps extends BaseEntityProps {
     transcript?: StoredFileTranscript
     thumbnail?: StoredFileThumbnail
     timezone?: string
+    checksum?: string
 }
 
 export class StoredFile extends BaseEntity {
@@ -47,6 +48,7 @@ export class StoredFile extends BaseEntity {
             props.transcript,
             props.thumbnail,
             BaseEntity.toText(props.timezone),
+            BaseEntity.toText(props.checksum),
         )
     }
 
@@ -62,6 +64,7 @@ export class StoredFile extends BaseEntity {
         public transcript?: StoredFileTranscript,
         public thumbnail?: StoredFileThumbnail,
         public timezone?: string,
+        public checksum?: string,
     ) {
         super(props)
     }
@@ -79,6 +82,7 @@ export class StoredFile extends BaseEntity {
             transcript: this.transcript,
             thumbnail: this.thumbnail,
             timezone: this.timezone,
+            checksum: this.checksum,
         }
     }
 }
