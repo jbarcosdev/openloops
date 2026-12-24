@@ -51,5 +51,10 @@ describe('the names of the harness tools', () => {
         expect(() => env.agent([own('read_file'), own('list_files')], [], { files: { storage: new MemoryFileStorage() } })).not.toThrow()
         expect(() => env.agent().addTool(own('harness_respond'))).toThrow('reserved')
         expect(() => env.agent([own('lookup')]).addTool(own('lookup'))).toThrow('two tools named "lookup"')
+
+        const once = own('lookup')
+        const agent = env.agent([once])
+        agent.addTool(once)
+        expect(agent.tools.filter(tool => tool.name === 'lookup')).toHaveLength(1)
     })
 })

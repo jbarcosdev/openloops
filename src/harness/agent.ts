@@ -597,6 +597,8 @@ export class Agent {
     }
 
     addTool (tool: Tool) {
+        if (this._tools.includes(tool)) return
+
         assertToolName(tool.name, this._tools.map(own => own.name))
         this._tools.push(tool)
     }
