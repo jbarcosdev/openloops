@@ -15,7 +15,16 @@ export class MemoryRepository {
     public async create (memory: Memory, scope: Scope): Promise<Memory> {
         const { _id, ownerId, createdAt, createdBy } = await this._.createOne({ payload: memory.toJSON(), scope })
         Object.assign(memory, { _id, ownerId, createdAt, createdBy })
+        if (memory.organizationId) await this.setOrganization(String(_id), String(memory.organizationId))
         return memory
+    }
+
+    public async setOrganization (id: string, organizationId: string): Promise<void> {
+        await this._.patchOne({
+            scope: Scope.system('Remember the organization of a memory, which its owner cannot write'),
+            where: { _id: this._.parseId(id), organizationId: null } as any,
+            set: { organizationId: this._.parseId(organizationId) },
+        })
     }
 
     public async update (memory: Memory, scope: Scope): Promise<MemoryProps | null> {
