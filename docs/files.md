@@ -159,7 +159,7 @@ const { file, upload, thumbnailUpload } = await createFileUpload({
 })
 ```
 
-It has to be a WebP, JPEG or PNG of at most `files.maxThumbnailBytes`. `openloops` does not draw it: your frontend does, with a canvas or the library you like. If it does not arrive, or has another size, `completeFileUpload` completes the file without it. It is removed together with the file. Pass `files` to `listFiles` and each file that has one brings a `thumbnailUrl`, signed for `files.downloadUrlSeconds`.
+It has to be a WebP, JPEG or PNG of at most `files.maxThumbnailBytes`. `openloops` does not draw it: your frontend does, with a canvas or the library you like. If it does not arrive, or has another size, `completeFileUpload` completes the file without it. It is removed together with the file. `uploadFile` takes it too, with the bytes in place of the size: `payload: { name, mimeType, data, thumbnail: { mimeType, data } }`. Pass `files` to `listFiles` and each file that has one brings a `thumbnailUrl`, signed for `files.downloadUrlSeconds`.
 
 ### Limits
 
