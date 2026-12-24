@@ -1,4 +1,5 @@
 import { LLMClient } from '@clients/llm/llm-client'
+import { runWithModelRequestTransform } from '@clients/llm/request-transform'
 import { LLMError, rejectsSamplingParameter, retryDelayMs } from '@clients/llm/llm-error'
 import { toPiContext, fromPiMessage } from '@clients/llm/pi-ai-adapter'
 import { createLLMCall } from '@services/llmcalls'
@@ -147,6 +148,27 @@ describe('LLMClient.chat', () => {
 
         expect(mockModels.complete).not.toHaveBeenCalled()
         expect(mockModels.completeSimple.mock.calls[0][2]).toMatchObject({ toolChoice: 'none', temperature: 0.3 })
+    })
+
+    describe('the transform of the request', () => {
+        it('is not sent to the provider library when there is none', async () => {
+            mockModels.complete.mockResolvedValue(reply())
+            await new LLMClient().chat(params())
+
+            expect(mockModels.complete.mock.calls[0][2]).not.toHaveProperty('onPayload')
+        })
+
+        it('receives the provider, the model, the api and the payload and answers the new payload', async () => {
+            mockModels.getModel.mockReturnValue({ api: 'openai-responses', id: 'gpt-6-sol', provider: 'openai' })
+            mockModels.complete.mockResolvedValue(reply())
+            const transform = jest.fn(({ payload }) => ({ ...payload, safety_identifier: 'user-1' }))
+
+            await runWithModelRequestTransform(transform, () => new LLMClient().chat(params({ provider: 'openai', modelName: 'gpt-6-sol' })))
+            const payload = await mockModels.complete.mock.calls[0][2].onPayload({ model: 'gpt-6-sol' })
+
+            expect(transform).toHaveBeenCalledWith({ provider: 'openai', model: 'gpt-6-sol', api: 'openai-responses', payload: { model: 'gpt-6-sol' } })
+            expect(payload).toEqual({ model: 'gpt-6-sol', safety_identifier: 'user-1' })
+        })
     })
 
     describe('the thinking effort', () => {

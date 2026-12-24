@@ -63,6 +63,7 @@ import { QUOTA_CHECK_FAILED, SPENDING_QUOTA_REACHED, SpendingQuotaError } from '
 import { SpendingQuotaStatus } from '@services/quotas/spending-quota-status'
 import { runWithSpendOrganization } from '@services/llmcalls/utils/spend-attribution'
 import { runWithRunSpend, runSpend } from '@services/llmcalls/utils/run-spend'
+import { runWithModelRequestTransform, TransformModelRequest } from '@clients/llm/request-transform'
 import { isSelectableThinkingEffort, SELECTABLE_THINKING_EFFORTS, SelectableThinkingEffort, LLMImage } from '@clients/llm/llm-types'
 import { ModelRef, modelLimits, resolveModel, supportsImages, toModelRef } from '@clients/llm/model-resolution'
 
@@ -169,6 +170,7 @@ export interface AgentOptions {
     contextSearch?: ContextSearchOptions
     memory?: MemoryOptions
     forks?: ForkOptions
+    transformModelRequest?: TransformModelRequest
 }
 
 export interface AgentRunResult {
@@ -236,6 +238,7 @@ export class Agent {
     private spendingQuotas?: McpRunOptions['spendingQuotas']
     private runLimit?: RunLimit
     private readonly forkOptions?: ForkOptions
+    private readonly transformModelRequest?: TransformModelRequest
     private approvedTools: string[] = []
     private readonly runLeaseMs: number
     private lockedChatId?: string
@@ -328,6 +331,7 @@ export class Agent {
         if (!agentOptions?.loop) throw new Error('[AGENT] An AgentLoop instance is required')
 
         this._loop = agentOptions.loop
+        this.transformModelRequest = agentOptions.transformModelRequest
         this._tools = []
         for (const tool of agentOptions.tools ?? []) this.addTool(tool)
 
@@ -423,7 +427,8 @@ export class Agent {
 
     async run (props: { input: ChatInput; options?: ChatSettingsProps; actor: ActorLike; requestContext?: RequestContext; usageLimit?: UsageLimit; runLimit?: RunLimit } & McpRunOptions): Promise<AgentRunResult> {
         try {
-            const result = await runWithRunSpend(async () => ({ ...await runWithSpendOrganization(() => this.currentChat?.organizationId?.toString(), () => this.execute(props)), spentUsd: runSpend() }))
+            const execute = () => runWithModelRequestTransform(this.transformModelRequest, () => this.execute(props))
+            const result = await runWithRunSpend(async () => ({ ...await runWithSpendOrganization(() => this.currentChat?.organizationId?.toString(), execute), spentUsd: runSpend() }))
 
             return this.lockLost ? { error: CHAT_LOCK_LOST_MESSAGE, errorCode: AGENT_ERROR_CODES.CHAT_LOCK_LOST } : result
         } finally {

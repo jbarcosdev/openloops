@@ -14,6 +14,7 @@ import { LLMCallRef, LLMChatParams, LLMResponse } from './llm-types'
 import { toPiContext, fromPiMessage } from './pi-ai-adapter'
 import { resolveModel, toModelRef } from './model-resolution'
 import { omitsTemperature } from './sampling-rules'
+import { modelRequestTransform } from './request-transform'
 import { addRunSpend } from '@services/llmcalls/utils/run-spend'
 import { LLMError, retryDelayMs, rejectsSamplingParameter } from './llm-error'
 
@@ -85,9 +86,11 @@ export class LLMClient {
         const context = toPiContext({ messages, tools }, model)
         const reasoning = thinking && thinking !== 'off' ? thinking : undefined
         const ruleOmitsTemperature = omitsTemperature(provider, modelName, Boolean(reasoning))
+        const transform = modelRequestTransform()
+        const onPayload = transform && ((payload: unknown) => transform({ provider, model: modelName, api: model.api, payload: payload as Record<string, unknown> }))
         const send = (omitTemperature: boolean) => this.withDeadline(thinking === 'high' ? this.callTimeoutMs * HIGH_THINKING_TIMEOUT_FACTOR : this.callTimeoutMs, signal => {
             const apiKey = this.apiKeyOf(provider)
-            const options = { ...(apiKey ? { apiKey } : {}), ...(omitTemperature || ruleOmitsTemperature ? {} : { temperature }), maxRetries: MAX_RETRIES, signal, ...(sessionId ? { sessionId } : {}) }
+            const options = { ...(apiKey ? { apiKey } : {}), ...(omitTemperature || ruleOmitsTemperature ? {} : { temperature }), maxRetries: MAX_RETRIES, signal, ...(sessionId ? { sessionId } : {}), ...(onPayload ? { onPayload } : {}) }
 
             return resolvedChoice || thinking
                 ? models.completeSimple(model, context, { ...options, ...(resolvedChoice ? { toolChoice: resolvedChoice as never } : {}), ...(reasoning ? { reasoning } : {}) })
