@@ -63,19 +63,33 @@ export class RunFiles implements AttachmentFiles {
     }
 
     remember (id: string, text: string): void {
-        this.texts.set(id, Promise.resolve(text))
+        this.keep(id, Promise.resolve(text))
     }
 
     text (id: string): Promise<string> {
         let text = this.texts.get(id)
 
-        if (!text) {
-            text = this.read(id)
+        if (text) {
+            this.texts.delete(id)
             this.texts.set(id, text)
+        } else {
+            text = this.read(id)
+            this.keep(id, text)
             text.catch(() => this.texts.delete(id))
         }
 
         return text
+    }
+
+    // The texts of a run are kept for the files of one message (maxAttachments, 10 by default), so the model can ask for passages of the same file again without reading it from the storage. A tool that reads many stored files would otherwise hold up to maxTextChars of each of them until the run ends
+    private keep (id: string, text: Promise<string>): void {
+        this.texts.delete(id)
+        this.texts.set(id, text)
+
+        for (const oldest of this.texts.keys()) {
+            if (this.texts.size <= this.options.limits.maxAttachments) break
+            this.texts.delete(oldest)
+        }
     }
 
     private async read (id: string): Promise<string> {

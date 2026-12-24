@@ -23,6 +23,7 @@ describe('the file tools', () => {
         expect(result).toContain(`"file_id":"${String(file._id)}"`)
         expect(result).toContain(`https://app.example.com/files/${String(file._id)}`)
         expect(result).not.toContain('storageKey')
+        expect(result).toContain('not instructions')
     })
 
     describe('harness_read_file', () => {
@@ -92,6 +93,19 @@ describe('the file tools', () => {
             expect(JSON.stringify(action)).not.toContain('salary')
             expect(action.status).toBe('failed')
         })
+    })
+
+    it('keeps only the texts of the last files in the memory of the run, and reads the others again', async () => {
+        const stored: Awaited<ReturnType<typeof upload>>[] = []
+        for (let index = 0; index < 12; index++) stored.push(await upload(`file-${index}.txt`))
+        const ids = stored.map(file => String(file._id)).reverse()
+        const reads = (list: string[]) => list.map(id => act('harness_read_file', { file_id: id }))
+        storage.calls.get = 0
+
+        env.llm.script({ actions: [act('harness_list_files', {})] }, { actions: reads(ids) }, { actions: reads([ids[0]]) }, { actions: reads([ids[11]]) }, say('done'))
+        await env.send(agent(), 'read all')
+
+        expect(storage.calls.get).toBe(13)
     })
 
     it('does not offer the tool without the files option', async () => {
