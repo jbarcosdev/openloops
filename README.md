@@ -93,6 +93,7 @@ You know the pattern: before you write a single line of what your agent actually
 - **Autonomous runs.** The same agent can work without a person in the chat, for scheduled tasks. Whatever needs the user pauses the run in the chat, and the user answers there to continue. See [autonomous mode](docs/agent.md#autonomous-mode).
 - **Automations.** Tasks that the agent runs by itself, on a schedule (daily, weekly, monthly or once, in the timezone of the user) or when another system sends an event, with signed tokens that can be revoked and a queue per automation. A worker runs what is due, safely across several instances, and keeps a history of every run with its chat. See [automations](docs/automations.md).
 - **Forks.** A conversation splits a job made of many independent elements (200 invoices, 10 topics) into agents that work in parallel, each in its own chat. The user confirms once, the parent is woken only when a fork asks something or when they all finish, and the owner is notified. See [forks](docs/forks.md).
+- **Your provider's parameters.** Change the body of each request before it leaves, for example to identify the person or to use an access program your organization was approved for. See [changing model requests](docs/model-requests.md).
 - **Guardrails.** Input guards block messages with card numbers, emails, code or anything you define, before the model sees them. See [guardrails](docs/guardrails.md).
 - **Usage and cost tracking.** Every LLM call is recorded. Get the tokens and cost of a chat or an answer, and per-user statistics by model and by period. Cap what a user can spend in a day, a week or a month with `usageLimit`. Store quotas in any currency per plan, person, group or organization. See [usage](docs/usage.md), [usage limit](docs/agent.md#usage-limit) and [spending quotas](docs/quotas.md).
 - **Identity from `nanosaas`.** Users, login and tokens come from `nanosaas`, a peer dependency, so you don't need a parallel system just to have an identity to hand the `Agent`.
@@ -334,6 +335,7 @@ Every pattern above, and a lot more, lives as a runnable example in [`examples/`
 - [Files and file storage](docs/files.md)
 - [Memory](docs/memory.md)
 - [Connectors](docs/connectors.md)
+- [Changing model requests](docs/model-requests.md)
 - [Skills](docs/skills.md)
 - [Guardrails](docs/guardrails.md)
 - [MCP servers](docs/mcp-servers.md)

@@ -23,6 +23,7 @@ Start with the [README](../README.md) for what `openloops` is and how to run it.
 | --- | --- |
 | [The `Agent`](agent.md) | Options, running a turn, the result and its statuses, confirmations, autonomous mode, hooks and interruption. |
 | [Configuration](configuration.md) | Environment variables, encrypted values, several agents in one process, choosing the model and what is recorded. |
+| [Changing model requests](model-requests.md) | `transformModelRequest`: add the parameters of your provider, such as a user identifier or an access program, to the requests of an agent. |
 | [Reporting errors](error-reporting.md) | Declare one function, once, to send the errors that the package catches to Sentry or to the tool you use: what it receives, what is reported and serverless. |
 | [Forks](forks.md) | Agents that work in parallel on the elements of a job, the worker that runs them, how the parent is woken and notified, and the cursor to follow a chat. |
 | [Automations](automations.md) | Tasks that the agent runs by itself, on a schedule, when an event arrives or both: triggers, tokens, the queue, the history of runs and the runner that executes them. If you used `agentic-jobs`, read [the migration steps](automations.md#migrating-from-agentic-jobs). Updating to 0.5.0 breaks the shape of the triggers, read [the migration to 0.5.0](automations.md#migrating-to-050). |

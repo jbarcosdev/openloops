@@ -51,6 +51,10 @@ Each agent can use its own database, even in its own cluster: the repositories r
 
 Pass the configuration of a request to `runWithTenant` before creating the `Agent` and before resolving the user, and do not keep the result of `secretManager.get` between requests.
 
+## Parameters of the provider
+
+To add a parameter of your provider to the requests, such as an identifier of the person or an access program, use the `transformModelRequest` option of the agent. See [changing model requests](model-requests.md).
+
 ## Which model a chat uses
 
 Every time an agent runs, the model is the first one of this list that exists:
