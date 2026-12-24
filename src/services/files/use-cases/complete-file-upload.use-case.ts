@@ -1,4 +1,4 @@
-import { BaseUseCase, BaseUseCaseParams } from 'nanosaas/common'
+import { BaseUseCase, BaseUseCaseParams, reportError } from 'nanosaas/common'
 import { Scope } from 'nanosaas/db'
 import { StoredFile, StoredFileProps, StoredFileStatus } from '../entities'
 import { StoredFileRepository } from '../repositories'
@@ -41,6 +41,7 @@ export class CompleteFileUploadUseCase extends BaseUseCase<Params, Output> {
 
         // A thumbnail that did not arrive is only lost: the file is complete without it
         if (file.thumbnail && (await storage.stat(file.thumbnail.storageKey))?.size !== file.thumbnail.size) {
+            await reportError(new Error('The thumbnail did not arrive or has another size'), { source: 'openloops', stage: 'files_thumbnail', fileId: id })
             await storage.delete(file.thumbnail.storageKey)
             file.thumbnail = undefined
             file.clearedFields.thumbnail = ''
