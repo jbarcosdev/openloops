@@ -2,6 +2,25 @@
 
 All notable changes to `openloops` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org), where a minor version can still break the API while the package is in beta. Changes before 0.4.0 are not recorded here, see the commits and the tags.
 
+## 0.53.0
+
+A quota is now a list of limits, and it caps files as well as spending. **It breaks the quotas API and the saved data has to be migrated**: read [upgrading to 0.53](docs/upgrading-to-0.53.md).
+
+### Added
+
+- The `storage` resource: the bytes that a person, or everyone a shared quota covers, can keep in files. 0 does not allow files. `uploadFile` and `createFileUpload` take `quotas: { plan }` to apply it, and in a run with `quotas` it applies to the attachments.
+- Several limits in the same quota, one per resource and window. Each resource is inherited on its own.
+- `migrateQuotas` in `openloops/db`.
+
+### Changed
+
+- **Breaking:** `amount`, `currency` and `window` of a quota are now `limits: [{ resource, amount, currency, window }]`, in the collection `quotas`. An amount of 0 is accepted and allows nothing.
+- **Breaking:** there is one quota per mode and target, enforced by a unique index: a second one answers 409.
+- **Breaking:** the run option `spendingQuotas` is now `quotas`, in `agent.run` and in the runner of automations, and the result of a run that reached one has `quota` instead of `spendingQuota`.
+- **Breaking:** `checkSpendingQuotas` is now `checkQuotas({ resource })`, `getSpendingQuotaStatuses` is `getQuotaStatuses` and `SpendingQuotaError` is `QuotaError`. A status has the same fields for every resource, with `limit` and `used` in the unit of the limit, and no `limitUsd` or `usedUsd`.
+- **Breaking:** the admin functions are `createQuota`, `updateQuota`, `deleteQuota`, `getQuotaById` (which gives `statuses`) and `listQuotas`.
+- Deleting a quota no longer removes the state of its windows.
+
 ## 0.52.1
 
 ### Fixed

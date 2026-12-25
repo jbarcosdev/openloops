@@ -12,7 +12,7 @@
 ## Checklist
 
 - [ ] If you write your own loop, set `maxIterations`: a node that never calls the model and never ends would run for ever.
-- [ ] Make sure that the spend of your runs is limited, with [`spendingQuotas`](quotas.md) or a `usageLimit` (both are checked between iterations since 0.41). They are what stops a task that goes on without making progress in a way the loop cannot see.
+- [ ] Make sure that the spend of your runs is limited, with [`quotas`](quotas.md) or a `usageLimit` (both are checked between iterations since 0.41). They are what stops a task that goes on without making progress in a way the loop cannot see.
 - [ ] If you read `HARNESS.budget` or the removed getters of `AgentTask`, stop doing it.
 - [ ] If your tasks explore a lot, raise `stopAfterIdleTurns` in `new AgiLoop({ ... })`.
 - [ ] Watch the cost of your longest tasks: they are not cut at 20 turns any more. See [`taskContext`](harness.md#the-turns-of-a-task) to limit the size of their prompt.

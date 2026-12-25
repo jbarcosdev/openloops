@@ -1,39 +1,53 @@
-# Spending quotas
+# Quotas
 
-Quotas stored in the database that cap what is spent in model calls, in money and never in tokens. Use them for the plans of your product, for people, groups and organizations inside a company, or for the whole tenant.
+Quotas stored in the database that cap what a person or a group of people uses: money spent in model calls (never tokens) and space taken by files. Use them for the plans of your product, for people, groups and organizations inside a company, or for the whole tenant.
 
 ## A quota
 
 ```typescript
-import { createSpendingQuota } from 'openloops/quotas/admin'
-import { QuotaMode, QuotaTargetType, QuotaWindowType } from 'openloops/quotas'
+import { createQuota } from 'openloops/quotas/admin'
+import { QuotaMode, QuotaResource, QuotaTargetType, QuotaWindowType } from 'openloops/quotas'
 
-await createSpendingQuota({
+await createQuota({
     actor: admin,
     payload: {
-        name: 'Free, every week',
+        name: 'Free plan',
         mode: QuotaMode.PERSON,
         target: { type: QuotaTargetType.PLAN, id: 'free' },
-        amount: 10000,
-        currency: 'COP',
-        window: { type: QuotaWindowType.WEEK },
+        limits: [
+            { resource: QuotaResource.SPENDING, amount: 3000, currency: 'COP', window: { type: QuotaWindowType.HOURS, hours: 5 } },
+            { resource: QuotaResource.SPENDING, amount: 10000, currency: 'COP', window: { type: QuotaWindowType.WEEK } },
+            { resource: QuotaResource.STORAGE, amount: 500_000_000 },
+        ],
     },
 })
 ```
 
 | Field | Values |
 | --- | --- |
-| `mode` | `person`: each person has that amount. `shared`: everyone it covers spends from the same amount |
+| `mode` | `person`: each person has that much. `shared`: everyone it covers uses up the same amount |
 | `target` | for `person`: `everyone`, `plan` (`id` is your identifier of the plan), `group` (`id` and `organizationId`) or `user`. For `shared`: `everyone` (the whole tenant), `group` or `organization` |
-| `amount`, `currency` | the amount in any currency. It is compared in US dollars, which is what the providers charge |
-| `window` | `hours` (with `hours`, starts with the first run and a new one starts after it ends), `day`, `week`, `month` (calendar, in the time zone of the person, UTC for shared quotas) or `once` (never renews, with `expiresInDays` optionally counted from the first run) |
+| `limits` | 1 to 10, one per resource and window. All of them must have room |
 | `enabled` | `false` leaves it without effect |
 
-`updateSpendingQuota`, `getSpendingQuotaById` (with the consumption of a shared quota), `listSpendingQuotas` and `deleteSpendingQuota` are in `openloops/quotas/admin`. Changing the window of a quota starts its windows again.
+Every limit has a `resource` and an `amount`, where 0 allows nothing. What else it has depends on the resource:
+
+| `resource` | `amount` | `currency` | `window` |
+| --- | --- | --- | --- |
+| `spending` | money spent in model calls, never tokens | any, compared in US dollars, which is what the providers charge | yes |
+| `storage` | bytes kept in files | no | no: deleting a file or letting it expire frees its space |
+
+A `window` is `hours` (with `hours`, starts with the first run and a new one starts after it ends), `day`, `week`, `month` (calendar, in the time zone of the person, UTC for shared quotas) or `once` (never renews, with `expiresInDays` optionally counted from the first run).
+
+There is one quota per mode and target: creating a second one answers 409. The index that enforces it is created by `ensureIndexes`.
+
+`updateQuota` (what is not sent stays, and `limits` is replaced as a whole), `getQuotaById` (with the consumption of a shared quota in `statuses`), `listQuotas` and `deleteQuota` are in `openloops/quotas/admin`. A limit whose window changes starts it again, and the others keep theirs.
 
 ## Which quotas apply to a person
 
-Of the `person` quotas, only the most specific level counts, with all its quotas: the ones of the user, if there are none the ones of their groups (the highest amount of each window), then the ones of the plan, then the ones for everyone. A plan without quotas falls to the ones for everyone. On top of them, every `shared` quota that covers the person counts. A run needs room in all of them.
+Each resource is resolved on its own. Of the `person` quotas that limit it, only the most specific level counts: the one of the user, if there is none the ones of their groups (the highest amount of each window), then the one of the plan, then the one for everyone. On top of them, every `shared` quota that covers the person counts.
+
+So with a quota for everyone with spending and storage, and one for the plan `pro` with only spending, a `pro` person has the spending of their plan and the storage of everyone.
 
 ## In a run
 
@@ -42,25 +56,37 @@ const result = await agent.run({
     input: { message: 'hi' },
     actor,
     organizationId,
-    spendingQuotas: { plan: 'free' },
+    quotas: { plan: 'free' },
 })
 
-if (result.errorCode === 'SPENDING_QUOTA_REACHED') result.spendingQuota
+if (result.errorCode === 'SPENDING_QUOTA_REACHED') result.quota
 ```
 
-Without `spendingQuotas` the quotas are not looked at. The plan comes from your server, never from something the person can write. With a quota reached the run does not start, as with [`usageLimit`](agent.md#usage-limit). It is also checked before each later iteration of the loop, so a long task stops when a quota is reached in the middle of it and the chat is marked as `failed` with `SPENDING_QUOTA_REACHED`. That costs the queries of the check on every iteration: create the agent with `stopOnUsageLimit: false` to check only before the run. When the quotas cannot be checked the run does not start and `errorCode` is `QUOTA_CHECK_FAILED`. In [automations](automations.md) return `spendingQuotas` from the `run` option of the runner.
+Without `quotas` the quotas are not looked at. The plan comes from your server, never from something the person can write. With a quota reached the run does not start, as with [`usageLimit`](agent.md#usage-limit). It is also checked before each later iteration of the loop, so a long task stops when a quota is reached in the middle of it and the chat is marked as `failed` with `SPENDING_QUOTA_REACHED`. That costs the queries of the check on every iteration: create the agent with `stopOnUsageLimit: false` to check only before the run. When the quotas cannot be checked the run does not start and `errorCode` is `QUOTA_CHECK_FAILED`. In [automations](automations.md) return `quotas` from the `run` option of the runner.
 
 A run can spend a little more than the quota: with the check between iterations, the cost of the call that went over it, and without it, whatever the run spends after it started with room.
 
 ## Progress bars
 
 ```typescript
-import { getSpendingQuotaStatuses } from 'openloops/quotas'
+import { getQuotaStatuses } from 'openloops/quotas'
 
-const statuses = await getSpendingQuotaStatuses({ userId, plan: 'free', organizationId })
+const statuses = await getQuotaStatuses({ userId, plan: 'free', organizationId })
 ```
 
-One entry per quota that applies, with `quota` and `used` in the currency of the quota, `limitUsd`, `usedUsd`, `percentage`, `exhausted`, `expired` and `resetsAt`. Reading them does not start any window.
+One entry per limit that applies, with `resource`, `window`, `currency`, `limit` and `used` (in the unit of the limit), `percentage`, `exhausted`, `expired` and `resetsAt`. With `resource` it gives only those. Reading them does not start any window.
+
+## Storage
+
+In a run with `quotas`, an attachment that does not fit is not saved and the model is told. When your own server receives the files, pass `quotas` to `uploadFile` or `createFileUpload`, which throw a `QuotaError` (402, `STORAGE_QUOTA_REACHED`), or ask first:
+
+```typescript
+import { checkQuotas, QuotaResource } from 'openloops/quotas'
+
+await checkQuotas({ resource: QuotaResource.STORAGE, userId, plan: 'free', organizationId, needed: size })
+```
+
+With `needed: 0` it only tells whether files are allowed. Files that were deleted or have expired do not count, and uploads announced but not completed do. Two uploads at the same moment can go over the limit by one of them.
 
 ## Spend of an organization
 
