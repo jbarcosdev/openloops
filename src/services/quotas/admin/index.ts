@@ -1,2 +1,2 @@
 export * from './module'
-export type { SpendingQuotaInput } from './quota-input'
+export type { QuotaInput } from './quota-input'

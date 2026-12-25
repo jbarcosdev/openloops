@@ -1,13 +1,13 @@
 import { ObjectId } from 'nanosaas/db'
 import { Agent, AgentStatus, AGENT_ERROR_CODES } from '@harness/index'
 import { setErrorReporter } from 'nanosaas/common'
-import { SpendingQuotaError } from '@services/quotas/spending-quota-error'
-import { CheckSpendingQuotasUseCase } from '@services/quotas/use-cases/check-spending-quotas.use-case'
+import { QuotaError } from '@services/quotas/quota-error'
+import { CheckQuotasUseCase } from '@services/quotas/use-cases/check-quotas.use-case'
 import { spendOrganization } from '@services/llmcalls/utils/spend-attribution'
 import { useHarness, makeLoop } from '../support'
 import { fakeNano } from '../support/fake-nanosaas'
 
-const reached = () => new SpendingQuotaError({ name: 'free', usedUsd: 1, limitUsd: 1 } as any)
+const reached = () => new QuotaError({ name: 'free', resource: 'spending', used: 1, limit: 1 } as any)
 
 describe('Spending quotas in a run', () => {
     const env = useHarness()
@@ -19,7 +19,7 @@ describe('Spending quotas in a run', () => {
 
     beforeEach(() => {
         attributed = []
-        check = jest.spyOn(CheckSpendingQuotasUseCase.prototype, 'execute').mockResolvedValue([])
+        check = jest.spyOn(CheckQuotasUseCase.prototype, 'execute').mockResolvedValue([])
     })
 
     afterEach(() => {
@@ -37,27 +37,27 @@ describe('Spending quotas in a run', () => {
         const organizationId = new ObjectId().toString()
         fakeNano.join(env.user.userId!, organizationId)
 
-        const result = await run({ spendingQuotas: { plan: 'pro' }, organizationId })
+        const result = await run({ quotas: { plan: 'pro' }, organizationId })
 
         expect(result.error).toBeUndefined()
-        expect(check).toHaveBeenCalledWith({ userId: env.user.userId, plan: 'pro', organizationId })
+        expect(check).toHaveBeenCalledWith({ resource: 'spending', userId: env.user.userId, plan: 'pro', organizationId })
         expect(attributed).toEqual([organizationId])
     })
 
     it('blocks the run before doing anything when a quota is reached', async () => {
         check.mockRejectedValue(reached())
 
-        const result = await run({ spendingQuotas: {} })
+        const result = await run({ quotas: {} })
 
         expect(attributed).toEqual([])
         expect(result.errorCode).toBe(AGENT_ERROR_CODES.SPENDING_QUOTA_REACHED)
-        expect(result.spendingQuota?.name).toBe('free')
+        expect(result.quota?.name).toBe('free')
     })
 
     it('does not run when the quotas cannot be checked', async () => {
         check.mockRejectedValue(new Error('down'))
 
-        const result = await run({ spendingQuotas: {} })
+        const result = await run({ quotas: {} })
 
         expect(attributed).toEqual([])
         expect(result.errorCode).toBe(AGENT_ERROR_CODES.QUOTA_CHECK_FAILED)
@@ -74,7 +74,7 @@ describe('Spending quotas in a run', () => {
         })
 
         it('checks them before the run and before each later iteration by default', async () => {
-            await walk({}, { spendingQuotas: {} })
+            await walk({}, { quotas: {} })
 
             expect(turns).toBe(3)
             expect(check).toHaveBeenCalledTimes(3)
@@ -83,23 +83,23 @@ describe('Spending quotas in a run', () => {
         it('stops the run when a quota is reached in the middle of it', async () => {
             check.mockResolvedValueOnce([]).mockRejectedValue(reached())
 
-            const result = await walk({}, { spendingQuotas: {} })
+            const result = await walk({}, { quotas: {} })
 
             expect(turns).toBe(1)
             expect(result.errorCode).toBe(AGENT_ERROR_CODES.SPENDING_QUOTA_REACHED)
-            expect(result.spendingQuota?.name).toBe('free')
+            expect(result.quota?.name).toBe('free')
             expect(result.data?.state?.status).toBe(AgentStatus.FAILED)
         })
 
         it('checks them only before the run when stopOnUsageLimit is false', async () => {
-            await walk({ stopOnUsageLimit: false }, { spendingQuotas: {} })
+            await walk({ stopOnUsageLimit: false }, { quotas: {} })
 
             expect(turns).toBe(3)
             expect(check).toHaveBeenCalledTimes(1)
         })
 
         it('checks them between iterations when stopOnUsageLimit is true', async () => {
-            await walk({ stopOnUsageLimit: true }, { spendingQuotas: {} })
+            await walk({ stopOnUsageLimit: true }, { quotas: {} })
 
             expect(check).toHaveBeenCalledTimes(3)
         })

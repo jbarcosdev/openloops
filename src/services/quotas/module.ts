@@ -1,10 +1,10 @@
-import { CheckSpendingQuotasUseCase } from './use-cases/check-spending-quotas.use-case'
-import { GetSpendingQuotaStatusesUseCase, Params, Output } from './use-cases/get-spending-quota-statuses.use-case'
+import { CheckQuotasUseCase, Params as CParams, Output as COutput } from './use-cases/check-quotas.use-case'
+import { GetQuotaStatusesUseCase, Params, Output } from './use-cases/get-quota-statuses.use-case'
 
-export async function getSpendingQuotaStatuses (props: Params): Promise<Output> {
-    return new GetSpendingQuotaStatusesUseCase().execute(props)
+export async function getQuotaStatuses (props: Params): Promise<Output> {
+    return new GetQuotaStatusesUseCase().execute(props)
 }
 
-export async function checkSpendingQuotas (props: Params): Promise<Output> {
-    return new CheckSpendingQuotasUseCase().execute(props)
+export async function checkQuotas (props: CParams): Promise<COutput> {
+    return new CheckQuotasUseCase().execute(props)
 }

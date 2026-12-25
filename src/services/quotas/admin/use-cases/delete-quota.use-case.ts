@@ -1,6 +1,6 @@
 import { BaseUseCase, ErrorMessage, HttpStatus } from 'nanosaas/common'
 import { Scope } from 'nanosaas/db'
-import { QuotaWindowRepository, SpendingQuotaRepository } from '../../repositories'
+import { QuotaRepository } from '../../repositories'
 import { AdminParams } from '../admin-params'
 
 export interface Params extends AdminParams {
@@ -9,11 +9,8 @@ export interface Params extends AdminParams {
 
 export type Output = void
 
-export class DeleteSpendingQuotaUseCase extends BaseUseCase<Params, Output> {
-    constructor (
-        private readonly repository = new SpendingQuotaRepository(),
-        private readonly windows = new QuotaWindowRepository(),
-    ) {
+export class DeleteQuotaUseCase extends BaseUseCase<Params, Output> {
+    constructor (private readonly repository = new QuotaRepository()) {
         super()
     }
 
@@ -21,7 +18,5 @@ export class DeleteSpendingQuotaUseCase extends BaseUseCase<Params, Output> {
         const deleted = await this.repository.deleteById(params.id!, params.scope ?? Scope.asAdmin(params.actor))
 
         if (!deleted) this.throwHttpError({ statusCode: HttpStatus.NOT_FOUND, errorMessage: ErrorMessage.RESOURCE_NOT_FOUND })
-
-        await this.windows.deleteByQuota(params.id!)
     }
 }

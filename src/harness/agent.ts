@@ -58,9 +58,11 @@ import { toolNamespace, uniqueToolNamespace } from './utils/tool-namespace'
 import { buildToolCatalog, isDeclarable, needsSearch, McpIndexEntry } from './tool-catalog'
 import { LLMError } from '@clients/llm/llm-error'
 import { UsageLimit, UsageLimitError, USAGE_LIMIT_REACHED, checkUsageLimit, validateUsageLimit } from './usage-limit'
-import { checkSpendingQuotas } from '@services/quotas/module'
-import { QUOTA_CHECK_FAILED, SPENDING_QUOTA_REACHED, SpendingQuotaError } from '@services/quotas/spending-quota-error'
-import { SpendingQuotaStatus } from '@services/quotas/spending-quota-status'
+import { checkQuotas } from '@services/quotas/module'
+import { QuotaResource } from '@services/quotas/entities'
+import { QUOTA_CHECK_FAILED, QuotaError } from '@services/quotas/quota-error'
+import { SPENDING_QUOTA_REACHED } from '@services/quotas/resources'
+import { QuotaStatus } from '@services/quotas/quota-status'
 import { runWithSpendOrganization } from '@services/llmcalls/utils/spend-attribution'
 import { runWithRunSpend, runSpend } from '@services/llmcalls/utils/run-spend'
 import { runWithModelRequestTransform, TransformModelRequest } from '@clients/llm/request-transform'
@@ -97,7 +99,7 @@ export interface McpRunOptions {
     organizationId?: string
     connectorTokens?: Record<string, string>
     appContext?: string
-    spendingQuotas?: { plan?: string }
+    quotas?: { plan?: string }
     approvedTools?: string[]
 }
 
@@ -178,7 +180,7 @@ export interface AgentRunResult {
     error?: string
     errorCode?: string
     usageLimit?: { used: number, limit: number, period: UsageLimit['period'] }
-    spendingQuota?: SpendingQuotaStatus
+    quota?: QuotaStatus
     runLimit?: { reason: RunLimitReason, spentUsd: number }
     spentUsd?: number
 }
@@ -235,7 +237,7 @@ export class Agent {
     private readonly strictMode: boolean
     private readonly stopOnUsageLimit?: boolean
     private usageLimit?: UsageLimit
-    private spendingQuotas?: McpRunOptions['spendingQuotas']
+    private quotas?: McpRunOptions['quotas']
     private runLimit?: RunLimit
     private readonly forkOptions?: ForkOptions
     private readonly transformModelRequest?: TransformModelRequest
@@ -484,7 +486,7 @@ export class Agent {
 
     private async execute (props: Parameters<Agent['run']>[0]): Promise<AgentRunResult> {
         try {
-            const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit, spendingQuotas, runLimit, approvedTools } = props || {}
+            const { input, options, actor, requestContext, trustedMcps, connectorTokens, appContext, organizationId, usageLimit, quotas, runLimit, approvedTools } = props || {}
             const { chatId, message } = input || {}
 
             this.logger.debug({ chatId, message, attachments: input?.attachments?.map(attachment => attachment?.name) }, '[AGENT] Agent started')
@@ -534,7 +536,7 @@ export class Agent {
             this.model = undefined
             this.thinkingEffort = undefined
             this.usageLimit = usageLimit
-            this.spendingQuotas = spendingQuotas
+            this.quotas = quotas
 
             if (usageLimit) validateUsageLimit(usageLimit)
             if (options?.thinkingEffort !== undefined && !isSelectableThinkingEffort(options.thinkingEffort)) throw new Error(`[AGENT] thinkingEffort must be one of ${SELECTABLE_THINKING_EFFORTS.join(', ')}`)
@@ -550,11 +552,11 @@ export class Agent {
                 }
             }
 
-            if (spendingQuotas) {
+            if (quotas) {
                 try {
                     await this.checkSpending(chatId)
                 } catch (error: any) {
-                    if (error instanceof SpendingQuotaError) return this.spendingQuotaResult(error, await this.saveBlockedMessage(chatId))
+                    if (error instanceof QuotaError) return this.quotaResult(error, await this.saveBlockedMessage(chatId))
 
                     this.logger.error({ error: error?.message ?? error }, '[AGENT] The spending quotas could not be checked')
                     await this.reportFailure(error, { stage: 'spending-quotas' })
@@ -582,14 +584,14 @@ export class Agent {
             this.logger.error({ error: message, stack: error?.stack }, '[AGENT] Run failed')
             const llmError = error instanceof LLMError ? error : undefined
             const limitError = error instanceof UsageLimitError ? error : undefined
-            const quotaError = error instanceof SpendingQuotaError ? error : undefined
+            const quotaError = error instanceof QuotaError ? error : undefined
             const known = llmError ?? limitError ?? quotaError
             const reported = known?.userMessage ?? message
 
             await this.failRun(reported, known)
 
             if (limitError) return this.usageLimitResult(limitError, this.currentChat?._id ? this.currentChat : undefined)
-            if (quotaError) return this.spendingQuotaResult(quotaError, this.currentChat?._id ? this.currentChat : undefined)
+            if (quotaError) return this.quotaResult(quotaError, this.currentChat?._id ? this.currentChat : undefined)
 
             await this.reportFailure(error, llmError ? { code: llmError.code } : {})
 
@@ -1083,8 +1085,8 @@ export class Agent {
         return { data, error: error.userMessage, errorCode: error.code, usageLimit: { used: error.used, limit: error.limit, period: error.period } }
     }
 
-    private spendingQuotaResult (error: SpendingQuotaError, data?: Chat): AgentRunResult {
-        return { data, error: error.userMessage, errorCode: error.code, spendingQuota: error.status }
+    private quotaResult (error: QuotaError, data?: Chat): AgentRunResult {
+        return { data, error: error.userMessage, errorCode: error.code, quota: error.status }
     }
 
     private stopForRunLimit (): boolean {
@@ -1122,7 +1124,7 @@ export class Agent {
 
         if (this.organizationFailed) throw new Error('[AGENT] The organization of the run could not be resolved, so its limits cannot be checked')
 
-        await checkSpendingQuotas({ userId: this.actor!.userId!, plan: this.spendingQuotas?.plan, organizationId })
+        await checkQuotas({ resource: QuotaResource.SPENDING, userId: this.actor!.userId!, plan: this.quotas?.plan, organizationId })
     }
 
     private async failRun (message: string, knownError?: { code: string, isRetryable: boolean }) {
@@ -1724,7 +1726,7 @@ export class Agent {
             if (iterations > 0 && this.stopForRunLimit()) break
 
             if (iterations > 0 && this.stopOnUsageLimit !== false && this.usageLimit) await checkUsageLimit(this.usageLimit, this.actor!)
-            if (iterations > 0 && this.stopOnUsageLimit !== false && this.spendingQuotas) await this.checkSpending(this.currentChat._id?.toString())
+            if (iterations > 0 && this.stopOnUsageLimit !== false && this.quotas) await this.checkSpending(this.currentChat._id?.toString())
 
             iterations++
             this.iteration = iterations

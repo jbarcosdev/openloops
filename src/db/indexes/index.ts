@@ -11,7 +11,7 @@ import { connectors } from './connectors'
 import { automations } from './automations'
 import { automationRuns } from './automation-runs'
 import { exchangeRates } from './exchange-rates'
-import { spendingQuotas } from './spending-quotas'
+import { quotas } from './quotas'
 import { quotaWindows } from './quota-windows'
 import { memories } from './memories'
 import { files } from './files'
@@ -30,7 +30,7 @@ export const indexes: Record<string, IndexDescription[]> = {
 	automations,
 	automation_runs: automationRuns,
 	exchange_rates: exchangeRates,
-	spending_quotas: spendingQuotas,
+	quotas,
 	quota_windows: quotaWindows,
 	memories,
 	files,

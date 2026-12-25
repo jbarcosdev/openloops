@@ -1,7 +1,8 @@
 import { normalizeCurrency } from '@services/exchange-rates/use-cases/get-exchange-rate.use-case'
-import { QuotaMode, QuotaTarget, QuotaTargetType, QuotaWindow, QuotaWindowType, SpendingQuotaProps } from '../entities'
+import { limitKey, QuotaLimit, QuotaMode, QuotaProps, QuotaResource, QuotaTarget, QuotaTargetType, QuotaWindow, QuotaWindowType } from '../entities'
+import { RESOURCES } from '../resources'
 
-export type SpendingQuotaInput = Pick<SpendingQuotaProps, 'name' | 'mode' | 'target' | 'amount' | 'currency' | 'window' | 'enabled'>
+export type QuotaInput = Pick<QuotaProps, 'name' | 'mode' | 'target' | 'limits' | 'enabled'>
 
 const MAX_NAME_LENGTH = 80
 
@@ -10,6 +11,9 @@ const MAX_PLAN_LENGTH = 64
 const MAX_HOURS = 720
 
 const MAX_EXPIRY_DAYS = 3650
+
+// The five calendar and one time windows and storage, plus some rolling ones: every limit is measured on each run
+const MAX_LIMITS = 10
 
 const ID_FORMAT = /^[a-f0-9]{24}$/i
 
@@ -49,28 +53,40 @@ const cleanWindow = (window: QuotaWindow | undefined, fail: Fail): QuotaWindow =
     return wholeUpTo(window.expiresInDays, MAX_EXPIRY_DAYS) ? { type, expiresInDays: window.expiresInDays } : fail(`window.expiresInDays must be a whole number between 1 and ${MAX_EXPIRY_DAYS}`)
 }
 
-export function cleanSpendingQuota (input: SpendingQuotaInput, fail: Fail): SpendingQuotaProps {
+const cleanCurrency = (currency: unknown, fail: Fail): string => {
+    try {
+        return normalizeCurrency(currency as string)
+    } catch {
+        return fail('The currency must be a three letter code')
+    }
+}
+
+const cleanLimit = (limit: QuotaLimit, fail: Fail): QuotaLimit => {
+    const resource = limit?.resource
+
+    if (!Object.values(QuotaResource).includes(resource)) return fail(`resource must be one of ${Object.values(QuotaResource).join(', ')}`)
+
+    const { windowed, currency } = RESOURCES[resource]
+    const { amount } = limit
+
+    // Without a currency the unit of a resource cannot be split
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || (!currency && !Number.isSafeInteger(amount))) return fail(`The amount of a ${resource} limit must be a ${currency ? '' : 'whole '}number, 0 or more`)
+
+    return { resource, amount, ...(currency ? { currency: cleanCurrency(limit.currency, fail) } : {}), ...(windowed ? { window: cleanWindow(limit.window, fail) } : {}) }
+}
+
+export function cleanQuota (input: QuotaInput, fail: Fail): QuotaProps {
     const name = typeof input.name === 'string' ? input.name.trim() : ''
     const mode = input.mode as QuotaMode
-    let currency = ''
 
     if (!name || name.length > MAX_NAME_LENGTH) fail(`The quota needs a name of up to ${MAX_NAME_LENGTH} characters`)
     if (!Object.values(QuotaMode).includes(mode)) fail(`mode must be one of ${Object.values(QuotaMode).join(', ')}`)
-    if (typeof input.amount !== 'number' || !Number.isFinite(input.amount) || input.amount <= 0) fail('amount must be a number greater than 0')
+    if (!Array.isArray(input.limits) || !input.limits.length || input.limits.length > MAX_LIMITS) fail(`A quota needs between 1 and ${MAX_LIMITS} limits`)
 
-    try {
-        currency = normalizeCurrency(input.currency!)
-    } catch {
-        fail('currency must be a three letter currency code')
-    }
+    const target = cleanTarget(mode, input.target, fail)
+    const limits = input.limits!.map(limit => cleanLimit(limit, fail))
 
-    return {
-        name,
-        mode,
-        target: cleanTarget(mode, input.target, fail),
-        amount: input.amount,
-        currency,
-        window: cleanWindow(input.window, fail),
-        enabled: input.enabled !== false,
-    }
+    if (new Set(limits.map(limitKey)).size !== limits.length) fail('A quota can have one limit for each resource and window')
+
+    return { name, mode, target, limits, enabled: input.enabled !== false }
 }
