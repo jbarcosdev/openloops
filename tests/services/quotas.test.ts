@@ -30,9 +30,10 @@ const everyone = { type: QuotaTargetType.EVERYONE }
 const plan = (id: string) => ({ type: QuotaTargetType.PLAN, id })
 const monthly = { type: QuotaWindowType.MONTH }
 
-const { SPENDING } = QuotaResource
+const { SPENDING, STORAGE } = QuotaResource
 
 const money = (amount: number, type = QuotaWindowType.MONTH, extra: Record<string, any> = {}) => ({ resource: SPENDING, amount, currency: 'USD', window: { type, ...extra } })
+const space = (amount: number) => ({ resource: STORAGE, amount })
 
 describe('quotas', () => {
     let spent: (filter: SpendFilter) => number
@@ -43,6 +44,8 @@ describe('quotas', () => {
     const update = (id: string, payload: Record<string, any>) => new UpdateQuotaUseCase().execute({ actor: admin, id, payload: payload as any })
     const statuses = (params: Record<string, any> = {}) => new GetQuotaStatusesUseCase().execute({ userId, now: NOW, ...params })
     const check = (params: Record<string, any> = {}) => new CheckQuotasUseCase().execute({ userId, now: NOW, resource: SPENDING, ...params })
+    const room = (needed: number) => check({ resource: STORAGE, needed })
+    const stored = (size: number, extra: Record<string, any> = {}) => fakeMongo.collection('files').docs.push({ _id: new ObjectId(), ownerId: new ObjectId(userId), size, deletedAt: null, ...extra })
     const windows = () => fakeMongo.collection('quota_windows').docs
 
     beforeEach(() => {
@@ -87,6 +90,13 @@ describe('quotas', () => {
         await quota({ name: 'own', target: { type: QuotaTargetType.USER, id: userId } })
 
         expect((await statuses({ plan: 'pro', organizationId })).map(item => item.name)).toEqual(['own'])
+    })
+
+    it('resolves each resource on its own', async () => {
+        await quota({ limits: [money(1), space(100)] })
+        await quota({ name: 'pro', target: plan('pro'), limits: [money(9)] })
+
+        expect((await statuses({ plan: 'pro' })).map(item => [item.resource, item.limit])).toEqual([[SPENDING, 9], [STORAGE, 100]])
     })
 
     it('needs room in every limit of the person and in every shared one', async () => {
@@ -166,6 +176,25 @@ describe('quotas', () => {
         expect(filters[0]).toMatchObject({ organizationId, userIds: [userId, member] })
     })
 
+    it('counts the files that are still alive against the storage', async () => {
+        await quota({ limits: [space(100)] })
+        stored(60)
+        stored(50, { deletedAt: NOW })
+        stored(50, { expiresAt: new Date(NOW.getTime() - 1) })
+        stored(50, { ownerId: new ObjectId() })
+
+        expect((await statuses())[0]).toMatchObject({ resource: STORAGE, used: 60, percentage: 60, exhausted: false })
+        await expect(room(40)).resolves.toHaveLength(1)
+        await expect(room(41)).rejects.toMatchObject({ code: 'STORAGE_QUOTA_REACHED', statusCode: 402 })
+        expect(await check()).toEqual([])
+    })
+
+    it('does not allow files with a limit of zero, not even one already stored', async () => {
+        await quota({ limits: [space(0)] })
+
+        await expect(room(0)).rejects.toMatchObject({ userMessage: 'Files are not allowed.', status: { percentage: 100 } })
+    })
+
     it('starts again only the windows that changed', async () => {
         const hours = money(1, QuotaWindowType.HOURS, { hours: 1 })
         const id = await create({ limits: [money(1, QuotaWindowType.ONCE), hours] })
@@ -194,6 +223,7 @@ describe('quotas', () => {
     it.each([
         ['no limits', { limits: [] }],
         ['a negative amount', { limits: [money(-1)] }],
+        ['a part of a byte', { limits: [space(1.5)] }],
         ['two limits for one window', { limits: [money(1), money(2)] }],
         ['hours without a number', { limits: [money(1, QuotaWindowType.HOURS)] }],
         ['an unknown resource', { limits: [{ resource: 'requests', amount: 1 }] }],

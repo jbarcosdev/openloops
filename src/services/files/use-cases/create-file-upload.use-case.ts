@@ -1,3 +1,5 @@
+import { QuotaResource } from '@services/quotas/entities'
+import { CheckQuotasUseCase } from '@services/quotas/use-cases/check-quotas.use-case'
 import { BaseUseCase, BaseUseCaseParams, BaseEntity } from 'nanosaas/common'
 import { Scope } from 'nanosaas/db'
 import { StoredFile, StoredFileProps, StoredFileStatus } from '../entities'
@@ -11,6 +13,8 @@ export interface Params extends BaseUseCaseParams {
     payload?: { name?: string, mimeType?: string, timezone?: string, size?: number, thumbnail?: { mimeType?: string, size?: number } }
     files: FilesConfig
     organizationId?: string
+    // Given, the storage quotas of the person are checked, as in a run
+    quotas?: { plan?: string }
 }
 
 export interface Output {
@@ -20,7 +24,10 @@ export interface Output {
 }
 
 export class CreateFileUploadUseCase extends BaseUseCase<Params, Output> {
-    constructor (private readonly storedFileRepository = new StoredFileRepository()) {
+    constructor (
+        private readonly storedFileRepository = new StoredFileRepository(),
+        private readonly checkQuotas = new CheckQuotasUseCase(),
+    ) {
         super()
     }
 
@@ -44,6 +51,8 @@ export class CreateFileUploadUseCase extends BaseUseCase<Params, Output> {
         const scope = params.scope ?? Scope.canEdit(actor)
 
         if (await this.storedFileRepository.countPending(String(BaseEntity.toObjectId(actor!.userId)), scope) >= maxPendingUploads) this.throwHttpError({ statusCode: 429, errorMessage: 'There are too many uploads waiting to be completed' })
+
+        if (params.quotas) await this.checkQuotas.execute({ resource: QuotaResource.STORAGE, userId: String(actor!.userId), plan: params.quotas.plan, organizationId, needed: payload!.size })
 
         const mimeType = cleanMimeType(payload!.mimeType)
 

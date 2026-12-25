@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { QuotaResource } from '@services/quotas/entities'
+import { CheckQuotasUseCase } from '@services/quotas/use-cases/check-quotas.use-case'
 import { BaseUseCase, BaseUseCaseParams, BaseEntity, reportError } from 'nanosaas/common'
 import { Scope } from 'nanosaas/db'
 import { StoredFile, StoredFileProps, StoredFileStatus } from '../entities'
@@ -12,12 +14,17 @@ export interface Params extends BaseUseCaseParams {
     payload?: { name?: string, mimeType?: string, timezone?: string, data?: Uint8Array, thumbnail?: { mimeType?: string, data?: Uint8Array } }
     files: FilesConfig
     organizationId?: string
+    // Given, the storage quotas of the person are checked, as in a run
+    quotas?: { plan?: string }
 }
 
 export type Output = StoredFileProps
 
 export class UploadFileUseCase extends BaseUseCase<Params, Output> {
-    constructor (private readonly storedFileRepository = new StoredFileRepository()) {
+    constructor (
+        private readonly storedFileRepository = new StoredFileRepository(),
+        private readonly checkQuotas = new CheckQuotasUseCase(),
+    ) {
         super()
     }
 
@@ -30,6 +37,8 @@ export class UploadFileUseCase extends BaseUseCase<Params, Output> {
         if (!payload?.name?.trim()) this.throwHttpError({ statusCode: 400, errorMessage: 'The name of the file is required' })
         if (!(payload?.data instanceof Uint8Array) || payload.data.length === 0) this.throwHttpError({ statusCode: 400, errorMessage: 'The content of the file is required' })
         if (payload!.data!.length > maxFileBytes) this.throwHttpError({ statusCode: 400, errorMessage: `The file is larger than ${megabytes(maxFileBytes)}` })
+
+        if (params.quotas) await this.checkQuotas.execute({ resource: QuotaResource.STORAGE, userId: String(actor!.userId), plan: params.quotas.plan, organizationId, needed: payload!.data!.length })
 
         const data = payload!.data!
         const mimeType = cleanMimeType(payload!.mimeType)

@@ -1,6 +1,6 @@
 export * from './module'
 export * from './entities'
 export * from './repositories'
-export { SPENDING_QUOTA_REACHED } from './resources'
+export { SPENDING_QUOTA_REACHED, STORAGE_QUOTA_REACHED } from './resources'
 export { QuotaError, QUOTA_CHECK_FAILED } from './quota-error'
 export type { QuotaStatus } from './quota-status'

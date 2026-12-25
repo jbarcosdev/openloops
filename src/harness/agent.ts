@@ -1865,6 +1865,7 @@ export class Agent {
             limits: this.attachmentLimits,
             actor: () => this.actor!,
             organization: () => this.filesOrganization(),
+            quotas: () => this.quotas,
             transcriber: () => ({ model: (this.imageModel ?? this.model!).model, version: imageTranscriber.version! }),
             readImage: (image, name) => this.transcribeImage(image, name),
             link: id => this.fileLinkOf(id),

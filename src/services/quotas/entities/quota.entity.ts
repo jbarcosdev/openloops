@@ -23,6 +23,7 @@ export enum QuotaWindowType {
 
 export enum QuotaResource {
     SPENDING = 'spending',
+    STORAGE = 'storage',
 }
 
 export interface QuotaTarget {

@@ -6,9 +6,17 @@ import { GetQuotaStatusesUseCase, Params as StatusParams } from './get-quota-sta
 
 export interface Params extends StatusParams {
     resource: QuotaResource
+    // What is about to be used, in the unit of the resource. Left out, there must be room left. With 0, as when a file that is already stored is used again, the resource only has to be allowed
+    needed?: number
 }
 
 export type Output = QuotaStatus[]
+
+const isReached = (status: QuotaStatus, needed?: number): boolean => {
+    if (needed === undefined) return status.exhausted
+
+    return status.expired || status.limit === 0 || (needed > 0 && status.used + needed > status.limit)
+}
 
 export class CheckQuotasUseCase {
     constructor (
@@ -19,7 +27,7 @@ export class CheckQuotasUseCase {
     async execute (params: Params): Promise<Output> {
         const { applied, context } = await this.statuses.applicable(params)
         const measured = await this.meter.measure(applied, context)
-        const reached = measured.find(item => item.status.exhausted)
+        const reached = measured.find(item => isReached(item.status, params.needed))
 
         if (reached) throw new QuotaError(reached.status)
 

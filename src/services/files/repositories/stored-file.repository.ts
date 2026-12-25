@@ -52,6 +52,25 @@ export class StoredFileRepository {
         return { items: result?.items ?? [], hasMore: result?.hasMore ?? false }
     }
 
+    // Uploads still waiting count, their room is taken as soon as they are announced
+    public async totalSize ({ userIds, organizationId }: { userIds?: string[], organizationId?: string }, now: Date): Promise<number> {
+        const pipeline = [
+            {
+                $match: {
+                    deletedAt: null,
+                    $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+                    ...(userIds ? { ownerId: { $in: userIds.map(id => this._.parseId(id)) } } : {}),
+                    ...(organizationId ? { organizationId: this._.parseId(organizationId) } : {}),
+                },
+            },
+            { $group: { _id: null, total: { $sum: '$size' } } },
+        ]
+
+        const [found] = await this._.aggregate(pipeline, Scope.system('Add up the space that counts for a storage quota')) as unknown as { total: number }[]
+
+        return found?.total ?? 0
+    }
+
     public async countPending (ownerId: string, scope: Scope): Promise<number> {
         return await this._.count({ scope, where: { ownerId: this._.parseId(ownerId), status: StoredFileStatus.PENDING } as any })
     }

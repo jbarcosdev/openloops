@@ -1,6 +1,7 @@
 import { ActorLike } from 'nanosaas/common'
 import { FilesConfig, StoredFileProps, downloadFile, uploadFile } from '@services/files'
 import { setFileTranscript } from '@services/files/transcript'
+import { QuotaError } from '@services/quotas/quota-error'
 import { ImageFormat } from '@services/chats/entities/chat-message.entity'
 import { AttachmentFiles, FileUnavailableError, ImageReader, ResolvedAttachmentsConfig, readUpload } from './attachments'
 
@@ -11,6 +12,7 @@ export interface RunFilesOptions {
     limits: ResolvedAttachmentsConfig
     actor: () => ActorLike
     organization: () => Promise<string | undefined>
+    quotas?: () => { plan?: string } | undefined
     transcriber: () => { model: string, version: string }
     readImage: ImageReader
     link?: (fileId: string) => string | undefined
@@ -26,8 +28,10 @@ export class RunFiles implements AttachmentFiles {
         const { files } = this.options
 
         try {
-            return await uploadFile({ payload: upload, files, organizationId: await this.options.organization(), actor: this.options.actor() })
+            return await uploadFile({ payload: upload, files, organizationId: await this.options.organization(), actor: this.options.actor(), quotas: this.options.quotas?.() })
         } catch (error) {
+            if (error instanceof QuotaError) throw new FileUnavailableError(error.userMessage)
+
             await this.options.report(error, { stage: 'files' })
             throw new FileUnavailableError('The file could not be saved to the storage')
         }
